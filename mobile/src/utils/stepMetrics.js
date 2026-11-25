@@ -5,6 +5,8 @@
  * functions for daily, weekly, and monthly nutrition tracking and calorie compliance in FitScan.
  */
 
+import { colors } from '../theme';
+
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
@@ -128,7 +130,7 @@ export function calculateWeekAggregates(weeklyData = [], goalCals = 2000) {
     val1: weekTotalEaten.toLocaleString(),
     label2: 'Daily Avg',
     val2: `${weekAvgEaten.toLocaleString()}/d`,
-    val2Color: '#E8A020',
+    val2Color: colors.primary,
     label3: 'Weekly Goal',
     val3: weekTotalGoal.toLocaleString(),
     subMetricVal: `${weekTotalEaten.toLocaleString()} kcal eaten (avg ${weekAvgEaten.toLocaleString()} kcal/day)`,
@@ -264,7 +266,7 @@ export function calculateMonthAggregates({
     val1: monthTotalEaten.toLocaleString(),
     label2: 'Daily Avg',
     val2: `${monthAvgEaten.toLocaleString()}/d`,
-    val2Color: '#E8A020',
+    val2Color: colors.primary,
     label3: 'Monthly Goal',
     val3: monthTotalGoal.toLocaleString(),
     subMetricVal: `${monthTotalEaten.toLocaleString()} kcal eaten (avg ${monthAvgEaten.toLocaleString()} kcal/day)`,

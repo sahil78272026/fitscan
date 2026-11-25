@@ -50,6 +50,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import MealPlanScreen from './src/screens/MealPlanScreen';
 import StoreScreen from './src/screens/StoreScreen';
 import ProgressScreen from './src/screens/ProgressScreen';
+import CoachScreen from './src/screens/CoachScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ScanMealScreen from './src/screens/ScanMealScreen';
 import ActivityDetailScreen from './src/screens/ActivityDetailScreen';
@@ -127,6 +128,27 @@ function ProgressTabIcon({ color, size = 20 }) {
   );
 }
 
+function CoachTabIcon({ color, size = 20 }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M12 8.5l.8 2.2L15 11.5l-2.2.8L12 14.5l-.8-2.2L9 11.5l2.2-.8L12 8.5z"
+        stroke={color}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function ProfileTabIcon({ color, size = 20 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -148,8 +170,8 @@ function MainTabs({ user, onLogout }) {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.primary || '#F59E0B',
-        tabBarInactiveTintColor: colors.textSecondary || '#94A3B8',
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           position: 'absolute',
@@ -158,11 +180,11 @@ function MainTabs({ user, onLogout }) {
           bottom: bottomMargin,
           height: 64,
           borderRadius: 32,
-          backgroundColor: 'rgba(17, 19, 24, 0.94)',
+          backgroundColor: colors.tabBarBackground || 'rgba(255, 255, 255, 0.95)',
           borderWidth: 1,
-          borderColor: colors.border || '#222631',
+          borderColor: colors.border,
           borderTopWidth: 1,
-          borderTopColor: colors.border || '#222631',
+          borderTopColor: colors.border,
           paddingBottom: 6,
           paddingTop: 6,
           ...(shadows?.floatingBar || Platform.select({
@@ -192,8 +214,21 @@ function MainTabs({ user, onLogout }) {
           paddingVertical: 2,
         },
         tabBarIcon: ({ color, focused }) => {
-          const iconColor = focused ? (colors.primary || '#F59E0B') : (colors.textSecondary || '#94A3B8');
+          const iconColor = focused ? colors.primary : colors.textSecondary;
           let iconElement = null;
+
+          if (route.name === 'Coach') {
+            return (
+              <View
+                style={[
+                  styles.coachFloatingBtn,
+                  focused && styles.coachFloatingBtnActive,
+                ]}
+              >
+                <CoachTabIcon color={colors.textOnPrimary} size={23} />
+              </View>
+            );
+          }
 
           if (route.name === 'Profile' && user?.avatar_url) {
             iconElement = (
@@ -204,7 +239,7 @@ function MainTabs({ user, onLogout }) {
                   height: 20,
                   borderRadius: 10,
                   borderWidth: focused ? 1.5 : 1,
-                  borderColor: focused ? (colors.primary || '#F59E0B') : (colors.border || '#222631'),
+                  borderColor: focused ? colors.primary : colors.border,
                 }}
               />
             );
@@ -235,6 +270,7 @@ function MainTabs({ user, onLogout }) {
     >
       <Tab.Screen name="Today" component={HomeScreenWrapper} />
       <Tab.Screen name="Meals" component={MealPlanScreen} />
+      <Tab.Screen name="Coach" component={CoachScreen} />
       {/* Store tab temporarily hidden while preserving component in codebase */}
       {/* <Tab.Screen name="Store" component={StoreScreen} /> */}
       <Tab.Screen name="Progress" component={ProgressScreen} />
@@ -383,11 +419,11 @@ export default function App() {
         <ToastProvider>
           <AuthContext.Provider value={authContextValue}>
             <NavigationContainer ref={navigationRef}>
-              <StatusBar style="light" />
+              <StatusBar style="dark" />
               <Stack.Navigator
                 screenOptions={{
                   headerShown: false,
-                  contentStyle: { backgroundColor: colors.background || '#08090C' },
+                  contentStyle: { backgroundColor: colors.background },
                 }}
               >
                 {!user ? (
@@ -412,7 +448,7 @@ export default function App() {
 const styles = StyleSheet.create({
   loadingContainer: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -426,13 +462,13 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   tabIconCapsuleActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(245, 158, 11, 0.28)',
+    backgroundColor: colors.tabActivePill || colors.primaryLight,
+    borderColor: colors.primaryBorder,
     ...Platform.select({
       ios: {
-        shadowColor: '#F59E0B',
+        shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.30,
+        shadowOpacity: 0.16,
         shadowRadius: 4,
       },
       android: {
@@ -442,5 +478,35 @@ const styles = StyleSheet.create({
         elevation: 2,
       },
     }),
+  },
+  coachFloatingBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginTop: -22,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: colors.surface,
+    ...Platform.select({
+      ios: {
+        shadowColor: colors.primary,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.30,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 8,
+      },
+      default: {
+        elevation: 8,
+      },
+    }),
+  },
+  coachFloatingBtnActive: {
+    backgroundColor: colors.surfaceDark || '#1C3D24',
+    borderColor: colors.primaryLight,
+    transform: [{ scale: 1.06 }],
   },
 });

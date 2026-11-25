@@ -21,10 +21,11 @@ import {
   verifyPaymentSignature,
 } from '../services/api';
 import RazorpayCheckoutModal from './RazorpayCheckoutModal';
+import { colors } from '../theme';
 
 // --- Clean Semantic SVG Icons (Zero Raw Emojis) ---
 
-function CrownIcon({ size = 26, color = '#E8A020' }) {
+function CrownIcon({ size = 26, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -35,7 +36,7 @@ function CrownIcon({ size = 26, color = '#E8A020' }) {
   );
 }
 
-function CheckIcon({ size = 16, color = '#4ADE80' }) {
+function CheckIcon({ size = 16, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -49,7 +50,7 @@ function CheckIcon({ size = 16, color = '#4ADE80' }) {
   );
 }
 
-function SparkleIcon({ size = 16, color = '#E8A020' }) {
+function SparkleIcon({ size = 16, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -60,7 +61,7 @@ function SparkleIcon({ size = 16, color = '#E8A020' }) {
   );
 }
 
-function TagIcon({ size = 15, color = '#E8A020' }) {
+function TagIcon({ size = 15, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -74,7 +75,7 @@ function TagIcon({ size = 15, color = '#E8A020' }) {
   );
 }
 
-function CloseIcon({ size = 18, color = '#A79A85' }) {
+function CloseIcon({ size = 18, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -88,7 +89,7 @@ function CloseIcon({ size = 18, color = '#A79A85' }) {
   );
 }
 
-function ShieldIcon({ size = 18, color = '#E8A020' }) {
+function ShieldIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -102,7 +103,7 @@ function ShieldIcon({ size = 18, color = '#E8A020' }) {
   );
 }
 
-function TargetIcon({ size = 18, color = '#E8A020' }) {
+function TargetIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="2" />
@@ -112,7 +113,7 @@ function TargetIcon({ size = 18, color = '#E8A020' }) {
   );
 }
 
-function RefreshIcon({ size = 18, color = '#E8A020' }) {
+function RefreshIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -321,7 +322,7 @@ export default function ProUpgradeModal({
                 accessibilityRole="button"
                 accessibilityLabel="Close paywall modal"
               >
-                <CloseIcon size={16} color="#A79A85" />
+                <CloseIcon size={16} color={colors.textSecondary} />
               </TouchableOpacity>
 
               <ScrollView
@@ -332,7 +333,7 @@ export default function ProUpgradeModal({
                 {/* Crown Header */}
                 <View style={styles.header}>
                   <View style={styles.crownCircle}>
-                    <CrownIcon size={28} color="#E8A020" />
+                    <CrownIcon size={28} color={colors.primary} />
                   </View>
                   <Text style={styles.title}>
                     {isPro ? 'CoreControl Pro Active' : 'Unlock CoreControl Pro'}
@@ -359,7 +360,7 @@ export default function ProUpgradeModal({
                 <View style={styles.featuresList}>
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <RefreshIcon size={18} color="#E8A020" />
+                      <RefreshIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
                       <Text style={styles.featureTitle}>Unlimited Meal Plan Rotations</Text>
@@ -371,7 +372,7 @@ export default function ProUpgradeModal({
 
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <TargetIcon size={18} color="#E8A020" />
+                      <TargetIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
                       <Text style={styles.featureTitle}>Deep Macro & Calorie Precision</Text>
@@ -383,7 +384,7 @@ export default function ProUpgradeModal({
 
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <SparkleIcon size={18} color="#E8A020" />
+                      <SparkleIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
                       <Text style={styles.featureTitle}>Instant AI Photo Nutritionist</Text>
@@ -395,7 +396,7 @@ export default function ProUpgradeModal({
 
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <ShieldIcon size={18} color="#E8A020" />
+                      <ShieldIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
                       <Text style={styles.featureTitle}>Streak Protection & Full History</Text>
@@ -412,7 +413,7 @@ export default function ProUpgradeModal({
                     <View style={styles.earlyBirdBanner}>
                       <View style={styles.earlyBirdHeader}>
                         <View style={styles.earlyBirdBadge}>
-                          <SparkleIcon size={12} color="#F59E0B" />
+                          <SparkleIcon size={12} color={colors.primary} />
                           <Text style={styles.earlyBirdBadgeText}>EARLY BIRD SPECIAL ACCESS</Text>
                         </View>
                       </View>
@@ -431,7 +432,7 @@ export default function ProUpgradeModal({
                         accessibilityRole="button"
                         accessibilityLabel="Activate TESTFREE 100% Free"
                       >
-                        <SparkleIcon size={14} color="#F59E0B" />
+                        <SparkleIcon size={14} color={colors.primary} />
                         <Text style={styles.quickFillBtnText}>Activate TESTFREE (100% Free)</Text>
                       </TouchableOpacity>
                     </View>
@@ -439,7 +440,7 @@ export default function ProUpgradeModal({
                     {/* Promo Code Input Section */}
                     <View style={styles.couponSection}>
                       <View style={styles.couponHeader}>
-                        <TagIcon size={14} color="#E8A020" />
+                        <TagIcon size={14} color={colors.primary} />
                         <Text style={styles.couponLabel}>Enter Early Bird Promo Code</Text>
                       </View>
 
@@ -564,7 +565,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.88)',
+    backgroundColor: colors.surfaceOverlay || 'rgba(24, 38, 25, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -573,21 +574,21 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     position: 'relative',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.6,
-        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
       },
       android: {
-        elevation: 12,
+        elevation: 8,
       },
     }),
   },
@@ -599,11 +600,11 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   scrollContent: {
     paddingBottom: 20,
@@ -617,49 +618,49 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
     borderWidth: 1.5,
-    borderColor: '#F59E0B',
+    borderColor: colors.primary || '#2E6B34',
   },
   title: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     textAlign: 'center',
     marginBottom: 6,
     letterSpacing: 0.3,
   },
   subtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: 8,
   },
   errorBanner: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
     borderRadius: 10,
     padding: 10,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
   },
   errorText: {
-    color: '#FB7185',
+    color: colors.dangerText || '#C04537',
     fontSize: 12,
     textAlign: 'center',
   },
   featuresList: {
     gap: 12,
     marginBottom: 18,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   featureItem: {
     flexDirection: 'row',
@@ -670,7 +671,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 1,
@@ -681,12 +682,12 @@ const styles = StyleSheet.create({
   featureTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 2,
   },
   featureDesc: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     lineHeight: 15,
   },
   earlyBirdSection: {
@@ -694,11 +695,11 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   earlyBirdBanner: {
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.28)',
+    borderColor: colors.border || '#E8E2D8',
   },
   earlyBirdHeader: {
     flexDirection: 'row',
@@ -709,15 +710,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   earlyBirdBadgeText: {
-    color: '#F59E0B',
+    color: colors.primary || '#2E6B34',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -725,12 +726,12 @@ const styles = StyleSheet.create({
   earlyBirdTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   earlyBirdDesc: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     lineHeight: 17,
   },
   quickFillBtn: {
@@ -738,26 +739,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: colors.primary || '#2E6B34',
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 14,
     marginTop: 12,
   },
   quickFillBtnText: {
-    color: '#F59E0B',
+    color: colors.primary || '#2E6B34',
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   couponSection: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     gap: 8,
   },
   couponHeader: {
@@ -768,7 +769,7 @@ const styles = StyleSheet.create({
   couponLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
   },
   couponInputRow: {
     flexDirection: 'row',
@@ -777,18 +778,18 @@ const styles = StyleSheet.create({
   couponInput: {
     flex: 1,
     height: 44,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     borderRadius: 8,
     paddingHorizontal: 12,
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
   applyCouponBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary || '#2E6B34',
     paddingHorizontal: 16,
     height: 44,
     borderRadius: 8,
@@ -799,7 +800,7 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   applyCouponBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontWeight: '800',
     fontSize: 13,
   },
@@ -807,12 +808,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   appliedPill: {
     flexDirection: 'row',
@@ -821,7 +822,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   appliedPillText: {
-    color: '#10B981',
+    color: colors.primary || '#2E6B34',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -830,38 +831,38 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   removeCouponText: {
-    color: '#FB7185',
+    color: colors.dangerText || '#C04537',
     fontSize: 11,
     fontWeight: '600',
   },
   couponErrorText: {
-    color: '#FB7185',
+    color: colors.dangerText || '#C04537',
     fontSize: 11,
   },
   actionSection: {
     gap: 8,
   },
   upgradeBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
-    shadowColor: '#F59E0B',
+    shadowColor: colors.primary || '#2E6B34',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 4,
   },
   freeClaimBtn: {
-    backgroundColor: '#10B981',
-    shadowColor: '#10B981',
+    backgroundColor: colors.primary || '#2E6B34',
+    shadowColor: colors.primary || '#2E6B34',
     elevation: 4,
   },
   couponOnlyNoticeBox: {
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     paddingVertical: 14,
     paddingHorizontal: 16,
     alignItems: 'center',
@@ -869,7 +870,7 @@ const styles = StyleSheet.create({
   },
   couponOnlyNoticeText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     lineHeight: 18,
     fontWeight: '500',
@@ -878,7 +879,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   upgradeBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -891,7 +892,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   proActiveText: {
-    color: '#10B981',
+    color: colors.primary || '#2E6B34',
     fontSize: 14,
     fontWeight: '700',
   },

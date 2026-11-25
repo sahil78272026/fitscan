@@ -36,7 +36,7 @@ import ProUpgradeModal from '../components/ProUpgradeModal';
 import useSubscription from '../hooks/useSubscription';
 
 // Zero-Emoji Vector SVG Icons for Notifications & Settings
-function BellIcon({ size = 18, color = colors.primary || '#F59E0B' }) {
+function BellIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -57,7 +57,7 @@ function BellIcon({ size = 18, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function ClockIcon({ size = 14, color = colors.textSecondary || '#94A3B8' }) {
+function ClockIcon({ size = 14, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" />
@@ -66,7 +66,7 @@ function ClockIcon({ size = 14, color = colors.textSecondary || '#94A3B8' }) {
   );
 }
 
-function CheckCircleIcon({ size = 14, color = colors.protein || '#10B981' }) {
+function CheckCircleIcon({ size = 14, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" />
@@ -75,7 +75,7 @@ function CheckCircleIcon({ size = 14, color = colors.protein || '#10B981' }) {
   );
 }
 
-function FlameIcon({ size = 14, color = colors.streakPurple || '#A855F7' }) {
+function FlameIcon({ size = 14, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -96,7 +96,7 @@ function FlameIcon({ size = 14, color = colors.streakPurple || '#A855F7' }) {
   );
 }
 
-function TargetIcon({ size = 14, color = colors.nutritionEmerald || '#10B981' }) {
+function TargetIcon({ size = 14, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" />
@@ -106,7 +106,7 @@ function TargetIcon({ size = 14, color = colors.nutritionEmerald || '#10B981' })
   );
 }
 
-function CloseIcon({ size = 16, color = colors.textSecondary || '#94A3B8' }) {
+function CloseIcon({ size = 16, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M18 6L6 18M6 6l12 12" />
@@ -436,7 +436,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#E8A020" />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loaderText}>Loading Profile...</Text>
         </View>
       </SafeAreaView>
@@ -671,7 +671,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 
         {/* Push Notifications & Reminders Section */}
         <View style={styles.sectionHeaderRow}>
-          <BellIcon size={18} color={colors.primary || '#F59E0B'} />
+          <BellIcon size={18} color={colors.primary} />
           <Text style={styles.sectionTitleWithIcon}>Push Notifications & Reminders</Text>
         </View>
 
@@ -687,8 +687,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
             <Switch
               value={Boolean(notificationPrefs.notifications_enabled)}
               onValueChange={() => handleTogglePref('notifications_enabled')}
-              trackColor={{ false: '#222631', true: 'rgba(245, 158, 11, 0.45)' }}
-              thumbColor={notificationPrefs.notifications_enabled ? (colors.primary || '#F59E0B') : '#94A3B8'}
+              trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
+              thumbColor={notificationPrefs.notifications_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
             />
           </View>
 
@@ -700,7 +700,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
               <View style={styles.settingRow}>
                 <View style={styles.settingTextContainer}>
                   <View style={styles.settingHeaderWithIcon}>
-                    <ClockIcon size={15} color={colors.primary || '#F59E0B'} />
+                    <ClockIcon size={15} color={colors.primary || '#2E6B34'} />
                     <Text style={styles.settingTitle}>Meal Reminders</Text>
                   </View>
                   <Text style={styles.settingSubtitle}>
@@ -710,8 +710,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                 <Switch
                   value={Boolean(notificationPrefs.meal_reminders_enabled)}
                   onValueChange={() => handleTogglePref('meal_reminders_enabled')}
-                  trackColor={{ false: '#222631', true: 'rgba(245, 158, 11, 0.45)' }}
-                  thumbColor={notificationPrefs.meal_reminders_enabled ? (colors.primary || '#F59E0B') : '#94A3B8'}
+                  trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
+                  thumbColor={notificationPrefs.meal_reminders_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
                 />
               </View>
 
@@ -724,7 +724,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     {/* Breakfast */}
                     <View style={styles.mealTimeItem}>
                       <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: '#F59E0B' }]} />
+                        <View style={[styles.mealDot, { backgroundColor: colors.fat || '#DFA035' }]} />
                         <Text style={styles.mealTimeName}>Breakfast</Text>
                       </View>
                       <TouchableOpacity
@@ -732,7 +732,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                         onPress={() => handleOpenTimeModal('breakfast_reminder_time', notificationPrefs.breakfast_reminder_time)}
                         activeOpacity={0.7}
                       >
-                        <ClockIcon size={12} color={colors.primary || '#F59E0B'} />
+                        <ClockIcon size={12} color={colors.fat || '#DFA035'} />
                         <Text style={styles.timePillText}>{notificationPrefs.breakfast_reminder_time || '09:00'}</Text>
                       </TouchableOpacity>
                     </View>
@@ -740,7 +740,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     {/* Lunch */}
                     <View style={styles.mealTimeItem}>
                       <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: '#10B981' }]} />
+                        <View style={[styles.mealDot, { backgroundColor: colors.primary || '#2E6B34' }]} />
                         <Text style={styles.mealTimeName}>Lunch</Text>
                       </View>
                       <TouchableOpacity
@@ -748,7 +748,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                         onPress={() => handleOpenTimeModal('lunch_reminder_time', notificationPrefs.lunch_reminder_time)}
                         activeOpacity={0.7}
                       >
-                        <ClockIcon size={12} color={colors.protein || '#10B981'} />
+                        <ClockIcon size={12} color={colors.primary || '#2E6B34'} />
                         <Text style={styles.timePillText}>{notificationPrefs.lunch_reminder_time || '13:30'}</Text>
                       </TouchableOpacity>
                     </View>
@@ -756,7 +756,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     {/* Snack */}
                     <View style={styles.mealTimeItem}>
                       <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: '#38BDF8' }]} />
+                        <View style={[styles.mealDot, { backgroundColor: colors.carbs || '#3B82C4' }]} />
                         <Text style={styles.mealTimeName}>Snack</Text>
                       </View>
                       <TouchableOpacity
@@ -764,7 +764,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                         onPress={() => handleOpenTimeModal('snack_reminder_time', notificationPrefs.snack_reminder_time)}
                         activeOpacity={0.7}
                       >
-                        <ClockIcon size={12} color={colors.hydrationSky || '#38BDF8'} />
+                        <ClockIcon size={12} color={colors.carbs || '#3B82C4'} />
                         <Text style={styles.timePillText}>{notificationPrefs.snack_reminder_time || '17:00'}</Text>
                       </TouchableOpacity>
                     </View>
@@ -772,7 +772,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     {/* Dinner */}
                     <View style={styles.mealTimeItem}>
                       <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: '#F43F5E' }]} />
+                        <View style={[styles.mealDot, { backgroundColor: colors.protein || '#D95D4E' }]} />
                         <Text style={styles.mealTimeName}>Dinner</Text>
                       </View>
                       <TouchableOpacity
@@ -780,7 +780,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                         onPress={() => handleOpenTimeModal('dinner_reminder_time', notificationPrefs.dinner_reminder_time)}
                         activeOpacity={0.7}
                       >
-                        <ClockIcon size={12} color={colors.fat || '#F43F5E'} />
+                        <ClockIcon size={12} color={colors.protein || '#D95D4E'} />
                         <Text style={styles.timePillText}>{notificationPrefs.dinner_reminder_time || '20:00'}</Text>
                       </TouchableOpacity>
                     </View>
@@ -794,7 +794,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
               <View style={styles.settingRow}>
                 <View style={styles.settingTextContainer}>
                   <View style={styles.settingHeaderWithIcon}>
-                    <FlameIcon size={15} color={colors.streakPurple || '#A855F7'} />
+                    <FlameIcon size={15} color={colors.primary || '#2E6B34'} />
                     <Text style={styles.settingTitle}>Streak Protection</Text>
                   </View>
                   <Text style={styles.settingSubtitle}>
@@ -804,8 +804,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                 <Switch
                   value={Boolean(notificationPrefs.streak_reminders_enabled)}
                   onValueChange={() => handleTogglePref('streak_reminders_enabled')}
-                  trackColor={{ false: '#222631', true: 'rgba(245, 158, 11, 0.45)' }}
-                  thumbColor={notificationPrefs.streak_reminders_enabled ? (colors.primary || '#F59E0B') : '#94A3B8'}
+                  trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
+                  thumbColor={notificationPrefs.streak_reminders_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
                 />
               </View>
 
@@ -817,7 +817,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     onPress={() => handleOpenTimeModal('streak_reminder_time', notificationPrefs.streak_reminder_time)}
                     activeOpacity={0.7}
                   >
-                    <ClockIcon size={12} color={colors.streakPurple || '#A855F7'} />
+                    <ClockIcon size={12} color={colors.primary || '#2E6B34'} />
                     <Text style={styles.timePillText}>{notificationPrefs.streak_reminder_time || '21:30'}</Text>
                   </TouchableOpacity>
                 </View>
@@ -850,7 +850,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                     ]}
                   >
                     <View style={styles.feedbackBannerContent}>
-                      {testNotificationFeedback.type === 'success' && <CheckCircleIcon size={16} color="#10B981" />}
+                      {testNotificationFeedback.type === 'success' && <CheckCircleIcon size={16} color={colors.primary || '#2E6B34'} />}
                       <Text
                         style={[
                           styles.feedbackBannerText,
@@ -916,7 +916,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                 accessibilityRole="button"
                 accessibilityLabel="Close Danger Zone options"
               >
-                <CloseIcon size={16} color={colors.textSecondary || '#94A3B8'} />
+                <CloseIcon size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -937,7 +937,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                   setResetDataModalOpen(true);
                 }}
                 style={styles.resetLogsBtn}
-                textStyle={{ color: colors.warning || '#F59E0B' }}
+                textStyle={{ color: colors.warning }}
               />
             </View>
 
@@ -1057,7 +1057,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                 value={timePickerValue}
                 onChangeText={setTimePickerValue}
                 placeholder="HH:MM"
-                placeholderTextColor="#64748B"
+                placeholderTextColor={colors.textSecondary || '#667766'}
                 keyboardType="numbers-and-punctuation"
                 maxLength={5}
                 autoCapitalize="none"
@@ -1091,7 +1091,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background || '#FAF7F2',
   },
   loader: {
     flex: 1,
@@ -1099,7 +1099,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loaderText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 14,
     marginTop: 10,
   },
@@ -1109,9 +1109,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#3A3128',
+    borderBottomColor: colors.border || '#E8E2D8',
   },
   backBtn: {
     minHeight: 48,
@@ -1121,20 +1121,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   backBtnText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 13,
     fontWeight: '600',
   },
   pageTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   mealPlanBtn: {
     padding: 6,
   },
   mealPlanBtnText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1145,23 +1145,23 @@ const styles = StyleSheet.create({
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#221D17',
-    borderRadius: 14,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
     overflow: 'hidden',
   },
   avatarImage: {
@@ -1170,7 +1170,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   avatarText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 20,
     fontWeight: 'bold',
   },
@@ -1186,43 +1186,43 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     flex: 1,
   },
   proBadgePill: {
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   proBadgeText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   freeBadgePill: {
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   freeBadgeText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 11,
     fontWeight: '600',
   },
   proCrownBadge: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
   },
   proCrownBadgeText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -1241,53 +1241,53 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   subBadgePro: {
-    backgroundColor: 'rgba(232, 160, 32, 0.12)',
-    borderColor: '#E8A020',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   subBadgeTrial: {
-    backgroundColor: 'rgba(59, 130, 246, 0.12)',
-    borderColor: '#3B82F6',
+    backgroundColor: colors.infoSubtle || '#EBF3FA',
+    borderColor: colors.info || '#3B82C4',
   },
   subBadgeExpired: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: '#EF4444',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: colors.danger || '#D95D4E',
   },
   subBadgeText: {
     fontSize: 11,
     fontWeight: '700',
   },
   subBadgeTextPro: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
   },
   subBadgeTextTrial: {
-    color: '#60A5FA',
+    color: colors.info || '#3B82C4',
   },
   subBadgeTextExpired: {
-    color: '#F87171',
+    color: colors.dangerText || '#C04537',
   },
   upgradeBtnTrigger: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
   },
   upgradeBtnTriggerText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
   },
   userPhone: {
     fontSize: 13,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     marginTop: 2,
   },
   activePlanCard: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 14,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   planBadgeRow: {
     flexDirection: 'row',
@@ -1296,64 +1296,64 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   planBadge: {
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
   },
   planBadgeText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   rotationBadgePro: {
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   rotationBadgeTextPro: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   rotationBadgeReady: {
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.4)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   rotationBadgeTextReady: {
-    color: '#4ADE80',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   rotationBadgeCooldown: {
-    backgroundColor: 'rgba(234, 88, 12, 0.15)',
+    backgroundColor: colors.warningSubtle || '#FCF6E8',
     borderWidth: 1,
-    borderColor: 'rgba(234, 88, 12, 0.35)',
+    borderColor: colors.warningBorder || 'rgba(223, 160, 53, 0.35)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   rotationBadgeTextCooldown: {
-    color: '#FB923C',
+    color: colors.warning || '#DFA035',
     fontSize: 11,
     fontWeight: 'bold',
   },
   planTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   planTagline: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     marginBottom: 12,
   },
   macroPills: {
@@ -1363,90 +1363,90 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   macroPill: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   macroPillText: {
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     fontSize: 11,
   },
   actionBtnStack: {
     gap: 8,
   },
   primaryBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
   },
   primaryBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 13,
     fontWeight: 'bold',
   },
   generatorBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
   },
   generatorBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 13,
     fontWeight: 'bold',
   },
   secondaryBtn: {
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   secondaryBtnText: {
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     fontSize: 13,
     fontWeight: '600',
   },
   cooldownHintBox: {
-    backgroundColor: 'rgba(234, 88, 12, 0.08)',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(234, 88, 12, 0.25)',
+    borderColor: colors.border || '#E8E2D8',
     marginTop: 4,
   },
   cooldownHintText: {
-    color: '#D4C8B5',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     lineHeight: 17,
   },
   boldText: {
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   proPerksBtn: {
-    backgroundColor: 'rgba(232, 160, 32, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     marginTop: 4,
   },
   proPerksBtnText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 13,
     fontWeight: 'bold',
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 10,
   },
   metricsGrid: {
@@ -1459,52 +1459,52 @@ const styles = StyleSheet.create({
     width: '48%',
     minHeight: 70,
     justifyContent: 'center',
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   metricLabel: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     marginBottom: 4,
   },
   metricValue: {
     fontSize: 14,
     lineHeight: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   card: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 14,
     padding: 14,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   weightRow: {
     flexDirection: 'row',
     gap: 10,
   },
   input: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#3A3128',
-    color: '#F4ECDD',
+    borderColor: colors.border || '#E8E2D8',
+    color: colors.textPrimary || '#1A241A',
     padding: 10,
     fontSize: 14,
   },
   saveBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 8,
     paddingHorizontal: 18,
     justifyContent: 'center',
   },
   saveBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
   },
@@ -1514,12 +1514,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   briefingToggleTitle: {
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     fontSize: 14,
     fontWeight: '700',
   },
   briefingToggleSub: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     marginTop: 2,
     lineHeight: 16,
@@ -1528,10 +1528,10 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#3A3128',
+    borderTopColor: colors.border || '#E8E2D8',
   },
   briefingOptionLabel: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     fontWeight: '600',
     marginBottom: 6,
@@ -1547,21 +1547,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   frequencyPillActive: {
-    backgroundColor: 'rgba(232, 160, 32, 0.18)',
-    borderColor: '#E8A020',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primary || '#2E6B34',
   },
   frequencyPillText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     fontWeight: '600',
   },
   frequencyPillTextActive: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontWeight: '700',
   },
   accountSection: {
@@ -1569,15 +1569,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   logoutBtn: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   logoutBtnText: {
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1589,20 +1589,20 @@ const styles = StyleSheet.create({
   dangerZoneTriggerText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     textDecorationLine: 'underline',
   },
   dangerModalContainer: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
     padding: 18,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.15,
     shadowRadius: 10,
     elevation: 8,
   },
@@ -1615,11 +1615,11 @@ const styles = StyleSheet.create({
   dangerModalTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
   },
   dangerModalSubtitle: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginTop: 3,
     lineHeight: 16,
   },
@@ -1627,12 +1627,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dangerModalCloseText: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1642,34 +1642,34 @@ const styles = StyleSheet.create({
   dangerActionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   dangerActionDesc: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginBottom: 10,
     lineHeight: 16,
   },
   dangerDivider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.border || '#E8E2D8',
     marginVertical: 12,
   },
   dangerModalDismissBtn: {
     marginTop: 14,
   },
   resetLogsBtn: {
-    borderColor: colors.warning || '#F59E0B',
+    borderColor: colors.warning || '#DFA035',
     marginBottom: 6,
   },
   deleteAccountBtn: {
-    backgroundColor: 'rgba(244, 63, 94, 0.08)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
     marginTop: 6,
   },
   sectionHeaderRow: {
@@ -1682,14 +1682,14 @@ const styles = StyleSheet.create({
   sectionTitleWithIcon: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     letterSpacing: 0.3,
   },
   notificationCard: {
-    backgroundColor: '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     padding: 16,
     marginBottom: 16,
   },
@@ -1711,31 +1711,31 @@ const styles = StyleSheet.create({
   settingTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
   },
   settingSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginTop: 3,
     lineHeight: 16,
   },
   settingDivider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.border || '#E8E2D8',
     marginVertical: 14,
   },
   mealTimesContainer: {
     marginTop: 10,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: colors.border || '#E8E2D8',
   },
   subSectionTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 10,
@@ -1748,11 +1748,11 @@ const styles = StyleSheet.create({
   },
   mealTimeItem: {
     width: '48%',
-    backgroundColor: '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   mealTimeLabelRow: {
     flexDirection: 'row',
@@ -1768,7 +1768,7 @@ const styles = StyleSheet.create({
   mealTimeName: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
   },
   timePill: {
     flexDirection: 'row',
@@ -1778,14 +1778,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 6,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.border || '#E8E2D8',
   },
   timePillText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     letterSpacing: 0.5,
   },
   streakTimeRow: {
@@ -1795,12 +1795,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 8,
   },
   streakTimeLabel: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     fontWeight: '600',
   },
   testDispatchSection: {
@@ -1808,12 +1808,12 @@ const styles = StyleSheet.create({
   },
   testNotificationBtn: {
     marginBottom: 6,
-    backgroundColor: '#1A1D24',
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderColor: colors.border || '#E8E2D8',
   },
   testNotificationHint: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     lineHeight: 15,
   },
@@ -1824,16 +1824,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   feedbackBannerSuccess: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: '#10B981',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primary || '#2E6B34',
   },
   feedbackBannerError: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderColor: '#EF4444',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: colors.danger || '#D95D4E',
   },
   feedbackBannerInfo: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: '#38BDF8',
+    backgroundColor: colors.infoSubtle || '#EBF3FA',
+    borderColor: colors.info || '#3B82C4',
   },
   feedbackBannerContent: {
     flexDirection: 'row',
@@ -1846,17 +1846,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   feedbackBannerTextSuccess: {
-    color: '#10B981',
+    color: colors.primary || '#2E6B34',
   },
   feedbackBannerTextError: {
-    color: '#F87171',
+    color: colors.dangerText || '#C04537',
   },
   feedbackBannerTextInfo: {
-    color: '#38BDF8',
+    color: colors.info || '#3B82C4',
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(8, 9, 12, 0.85)',
+    backgroundColor: colors.surfaceOverlay || 'rgba(24, 38, 25, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1864,21 +1864,21 @@ const styles = StyleSheet.create({
   timeModalContainer: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     padding: 20,
   },
   timeModalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   timeModalSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginBottom: 16,
     lineHeight: 16,
   },
@@ -1892,21 +1892,21 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8,
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   presetPillActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.18)',
-    borderColor: '#F59E0B',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primary || '#2E6B34',
   },
   presetPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
   },
   presetPillTextActive: {
-    color: '#F59E0B',
+    color: colors.primary || '#2E6B34',
     fontWeight: '700',
   },
   customInputContainer: {
@@ -1915,19 +1915,19 @@ const styles = StyleSheet.create({
   customInputLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginBottom: 6,
   },
   timeInput: {
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#222631',
+    borderColor: colors.border || '#E8E2D8',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
   },
   modalBtnRow: {
     flexDirection: 'row',

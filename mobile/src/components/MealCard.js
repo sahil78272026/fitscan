@@ -27,10 +27,10 @@ function CloseIcon({ size = 11, color = colors.dangerText || '#E57453' }) {
 }
 
 const MEAL_TYPE_COLORS = {
-  breakfast: '#F59E0B',
-  lunch: '#38BDF8',
-  dinner: '#A855F7',
-  snack: '#10B981',
+  breakfast: colors.accentAmber,
+  lunch: colors.hydrationSky,
+  dinner: colors.streakPurple,
+  snack: colors.primary,
 };
 
 export function getMealPriority(meal) {
@@ -81,7 +81,7 @@ function MealCard({
 
   const activeImageUrl = meal.image_url || localUri;
   const mealTypeKey = (meal.meal_type || 'lunch').toLowerCase();
-  const categoryColor = MEAL_TYPE_COLORS[mealTypeKey] || colors.primary || '#F59E0B';
+  const categoryColor = MEAL_TYPE_COLORS[mealTypeKey] || colors.primary;
 
   const dateVal = meal.logged_at || meal.created_at;
   let mealTimeStr = '';
@@ -267,10 +267,10 @@ function MealCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 12,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
     marginBottom: spacing.sm || 8,
     overflow: 'hidden',
   },
@@ -289,13 +289,13 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: radius.sm || 8,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
   },
   zoomBadge: {
     position: 'absolute',
     bottom: -2,
     right: -2,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 8,
     paddingHorizontal: 3,
     paddingVertical: 1,
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.sm || 8,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm || 8,
@@ -328,13 +328,13 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     marginLeft: 2,
   },
   rawInputText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 4,
     lineHeight: 18,
   },
@@ -346,21 +346,21 @@ const styles = StyleSheet.create({
   macroPillProtein: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.protein || '#7BA05B',
+    color: colors.proteinText || colors.protein,
   },
   macroPillCarbs: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.carbs || '#D9A441',
+    color: colors.carbsText || colors.carbs,
   },
   macroPillFat: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.fatText || '#E57453',
+    color: colors.fatText || colors.fat,
   },
   macroDivider: {
     fontSize: 10,
-    color: colors.textTertiary || '#706555',
+    color: colors.textTertiary,
   },
   rightCol: {
     alignItems: 'flex-end',
@@ -369,11 +369,11 @@ const styles = StyleSheet.create({
   calorieNumber: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   calorieUnit: {
     fontSize: 10,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   actionIconRow: {
     flexDirection: 'row',
@@ -384,22 +384,22 @@ const styles = StyleSheet.create({
   deleteBtn: {
     padding: 4,
     borderRadius: 4,
-    backgroundColor: 'rgba(199, 80, 47, 0.15)',
+    backgroundColor: colors.dangerSubtle,
   },
   deleteBtnText: {
     fontSize: 11,
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
     fontWeight: '700',
   },
   expandChevron: {
     fontSize: 10,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   macroRatioBarContainer: {
     flexDirection: 'row',
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.borderSubtle || '#2D261F',
+    backgroundColor: colors.borderSubtle,
     marginTop: 10,
     overflow: 'hidden',
   },
@@ -413,9 +413,9 @@ const styles = StyleSheet.create({
   },
   expandedBody: {
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || '#2D261F',
+    borderTopColor: colors.borderSubtle,
     padding: spacing.sm || 8,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
   },
   imageBannerContainer: {
     width: '100%',
@@ -434,18 +434,18 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: 'rgba(24, 38, 25, 0.65)',
     paddingVertical: 5,
     paddingHorizontal: 8,
   },
   imageBannerText: {
     fontSize: 11,
-    color: '#FFF',
+    color: colors.textOnPrimary,
     textAlign: 'center',
     fontWeight: '600',
   },
   foodItemsBox: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm || 8,
     padding: spacing.sm || 8,
   },
@@ -456,17 +456,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     paddingBottom: 4,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle || '#2D261F',
+    borderBottomColor: colors.borderSubtle,
   },
   foodItemsHeaderTitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
   },
   foodItemsCount: {
     fontSize: 10,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   foodItemRow: {
     flexDirection: 'row',
@@ -480,18 +480,18 @@ const styles = StyleSheet.create({
   },
   foodItemName: {
     fontSize: 12,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: '500',
   },
   foodItemMacros: {
     fontSize: 10,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     marginTop: 1,
   },
   foodItemCals: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
 });
 

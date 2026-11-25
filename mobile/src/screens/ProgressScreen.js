@@ -103,7 +103,7 @@ export default function ProgressScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary || '#E8A020'} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loaderText}>Loading Progress...</Text>
         </View>
       </SafeAreaView>
@@ -145,7 +145,7 @@ export default function ProgressScreen() {
               setRefreshing(true);
               loadData(timeframe);
             }}
-            tintColor={colors.primary || '#E8A020'}
+            tintColor={colors.primary}
           />
         }
       >
@@ -208,7 +208,7 @@ export default function ProgressScreen() {
             <TextInput
               style={[styles.input, { flex: 1, marginBottom: 0 }]}
               placeholder="Enter weight in kg (e.g. 74.5)"
-              placeholderTextColor={colors.textSecondary || '#A79A85'}
+              placeholderTextColor={colors.textSecondary}
               keyboardType="decimal-pad"
               value={weightInput}
               onChangeText={(t) => {
@@ -226,7 +226,7 @@ export default function ProgressScreen() {
             />
           </View>
           {weightError ? (
-            <Text style={{ color: colors.dangerText || '#E57453', fontSize: 12, marginTop: 6 }}>{weightError}</Text>
+            <Text style={{ color: colors.dangerText, fontSize: 12, marginTop: 6 }}>{weightError}</Text>
           ) : null}
         </Card>
 
@@ -251,7 +251,7 @@ export default function ProgressScreen() {
                       onPress={() => handleDeleteEntry(item.id)}
                       variant="ghost"
                       size="sm"
-                      textStyle={{ color: colors.dangerText || '#E57453', fontSize: 13 }}
+                      textStyle={{ color: colors.dangerText, fontSize: 13 }}
                     />
                   </View>
                 </View>
@@ -266,7 +266,7 @@ export default function ProgressScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   loader: {
     flex: 1,
@@ -274,39 +274,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loaderText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 14,
     marginTop: 10,
   },
   topHeader: {
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#3A3128',
+    borderBottomColor: colors.border,
   },
   brandTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary,
   },
   scroll: {
     padding: 16,
     paddingBottom: 140,
   },
   heroCard: {
-    backgroundColor: '#221D17',
-    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
     padding: 20,
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
+    ...(shadows.sm || {}),
   },
   heroLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 1,
     marginBottom: 6,
   },
@@ -318,15 +319,15 @@ const styles = StyleSheet.create({
   weightVal: {
     fontSize: 44,
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary,
   },
   weightUnit: {
     fontSize: 18,
-    color: '#A79A85',
+    color: colors.textSecondary,
   },
   heroSubtext: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary,
     marginTop: 4,
     marginBottom: 16,
     textTransform: 'capitalize',
@@ -337,67 +338,68 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#2D261F',
+    borderTopColor: colors.border,
   },
   statBox: {
     alignItems: 'center',
   },
   statLabel: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   statVal: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   lossText: {
-    color: '#3fb950',
+    color: colors.primary,
   },
   gainText: {
-    color: '#f85149',
+    color: colors.protein,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   card: {
-    backgroundColor: '#221D17',
-    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
+    ...(shadows.sm || {}),
   },
   weightRow: {
     flexDirection: 'row',
     gap: 10,
   },
   input: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#3A3128',
-    color: '#F4ECDD',
+    borderColor: colors.border,
+    color: colors.textPrimary,
     padding: 12,
     fontSize: 14,
   },
   saveBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary,
     borderRadius: 8,
     paddingHorizontal: 20,
     justifyContent: 'center',
   },
   saveBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary,
     fontSize: 14,
     fontWeight: 'bold',
   },
   emptyText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 13,
     textAlign: 'center',
     paddingVertical: 12,
@@ -408,7 +410,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#2C251D',
+    borderBottomColor: colors.border,
   },
   historyRight: {
     flexDirection: 'row',
@@ -417,12 +419,12 @@ const styles = StyleSheet.create({
   },
   historyDate: {
     fontSize: 14,
-    color: '#A79A85',
+    color: colors.textSecondary,
   },
   historyVal: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   deleteBtn: {
     padding: 4,

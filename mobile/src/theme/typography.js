@@ -14,6 +14,13 @@ export const typography = {
     default: 'System',
   }),
 
+  // Editorial serif display font for headlines, greetings & section titles
+  fontFamilyDisplay: Platform.select({
+    ios: 'Georgia',
+    android: 'serif',
+    default: 'serif',
+  }),
+
   // Font size scale with minimum 11dp readability floor
   sizes: {
     xs: 11,      // Absolute floor: Footnotes, tiny badges, micro-labels (min mobile readability)

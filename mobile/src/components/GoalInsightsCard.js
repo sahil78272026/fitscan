@@ -11,7 +11,7 @@ import { colors, typography, spacing, radius, shadows } from '../theme';
 import { Badge } from './ui/Badge';
 import { getGoalInsights, getAdaptiveSuggestions } from '../utils/personalizationEngine';
 
-function CoachIcon({ size = 18, color = '#E8A020' }) {
+function CoachIcon({ size = 18, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54z" />
@@ -60,9 +60,9 @@ export default function GoalInsightsCard({
   const suggestions = getAdaptiveSuggestions({ userSettings, summary });
 
   const getBorderColor = () => {
-    if (insight.variant === 'danger') return colors.danger || '#C7502F';
-    if (insight.variant === 'warning') return colors.warning || '#E8A020';
-    return colors.success || '#7BA05B';
+    if (insight.variant === 'danger') return colors.danger;
+    if (insight.variant === 'warning') return colors.warning;
+    return colors.success;
   };
 
   return (
@@ -70,7 +70,7 @@ export default function GoalInsightsCard({
       {/* Header */}
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
-          <CoachIcon size={18} color={colors.primary || '#E8A020'} />
+          <CoachIcon size={18} color={colors.primary} />
           <Text style={styles.cardTitle}>Goal Insights & Coaching</Text>
         </View>
         <Badge
@@ -134,12 +134,12 @@ export default function GoalInsightsCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surface,
     borderRadius: radius.md || 12,
     padding: spacing.md || 12,
     marginBottom: spacing.md || 12,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.border,
     ...(shadows.sm || {}),
   },
   headerRow: {
@@ -159,10 +159,10 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   coachBox: {
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm || 8,
     padding: spacing.sm || 10,
     borderLeftWidth: 3,
@@ -171,12 +171,12 @@ const styles = StyleSheet.create({
   coachTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 3,
   },
   coachMessage: {
     fontSize: 12,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 17,
   },
   suggestionsSection: {
@@ -191,22 +191,22 @@ const styles = StyleSheet.create({
   suggestionsTitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
   },
   suggestionsSub: {
     fontSize: 10,
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   chipsScroll: {
     paddingRight: 8,
     gap: 8,
   },
   suggestionChip: {
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm || 8,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     padding: 10,
     width: 170,
     justifyContent: 'space-between',
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderWidth: 1.5,
-    borderColor: '#7BA05B',
+    borderColor: colors.success,
     borderRadius: 3,
     justifyContent: 'center',
     alignItems: 'center',
@@ -230,13 +230,13 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#7BA05B',
+    backgroundColor: colors.success,
   },
   dietMarkRed: {
     width: 14,
     height: 14,
     borderWidth: 1.5,
-    borderColor: '#C7502F',
+    borderColor: colors.danger,
     borderRadius: 3,
     justifyContent: 'center',
     alignItems: 'center',
@@ -245,13 +245,13 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#C7502F',
+    backgroundColor: colors.danger,
   },
   dietMarkYellow: {
     width: 14,
     height: 14,
     borderWidth: 1.5,
-    borderColor: '#E8A020',
+    borderColor: colors.warning,
     borderRadius: 3,
     justifyContent: 'center',
     alignItems: 'center',
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.warning,
   },
   dietIcon: {
     fontSize: 13,
@@ -268,12 +268,12 @@ const styles = StyleSheet.create({
   chipTag: {
     fontSize: 9,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   chipName: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 16,
     marginBottom: 8,
     minHeight: 32,
@@ -284,16 +284,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || '#2D261F',
+    borderTopColor: colors.borderSubtle,
   },
   chipCals: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   chipProtein: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.protein || '#7BA05B',
+    color: colors.protein,
   },
 });

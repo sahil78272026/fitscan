@@ -11,7 +11,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme';
 
-function CloseIcon({ size = 14, color = '#94A3B8' }) {
+function CloseIcon({ size = 14, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -25,7 +25,7 @@ function CloseIcon({ size = 14, color = '#94A3B8' }) {
   );
 }
 
-function SparkleIcon({ size = 16, color = '#F59E0B' }) {
+function SparkleIcon({ size = 16, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -59,14 +59,14 @@ export default function ConfirmPlanChangeModal({
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <CloseIcon size={14} color="#94A3B8" />
+            <CloseIcon size={14} color={colors.textSecondary || '#667766'} />
           </TouchableOpacity>
 
           <ScrollView showsVerticalScrollIndicator={false}>
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <SparkleIcon size={24} color="#F59E0B" />
+                <SparkleIcon size={24} color={colors.primary || '#2E6B34'} />
               </View>
               <Text style={styles.modalTitle}>Generate New AI Meal Plans?</Text>
               <Text style={styles.modalSubtitle}>
@@ -88,13 +88,13 @@ export default function ConfirmPlanChangeModal({
             {/* AI Nutrition Notice */}
             <View style={styles.warningBoxPro}>
               <View style={styles.warningTitleRow}>
-                <SparkleIcon size={14} color="#F59E0B" />
+                <SparkleIcon size={14} color={colors.primary || '#2E6B34'} />
                 <Text style={styles.warningTitlePro}>Personalized AI Meal Plan</Text>
               </View>
               <Text style={styles.warningDetailPro}>
                 Tapping confirm will invoke Google Gemini AI to generate 3 fresh, tailored daily meal plans for your current calorie & macro targets.
               </Text>
-              <Text style={[styles.warningDetailPro, { marginTop: 6, color: '#fef08a' }]}>
+              <Text style={[styles.warningDetailPro, { marginTop: 6, color: colors.warning || '#DFA035' }]}>
                 Note: Meal plans can be regenerated once every 24 hours.
               </Text>
             </View>
@@ -127,7 +127,7 @@ export default function ConfirmPlanChangeModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    backgroundColor: colors.surfaceOverlay || 'rgba(24, 38, 25, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -136,21 +136,21 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 18,
     padding: 20,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
     position: 'relative',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.45,
+        shadowOpacity: 0.15,
         shadowRadius: 10,
       },
       android: {
-        elevation: 8,
+        elevation: 6,
       },
     }),
   },
@@ -162,14 +162,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   closeBtnText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -182,12 +182,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.3)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   iconText: {
     fontSize: 26,
@@ -195,26 +195,26 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     textAlign: 'center',
     marginBottom: 4,
   },
   modalSubtitle: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
   },
   currentPlanCard: {
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 12,
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   planCardLabel: {
     fontSize: 10,
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontWeight: '700',
     letterSpacing: 0.5,
     marginBottom: 4,
@@ -222,20 +222,20 @@ const styles = StyleSheet.create({
   planCardTitle: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 2,
   },
   planCardMacros: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   warningBoxPro: {
-    backgroundColor: 'rgba(232, 160, 32, 0.08)',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 12,
     padding: 14,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.3)',
+    borderColor: colors.border || '#E8E2D8',
   },
   warningTitleRow: {
     flexDirection: 'row',
@@ -247,37 +247,37 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   warningTitlePro: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 13,
     fontWeight: 'bold',
   },
   warningDetailPro: {
-    color: '#D4C8B5',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     lineHeight: 17,
   },
   warningBoxFree: {
-    backgroundColor: 'rgba(234, 88, 12, 0.1)',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 12,
     padding: 14,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: 'rgba(234, 88, 12, 0.35)',
+    borderColor: colors.border || '#E8E2D8',
   },
   warningTitleFree: {
-    color: '#FB923C',
+    color: colors.warning || '#DFA035',
     fontSize: 13,
     fontWeight: 'bold',
     flex: 1,
   },
   warningDetailFree: {
-    color: '#D4C8B5',
+    color: colors.textSecondary || '#667766',
     fontSize: 12,
     lineHeight: 17,
     marginBottom: 6,
   },
   warningDetailFreeAlert: {
-    color: '#FDE047',
+    color: colors.dangerText || '#C04537',
     fontSize: 11,
     lineHeight: 16,
   },
@@ -289,26 +289,26 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cancelBtn: {
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   cancelBtnText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 13,
     fontWeight: '600',
   },
   confirmBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
   },
   confirmBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
   },

@@ -9,6 +9,7 @@ export const radius = {
   md: 10,     // Standard buttons, text inputs, chips, segmented controls
   lg: 16,     // Standard cards, dialog modals, calendar containers
   xl: 20,     // Hero cards, bottom sheets, upgrade banners
+  card: 22,   // Warm Botanical Linen Card standard
   full: 9999, // Circular avatars, icon buttons, pill capsules
 };
 

@@ -2,8 +2,8 @@ import { Platform } from 'react-native';
 
 /**
  * Cross-Platform Elevation & Shadow System for FitScan Mobile
- * Obsidian Biometric Luxury Standard
- * Uses Platform.select to provide subtle iOS shadow properties (shadowColor, shadowOffset, shadowRadius, shadowOpacity)
+ * Warm Botanical Linen Standard (Soft Ambient Diffusion)
+ * Uses Platform.select to provide subtle organic shadow properties (shadowColor: '#1A241A', low opacity)
  * and Android native elevation with visual parity.
  */
 
@@ -11,83 +11,83 @@ export const shadows = {
   none: {},
   sm: Platform.select({
     ios: {
-      shadowColor: '#000000',
+      shadowColor: '#1A241A',
       shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.35,
+      shadowOpacity: 0.05,
       shadowRadius: 3.0,
+    },
+    android: { elevation: 1 },
+    default: { elevation: 1 },
+  }),
+  md: Platform.select({
+    ios: {
+      shadowColor: '#1A241A',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.07,
+      shadowRadius: 8.0,
     },
     android: { elevation: 2 },
     default: { elevation: 2 },
   }),
-  md: Platform.select({
+  lg: Platform.select({
     ios: {
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.45,
-      shadowRadius: 6.0,
+      shadowColor: '#1A241A',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.10,
+      shadowRadius: 16.0,
     },
     android: { elevation: 4 },
     default: { elevation: 4 },
-  }),
-  lg: Platform.select({
-    ios: {
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.55,
-      shadowRadius: 12.0,
-    },
-    android: { elevation: 8 },
-    default: { elevation: 8 },
   }),
   primaryGlow: Platform.select({
     ios: {
-      shadowColor: '#F59E0B',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.45,
+      shadowColor: '#2E6B34',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.20,
       shadowRadius: 8.0,
     },
-    android: { elevation: 4 },
-    default: { elevation: 4 },
+    android: { elevation: 3 },
+    default: { elevation: 3 },
   }),
   emeraldGlow: Platform.select({
     ios: {
-      shadowColor: '#10B981',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.40,
+      shadowColor: '#2E6B34',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.20,
       shadowRadius: 8.0,
     },
-    android: { elevation: 4 },
-    default: { elevation: 4 },
+    android: { elevation: 3 },
+    default: { elevation: 3 },
   }),
   iceBlueGlow: Platform.select({
     ios: {
-      shadowColor: '#38BDF8',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.40,
+      shadowColor: '#3B82C4',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.20,
       shadowRadius: 8.0,
     },
-    android: { elevation: 4 },
-    default: { elevation: 4 },
+    android: { elevation: 3 },
+    default: { elevation: 3 },
   }),
   purpleGlow: Platform.select({
     ios: {
-      shadowColor: '#A855F7',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.40,
+      shadowColor: '#8E5AB5',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.20,
       shadowRadius: 8.0,
     },
-    android: { elevation: 4 },
-    default: { elevation: 4 },
+    android: { elevation: 3 },
+    default: { elevation: 3 },
   }),
   floatingBar: Platform.select({
     ios: {
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.50,
+      shadowColor: '#1A241A',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.08,
       shadowRadius: 16.0,
     },
-    android: { elevation: 12 },
-    default: { elevation: 12 },
+    android: { elevation: 6 },
+    default: { elevation: 6 },
   }),
 };
 

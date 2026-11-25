@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectedBorder: {
-    borderColor: colors.primary || '#F59E0B',
+    borderColor: colors.primary || '#2E6B34',
     borderWidth: 1.5,
   },
 
@@ -148,40 +148,40 @@ const styles = StyleSheet.create({
 
   // Color variants
   variant_neutral: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
-    borderColor: colors.border || '#222631',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderColor: colors.border || '#E8E2D8',
   },
   variant_primary: {
-    backgroundColor: colors.primarySubtle || 'rgba(245, 158, 11, 0.12)',
-    borderColor: colors.primaryBorder || 'rgba(245, 158, 11, 0.28)',
+    backgroundColor: colors.primaryLight || colors.surfaceSoft || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   variant_protein: {
-    backgroundColor: colors.proteinSubtle || 'rgba(16, 185, 129, 0.14)',
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    backgroundColor: colors.proteinSubtle || '#FCEBE8',
+    borderColor: 'rgba(217, 93, 78, 0.25)',
   },
   variant_carbs: {
-    backgroundColor: colors.carbsSubtle || 'rgba(245, 158, 11, 0.14)',
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    backgroundColor: colors.carbsSubtle || '#EBF3FA',
+    borderColor: 'rgba(59, 130, 196, 0.25)',
   },
   variant_fat: {
-    backgroundColor: colors.fatSubtle || 'rgba(244, 63, 94, 0.14)',
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    backgroundColor: colors.fatSubtle || '#FCF6E8',
+    borderColor: 'rgba(223, 160, 53, 0.25)',
   },
   variant_success: {
-    backgroundColor: colors.successSubtle || 'rgba(16, 185, 129, 0.14)',
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    backgroundColor: colors.successSubtle || '#EDF4E8',
+    borderColor: 'rgba(46, 107, 52, 0.25)',
   },
   variant_warning: {
-    backgroundColor: colors.warningSubtle || 'rgba(245, 158, 11, 0.14)',
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    backgroundColor: colors.warningSubtle || '#FCF6E8',
+    borderColor: 'rgba(223, 160, 53, 0.25)',
   },
   variant_danger: {
-    backgroundColor: colors.dangerSubtle || 'rgba(239, 68, 68, 0.14)',
-    borderColor: 'rgba(239, 68, 68, 0.35)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: 'rgba(217, 93, 78, 0.25)',
   },
   variant_info: {
-    backgroundColor: colors.infoSubtle || 'rgba(56, 189, 248, 0.14)',
-    borderColor: 'rgba(56, 189, 248, 0.35)',
+    backgroundColor: colors.infoSubtle || '#EBF3FA',
+    borderColor: 'rgba(59, 130, 196, 0.25)',
   },
 
   // Labels
@@ -200,31 +200,31 @@ const styles = StyleSheet.create({
   },
 
   labelVariant_neutral: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
   },
   labelVariant_primary: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
   },
   labelVariant_protein: {
-    color: colors.protein || '#10B981',
+    color: colors.protein || '#D95D4E',
   },
   labelVariant_carbs: {
-    color: colors.carbs || '#F59E0B',
+    color: colors.carbs || '#3B82C4',
   },
   labelVariant_fat: {
-    color: colors.fatText || colors.fat || '#F43F5E',
+    color: colors.fatText || colors.fat || '#DFA035',
   },
   labelVariant_success: {
-    color: colors.success || '#10B981',
+    color: colors.success || '#2E6B34',
   },
   labelVariant_warning: {
-    color: colors.warning || '#F59E0B',
+    color: colors.warning || '#DFA035',
   },
   labelVariant_danger: {
-    color: colors.dangerText || colors.danger || '#EF4444',
+    color: colors.dangerText || colors.danger || '#D95D4E',
   },
   labelVariant_info: {
-    color: colors.info || '#38BDF8',
+    color: colors.info || '#3B82C4',
   },
 
   // Icon

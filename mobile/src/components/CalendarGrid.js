@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { colors } from '../theme';
 
 export default function CalendarGrid({
   year,
@@ -57,14 +58,14 @@ export default function CalendarGrid({
     if (dayData && totalCals > 0) {
       const pct = totalCals / goal;
       if (pct > 1) {
-        calColor = '#f85149'; // Over goal (red)
-        cellBg = 'rgba(248, 81, 73, 0.14)';
+        calColor = colors.danger; // Over goal
+        cellBg = colors.dangerSubtle;
       } else if (pct > 0.7) {
-        calColor = '#3fb950'; // On target / good (green)
-        cellBg = 'rgba(63, 185, 80, 0.16)';
+        calColor = colors.success; // On target / good
+        cellBg = colors.successSubtle;
       } else {
-        calColor = '#E8A020'; // Light / under (amber)
-        cellBg = 'rgba(232, 160, 32, 0.12)';
+        calColor = colors.warning; // Light / under
+        cellBg = colors.warningSubtle;
       }
     }
 
@@ -93,7 +94,7 @@ export default function CalendarGrid({
           <Text
             style={[
               styles.calNum,
-              { color: isSelected ? '#E8A020' : calColor },
+              { color: isSelected ? colors.primary : calColor },
             ]}
             numberOfLines={1}
           >
@@ -134,15 +135,15 @@ export default function CalendarGrid({
       {/* Legend */}
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#3fb950' }]} />
+          <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
           <Text style={styles.legendText}>On Target</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#E8A020' }]} />
+          <View style={[styles.legendDot, { backgroundColor: colors.warning }]} />
           <Text style={styles.legendText}>Under</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#f85149' }]} />
+          <View style={[styles.legendDot, { backgroundColor: colors.danger }]} />
           <Text style={styles.legendText}>Over Goal</Text>
         </View>
       </View>
@@ -152,12 +153,12 @@ export default function CalendarGrid({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -168,19 +169,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary,
   },
   navBtn: {
     paddingHorizontal: 12,
     paddingVertical: 4,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
   },
   navText: {
     fontSize: 20,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
   },
   weekRow: {
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
   },
   weekHead: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary,
     width: 36,
     textAlign: 'center',
     fontWeight: '600',
@@ -214,25 +215,25 @@ const styles = StyleSheet.create({
   },
   todayCell: {
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primary,
   },
   todayDayNum: {
-    color: '#E8A020',
+    color: colors.primary,
     fontWeight: 'bold',
   },
   selectedCell: {
-    backgroundColor: '#3A3128',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1.5,
-    borderColor: '#E8A020',
+    borderColor: colors.primary,
   },
   dayNum: {
     fontSize: 13,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: '500',
   },
   selectedDayNum: {
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary,
   },
   calNum: {
     fontSize: 10,
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#2D261F',
+    borderTopColor: colors.borderSubtle,
   },
   legendItem: {
     flexDirection: 'row',
@@ -266,6 +267,6 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary,
   },
 });

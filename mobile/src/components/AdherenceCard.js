@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
+import { colors, radius, shadows } from '../theme';
 
-function FlameIcon({ size = 20, color = '#E8A020' }) {
+function FlameIcon({ size = 20, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -18,7 +19,7 @@ function FlameIcon({ size = 20, color = '#E8A020' }) {
   );
 }
 
-function ZapIcon({ size = 18, color = '#E8A020' }) {
+function ZapIcon({ size = 18, color = colors.fat || '#DFA035' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
@@ -26,7 +27,7 @@ function ZapIcon({ size = 18, color = '#E8A020' }) {
   );
 }
 
-function TargetIcon({ size = 18, color = '#7BA05B' }) {
+function TargetIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Circle cx="12" cy="12" r="10" />
@@ -44,7 +45,7 @@ function CheckIcon({ size = 13, color = '#FFFFFF' }) {
   );
 }
 
-function TrophyIcon({ size = 18, color = '#E8A020' }) {
+function TrophyIcon({ size = 18, color = colors.fat || '#DFA035' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M6 9H4.5a2.5 2.5 0 010-5H6" />
@@ -57,7 +58,7 @@ function TrophyIcon({ size = 18, color = '#E8A020' }) {
 }
 
 function renderBadgeIcon(badge) {
-  const color = badge.unlocked ? '#E8A020' : '#6B7280';
+  const color = badge.unlocked ? (colors.primary || '#2E6B34') : (colors.textMuted || '#8E9E8E');
   if (badge.id === 'streak_3' || (typeof badge.icon === 'string' && badge.icon.includes('\uD83D\uDD25'))) {
     return <FlameIcon size={18} color={color} />;
   }
@@ -65,7 +66,7 @@ function renderBadgeIcon(badge) {
     return <ZapIcon size={18} color={color} />;
   }
   if (badge.id === 'macro_master' || (typeof badge.icon === 'string' && badge.icon.includes('\uD83C\uDFAF'))) {
-    return <TargetIcon size={18} color={badge.unlocked ? '#7BA05B' : '#6B7280'} />;
+    return <TargetIcon size={18} color={badge.unlocked ? (colors.primary || '#2E6B34') : (colors.textMuted || '#8E9E8E')} />;
   }
   return <TrophyIcon size={18} color={color} />;
 }
@@ -118,7 +119,7 @@ export default function AdherenceCard({ stats }) {
       <View style={styles.topRow}>
         {/* Streak Pill */}
         <View style={styles.streakBadge}>
-          <FlameIcon size={20} color="#E8A020" />
+          <FlameIcon size={20} color={colors.primary || '#2E6B34'} />
           <View>
             <Text style={styles.streakNumber}>{current_streak} Day Streak</Text>
             <Text style={styles.streakSub}>Keep logging daily!</Text>
@@ -185,12 +186,13 @@ export default function AdherenceCard({ stats }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#221D17',
-    borderRadius: 16,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 20,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
+    ...(shadows.sm || {}),
   },
   topRow: {
     flexDirection: 'row',
@@ -201,10 +203,10 @@ const styles = StyleSheet.create({
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2C2112',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#E8A020',
-    borderRadius: 12,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
+    borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
@@ -215,11 +217,11 @@ const styles = StyleSheet.create({
   streakNumber: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
   },
   streakSub: {
     fontSize: 10,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   scoreBox: {
     alignItems: 'flex-end',
@@ -227,22 +229,22 @@ const styles = StyleSheet.create({
   scoreVal: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#7BA05B',
+    color: colors.primary || '#2E6B34',
   },
   scoreLbl: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   section: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#2D261F',
+    borderTopColor: colors.border || '#E8E2D8',
   },
   sectionTitle: {
     fontSize: 13,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 10,
   },
   gridRow: {
@@ -255,7 +257,7 @@ const styles = StyleSheet.create({
   },
   dayName: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   statusBadge: {
     width: 28,
@@ -267,19 +269,19 @@ const styles = StyleSheet.create({
   statusSymbol: {
     fontSize: 13,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: colors.textSecondary || '#667766',
   },
   statusOnTarget: {
-    backgroundColor: '#3fb950',
+    backgroundColor: colors.primary || '#2E6B34',
   },
   statusClose: {
-    backgroundColor: '#d29922',
+    backgroundColor: colors.fat || '#DFA035',
   },
   statusOffTarget: {
-    backgroundColor: '#f85149',
+    backgroundColor: colors.protein || '#D95D4E',
   },
   statusNoLog: {
-    backgroundColor: '#30363d',
+    backgroundColor: colors.border || '#E8E2D8',
   },
   badgesGrid: {
     flexDirection: 'row',
@@ -292,24 +294,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 10,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     gap: 8,
   },
   badgeUnlocked: {
-    backgroundColor: '#1C2719',
-    borderColor: '#7BA05B',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.25)',
   },
   badgeLocked: {
-    backgroundColor: '#08090C',
-    borderColor: '#3A3128',
-    opacity: 0.6,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderColor: colors.border || '#E8E2D8',
+    opacity: 0.65,
   },
   badgeIconBox: {
     width: 28,
     height: 28,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 8,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -323,13 +327,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   badgeDesc: {
     fontSize: 10,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   textMuted: {
-    color: '#A79A85',
+    color: colors.textMuted || '#8E9E8E',
   },
 });

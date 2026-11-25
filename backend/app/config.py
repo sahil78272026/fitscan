@@ -1,6 +1,7 @@
 import os
 import json
 from functools import lru_cache
+from typing import Optional
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,6 +21,9 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-2.0-flash"
     GEMINI_TIMEOUT_SECONDS: float = 35.0
+
+    # AI Health Coach
+    COACH_FREE_DAILY_LIMIT: Optional[int] = None
 
     # JWT
     JWT_SECRET: str = "dev-secret-change-in-production"

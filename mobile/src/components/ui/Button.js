@@ -14,8 +14,10 @@ import { colors, typography, radius, shadows, spacing } from '../../theme';
  *
  * @param {string|React.ReactNode} title - Button label text or node
  * @param {() => void} onPress - Handler triggered on press
- * @param {'primary'|'secondary'|'outline'|'ghost'|'danger'|'subtleDanger'} [variant='primary'] - Button style variant
+ * @param {'primary'|'secondary'|'sage'|'outline'|'ghost'|'danger'|'subtleDanger'} [variant='primary'] - Button style variant
  * @param {'sm'|'md'|'lg'} [size='md'] - Button size (all guarantee >= 48dp effective target)
+ * @param {boolean} [pill=false] - Pill capsule with fully rounded ends
+ * @param {boolean} [rounded=false] - Fully rounded circular shape
  * @param {React.ReactNode|string} [icon] - Leading or trailing icon / emoji
  * @param {'left'|'right'} [iconPosition='left'] - Icon placement
  * @param {boolean} [disabled=false] - Disables interactions and dims opacity
@@ -31,6 +33,8 @@ export function Button({
   onPress,
   variant = 'primary',
   size = 'md',
+  pill = false,
+  rounded = false,
   icon,
   iconPosition = 'left',
   disabled = false,
@@ -50,6 +54,7 @@ export function Button({
     styles.base,
     styles[`size_${size}`],
     styles[`variant_${variant}`],
+    (pill || rounded) && styles.pillShape,
     fullWidth && styles.fullWidth,
     (disabled || loading) && styles.disabled,
     style,
@@ -67,17 +72,19 @@ export function Button({
   const getSpinnerColor = () => {
     switch (variant) {
       case 'primary':
-        return colors.textOnPrimary || '#08090C';
+        return colors.textOnPrimary || '#FFFFFF';
+      case 'sage':
+        return colors.primary || '#2E6B34';
       case 'danger':
         return '#FFFFFF';
       case 'outline':
       case 'ghost':
-        return colors.primary || '#F59E0B';
+        return colors.primary || '#2E6B34';
       case 'subtleDanger':
-        return colors.dangerText || colors.danger || '#EF4444';
+        return colors.dangerText || colors.danger || '#D95D4E';
       case 'secondary':
       default:
-        return colors.textPrimary || '#F8FAFC';
+        return colors.textPrimary || '#1A241A';
     }
   };
 
@@ -178,35 +185,43 @@ const styles = StyleSheet.create({
 
   // Variant styles
   variant_primary: {
-    backgroundColor: colors.primary || '#F59E0B',
+    backgroundColor: colors.primary || '#2E6B34',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.16)',
     ...(shadows.primaryGlow || shadows.sm),
   },
   variant_secondary: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
     ...(shadows.sm || {}),
   },
+  variant_sage: {
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.16)',
+  },
   variant_outline: {
-    backgroundColor: 'rgba(245, 158, 11, 0.04)',
+    backgroundColor: colors.primarySubtle || 'rgba(46, 107, 52, 0.04)',
     borderWidth: 1.5,
-    borderColor: colors.primaryBorder || colors.primary || '#F59E0B',
+    borderColor: colors.primaryBorder || colors.primary || '#2E6B34',
   },
   variant_ghost: {
     backgroundColor: 'transparent',
   },
   variant_danger: {
-    backgroundColor: colors.danger || '#EF4444',
+    backgroundColor: colors.danger || '#D95D4E',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     ...(shadows.sm || {}),
   },
   variant_subtleDanger: {
-    backgroundColor: colors.dangerSubtle || 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
+  },
+  pillShape: {
+    borderRadius: radius.full || 9999,
   },
 
   // Text labels
@@ -225,22 +240,25 @@ const styles = StyleSheet.create({
   },
 
   labelVariant_primary: {
-    color: colors.textOnPrimary || '#08090C',
+    color: colors.textOnPrimary || '#FFFFFF',
   },
   labelVariant_secondary: {
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
+  },
+  labelVariant_sage: {
+    color: colors.primary || '#2E6B34',
   },
   labelVariant_outline: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
   },
   labelVariant_ghost: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
   },
   labelVariant_danger: {
     color: '#FFFFFF',
   },
   labelVariant_subtleDanger: {
-    color: colors.dangerText || colors.danger || '#EF4444',
+    color: colors.dangerText || colors.danger || '#D95D4E',
   },
 
   // Icons

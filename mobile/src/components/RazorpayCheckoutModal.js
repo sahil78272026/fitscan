@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import { colors } from '../theme';
 
 export default function RazorpayCheckoutModal({
   visible,
@@ -39,8 +40,8 @@ export default function RazorpayCheckoutModal({
         contact: orderData.prefill?.contact || '',
       },
       theme: {
-        color: '#E8A020',
-        backdrop_color: 'rgba(24, 20, 16, 0.9)',
+        color: colors.primary,
+        backdrop_color: colors.surfaceOverlay,
       },
     };
 
@@ -55,8 +56,8 @@ export default function RazorpayCheckoutModal({
           <style>
             * { box-sizing: border-box; }
             body {
-              background-color: #08090C;
-              color: #F4ECDD;
+              background-color: ${colors.background};
+              color: ${colors.textPrimary};
               display: flex;
               flex-direction: column;
               justify-content: center;
@@ -70,8 +71,8 @@ export default function RazorpayCheckoutModal({
             .spinner {
               width: 40px;
               height: 40px;
-              border: 3px solid #2C251D;
-              border-top: 3px solid #E8A020;
+              border: 3px solid ${colors.border};
+              border-top: 3px solid ${colors.primary};
               border-radius: 50%;
               animation: spin 0.8s linear infinite;
               margin-bottom: 16px;
@@ -83,12 +84,12 @@ export default function RazorpayCheckoutModal({
             .title {
               font-size: 16px;
               font-weight: 600;
-              color: #F4ECDD;
+              color: ${colors.textPrimary};
               margin-bottom: 6px;
             }
             .subtitle {
               font-size: 13px;
-              color: #A79A85;
+              color: ${colors.textSecondary};
             }
           </style>
         </head>
@@ -199,7 +200,7 @@ export default function RazorpayCheckoutModal({
             startInLoadingState={true}
             renderLoading={() => (
               <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#E8A020" />
+                <ActivityIndicator size="large" color={colors.primary} />
                 <Text style={styles.loadingText}>Initializing Payment...</Text>
               </View>
             )}
@@ -214,7 +215,7 @@ export default function RazorpayCheckoutModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.background,
   },
   headerBar: {
     height: 48,
@@ -222,44 +223,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#3A3128',
+    borderBottomColor: colors.border,
   },
   headerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     letterSpacing: 0.2,
   },
   closeButton: {
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 6,
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated,
   },
   closeButtonText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#A79A85',
+    color: colors.textSecondary,
   },
   webViewWrapper: {
     flex: 1,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.background,
   },
   webView: {
     flex: 1,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.background,
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
   },
   loadingText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 13,
   },
 });

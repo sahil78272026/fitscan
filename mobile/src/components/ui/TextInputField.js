@@ -9,7 +9,7 @@ import {
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { colors, typography, radius, spacing } from '../../theme';
 
-function EyeIcon({ color = '#94A3B8', size = 18 }) {
+function EyeIcon({ color = colors.textSecondary || '#667766', size = 18 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -32,7 +32,7 @@ function EyeIcon({ color = '#94A3B8', size = 18 }) {
   );
 }
 
-function EyeOffIcon({ color = '#94A3B8', size = 18 }) {
+function EyeOffIcon({ color = colors.textSecondary || '#667766', size = 18 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -148,7 +148,7 @@ export function TextInputField({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={colors.textMuted || colors.textSecondary || '#94A3B8'}
+          placeholderTextColor={colors.textMuted || colors.textSecondary || '#8E9E8E'}
           editable={!disabled}
           multiline={multiline}
           numberOfLines={numberOfLines}
@@ -171,9 +171,9 @@ export function TextInputField({
             accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
           >
             {isPasswordVisible ? (
-              <EyeOffIcon color={colors.textSecondary || '#94A3B8'} size={18} />
+              <EyeOffIcon color={colors.textSecondary || '#667766'} size={18} />
             ) : (
-              <EyeIcon color={colors.textSecondary || '#94A3B8'} size={18} />
+              <EyeIcon color={colors.textSecondary || '#667766'} size={18} />
             )}
           </TouchableOpacity>
         )}
@@ -205,15 +205,15 @@ const styles = StyleSheet.create({
   label: {
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '600',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginBottom: 6,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
     borderRadius: radius.md || 10,
     minHeight: 48, // Standard 48dp touch target
     paddingHorizontal: 12,
@@ -224,17 +224,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   inputContainerFocused: {
-    borderColor: colors.borderFocus || colors.primary || '#F59E0B',
+    borderColor: colors.borderFocus || colors.primary || '#2E6B34',
   },
   inputContainerError: {
-    borderColor: colors.danger || '#EF4444',
+    borderColor: colors.danger || '#D95D4E',
   },
   inputContainerDisabled: {
     opacity: 0.6,
   },
   input: {
     flex: 1,
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     fontSize: typography?.sizes?.base || 15,
     paddingVertical: 10,
   },
@@ -262,14 +262,14 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: typography?.sizes?.xs || 12,
-    color: colors.dangerText || colors.danger || '#EF4444',
+    color: colors.dangerText || colors.danger || '#D95D4E',
     fontWeight: '500',
     marginTop: 4,
     marginLeft: 2,
   },
   helperText: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginTop: 4,
     marginLeft: 2,
   },

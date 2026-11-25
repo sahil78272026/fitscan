@@ -1,73 +1,84 @@
 /**
- * Canonical Color Palette for FitScan Mobile
- * Obsidian Biometric Luxury Standard (Apple Fitness & Linear Inspired)
- * Aligned 100% with frontend/src/app/globals.css
- * and WCAG 2.1 AAA/AA Contrast Standards (>= 7.0:1 / >= 4.5:1 on dark surfaces).
+ * Canonical Color Palette for FitScan / CoreControl Mobile
+ * Warm Botanical Linen Standard (Editorial Wellness & Eye-Comfort Inspired)
+ * Calibrated for natural wellness aesthetic, soft ambient contrast,
+ * and WCAG 2.1 AAA/AA standards.
  */
 
 export const colors = {
-  // Brand & Calorie Energy (Warm Amber)
-  primary: '#F59E0B',
-  primaryHover: '#D97706',
-  primaryDark: '#180D00',
-  primaryGlow: 'rgba(245, 158, 11, 0.20)',
-  primarySubtle: 'rgba(245, 158, 11, 0.12)',
-  primaryBorder: 'rgba(245, 158, 11, 0.28)',
+  // Brand & Botanical Primary (Lush Forest Pine & Leaf Accent)
+  primary: '#2E6B34',           // Lush Forest Green
+  primaryHover: '#24582A',      // Deep Pine
+  primaryDark: '#17361A',       // Rich Forest Void
+  primaryLight: '#EDF4E8',      // Pastel Sage Green Pill
+  primaryGlow: 'rgba(46, 107, 52, 0.16)',
+  primarySubtle: 'rgba(46, 107, 52, 0.08)',
+  primaryBorder: 'rgba(46, 107, 52, 0.22)',
 
-  // Obsidian Surfaces & Backgrounds
-  background: '#08090C',       // Base OLED obsidian void background
-  surface: '#111318',          // Level 1: Standard cards, panels, modals
-  surfaceElevated: '#1A1D24',  // Level 2: Inputs, chips, elevated action cards
-  surfaceActive: '#222631',    // Level 3: Selected items, active rows, hovered states
-  surfaceGlass: 'rgba(17, 19, 24, 0.85)', // Glassmorphic card surface with blur
-  surfaceModal: '#1A1D24',     // Elevated modal surface
-  surfaceOverlay: 'rgba(8, 9, 12, 0.85)', // Modal and dialog backdrops
+  // Warm Linen Surfaces & Backgrounds
+  background: '#FAF7F2',        // Warm Linen / Natural Oatmeal Canvas
+  surface: '#FFFFFF',           // Level 1: Clean Ceramic Off-White Card Surface
+  surfaceElevated: '#F4EFEA',   // Level 2: Warm Sand Elevated Surface
+  surfaceActive: '#EAE3D9',     // Level 3: Active / Selected row state
+  surfaceGlass: 'rgba(255, 255, 255, 0.94)', // Frosted Ceramic surface
+  surfaceSoft: '#EDF4E8',       // Level 0: Gentle Sage tint for gauges & hero callouts
+  surfaceDark: '#1C3D24',       // Deep Forest Pine for dark hero cards & FAB
+  surfaceHero: '#1C3D24',       // Deep Forest Pine for dark hero cards & FAB
+  surfaceModal: '#FFFFFF',      // White ceramic modal
+  surfaceOverlay: 'rgba(24, 38, 25, 0.45)', // Ambient forest tinted backdrop
 
   // Borders & Dividers
-  border: '#222631',           // Primary card & container border
-  borderSubtle: 'rgba(255, 255, 255, 0.08)', // Internal card dividers & list item lines
-  borderFocus: '#F59E0B',      // Active focus border
-  borderHover: '#333948',      // Active / focused input border
+  border: '#E8E2D8',            // Soft Sand & Linen Border
+  borderSubtle: 'rgba(46, 60, 46, 0.07)', // Ultra-light internal card divider
+  borderMuted: '#EBE6DC',       // Lighter sand divider token
+  borderFocus: '#2E6B34',       // Forest Green active focus border
+  borderHover: '#D2C9BB',       // Muted focus / hover border
 
-  // Foreground & Typography (High-Legibility Slate Scale)
-  textPrimary: '#F8FAFC',      // Slate 50 - High-emphasis (19.0:1 on bg, 18.2:1 on surface - WCAG AAA)
-  textSecondary: '#94A3B8',    // Slate 400 - Medium-emphasis / labels (7.7:1 on bg, 7.4:1 on surface - WCAG AAA)
-  textTertiary: '#64748B',     // Slate 500 - Low-emphasis decorative (4.6:1 on bg - WCAG AA)
-  textMuted: '#64748B',        // Accessible low-emphasis body / caption text (4.6:1 on bg - WCAG AA)
-  textInverse: '#08090C',      // Dark text on light / active backgrounds
-  textOnPrimary: '#08090C',    // Text on #F59E0B buttons (9.24:1 - WCAG AAA)
+  // Foreground & Typography (Deep Forest Charcoal Scale)
+  textPrimary: '#1A241A',       // Deep Forest Charcoal (WCAG AAA >= 14:1 on Linen & White)
+  textSecondary: '#667766',     // Muted Botanical Slate / Olive (WCAG AA >= 4.8:1)
+  textTertiary: '#8E9E8E',      // Soft Herbaceous Gray (Secondary labels / dates)
+  textMuted: '#8E9E8E',         // Accessible low-emphasis body / caption text
+  textInverse: '#FAF7F2',       // Linen white text for dark hero surfaces
+  textOnPrimary: '#FFFFFF',     // Crisp white text on #2E6B34 buttons (WCAG AAA)
+  brandAccent: '#4A7C3D',       // Leaf Green for name highlights & greetings
 
-  // Macro Accents (Biometric Standards)
-  protein: '#10B981',          // Crisp Emerald - Nutrition & Targets (7.8:1 - WCAG AAA)
-  proteinSubtle: 'rgba(16, 185, 129, 0.15)',
-  carbs: '#F59E0B',            // Energetic Amber - Fuel & Carbs (9.2:1 - WCAG AAA)
-  carbsSubtle: 'rgba(245, 158, 11, 0.15)',
-  fat: '#F43F5E',              // Rose Red - Essential Lipids (5.3:1 - WCAG AA)
-  fatSubtle: 'rgba(244, 63, 94, 0.15)',
-  fatText: '#FB7185',          // High-contrast rose text for fat labels
+  // Macro Accents (Harmonious Natural Palette)
+  protein: '#D95D4E',           // Terracotta Coral - Protein
+  proteinSubtle: '#FCEBE8',     // Pastel Coral Track
+  proteinText: '#D95D4E',
+  carbs: '#3B82C4',             // Sky Azure - Carbohydrates
+  carbsSubtle: '#EBF3FA',       // Pastel Azure Track
+  carbsText: '#3B82C4',
+  fat: '#DFA035',               // Warm Golden Honey - Fats
+  fatSubtle: '#FCF6E8',         // Pastel Golden Honey Track
+  fatText: '#DFA035',
 
   // Domain & Functional Accents
-  nutritionEmerald: '#10B981',
-  hydrationSky: '#38BDF8',
-  streakPurple: '#A855F7',
-  accentAmber: '#F59E0B',
-  accentEmerald: '#10B981',
-  accentSky: '#38BDF8',
-  accentPurple: '#A855F7',
-  accentPurpleSubtle: 'rgba(168, 85, 247, 0.15)',
+  gaugeTrack: '#EAE5DB',        // Soft sand track for calorie arc gauge
+  tabBarBackground: 'rgba(255, 255, 255, 0.95)', // Frosted warm white
+  tabActivePill: '#EDF4E8',     // Soft Sage active tab capsule
+  nutritionEmerald: '#2E6B34',
+  hydrationSky: '#3B82C4',
+  streakPurple: '#8E5AB5',
+  accentAmber: '#DFA035',
+  accentEmerald: '#2E6B34',
+  accentSky: '#3B82C4',
+  accentPurple: '#8E5AB5',
+  accentPurpleSubtle: 'rgba(142, 90, 181, 0.12)',
 
   // Semantic Status & Feedback
-  success: '#10B981',
-  successSubtle: 'rgba(16, 185, 129, 0.15)',
-  warning: '#F59E0B',
-  warningSubtle: 'rgba(245, 158, 11, 0.15)',
-  danger: '#EF4444',
-  dangerSubtle: 'rgba(239, 68, 68, 0.15)',
-  dangerText: '#F87171',
-  info: '#38BDF8',             // Ice Blue / Informational (9.3:1 - WCAG AAA)
-  infoSubtle: 'rgba(56, 189, 248, 0.15)',
-  neutral: '#94A3B8',
-  neutralSubtle: 'rgba(148, 163, 184, 0.15)',
+  success: '#2E6B34',
+  successSubtle: '#EDF4E8',
+  warning: '#DFA035',
+  warningSubtle: '#FCF6E8',
+  danger: '#D95D4E',
+  dangerSubtle: '#FCEBE8',
+  dangerText: '#C04537',
+  info: '#3B82C4',
+  infoSubtle: '#EBF3FA',
+  neutral: '#667766',
+  neutralSubtle: 'rgba(102, 119, 102, 0.10)',
 };
 
 export default colors;

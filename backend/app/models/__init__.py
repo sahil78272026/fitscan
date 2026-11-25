@@ -6,6 +6,7 @@ from app.models.weight import WeightLog
 from app.models.step import StepLog
 from app.models.payment import PaymentOrder
 from app.models.coupon import Coupon, CouponRedemption
+from app.models.chat import ChatMessage
 
 __all__ = [
     "User",
@@ -18,4 +19,5 @@ __all__ = [
     "PaymentOrder",
     "Coupon",
     "CouponRedemption",
+    "ChatMessage",
 ]

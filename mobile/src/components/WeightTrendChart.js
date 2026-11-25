@@ -17,7 +17,7 @@ import Svg, {
   Line,
   Text as SvgText,
 } from 'react-native-svg';
-import { colors } from '../theme';
+import { colors, shadows, radius } from '../theme';
 
 export default function WeightTrendChart({
   logs = [],
@@ -77,22 +77,22 @@ export default function WeightTrendChart({
           <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
             <Path
               d="M3 17l6-6 4 4 8-8"
-              stroke={colors.primary || '#F59E0B'}
+              stroke={colors.primary || '#2E6B34'}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <Path
               d="M17 7h4v4"
-              stroke={colors.primary || '#F59E0B'}
+              stroke={colors.primary || '#2E6B34'}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <Circle cx={3} cy={17} r={1.5} fill={colors.primary || '#F59E0B'} />
-            <Circle cx={9} cy={11} r={1.5} fill={colors.primary || '#F59E0B'} />
-            <Circle cx={13} cy={15} r={1.5} fill={colors.primary || '#F59E0B'} />
-            <Circle cx={21} cy={7} r={1.5} fill={colors.primary || '#F59E0B'} />
+            <Circle cx={3} cy={17} r={1.5} fill={colors.primary || '#2E6B34'} />
+            <Circle cx={9} cy={11} r={1.5} fill={colors.primary || '#2E6B34'} />
+            <Circle cx={13} cy={15} r={1.5} fill={colors.primary || '#2E6B34'} />
+            <Circle cx={21} cy={7} r={1.5} fill={colors.primary || '#2E6B34'} />
           </Svg>
           <Text style={styles.emptyTitle}>No weight entries logged yet</Text>
           <Text style={styles.emptySub}>
@@ -276,9 +276,9 @@ export default function WeightTrendChart({
           >
             <Defs>
               <LinearGradient id="weightGradientMobile" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.45" />
-                <Stop offset="75%" stopColor="#F59E0B" stopOpacity="0.08" />
-                <Stop offset="100%" stopColor="#F59E0B" stopOpacity="0.0" />
+                <Stop offset="0%" stopColor="#2E6B34" stopOpacity="0.35" />
+                <Stop offset="75%" stopColor="#2E6B34" stopOpacity="0.08" />
+                <Stop offset="100%" stopColor="#2E6B34" stopOpacity="0.0" />
               </LinearGradient>
             </Defs>
 
@@ -288,7 +288,7 @@ export default function WeightTrendChart({
               y1={chartHeight - paddingBottom}
               x2={totalChartWidth - 16}
               y2={chartHeight - paddingBottom}
-              stroke={colors.border || '#222631'}
+              stroke={colors.border || '#E8E2D8'}
               strokeWidth={1}
             />
 
@@ -300,7 +300,7 @@ export default function WeightTrendChart({
                   y1={targetY}
                   x2={totalChartWidth - 16}
                   y2={targetY}
-                  stroke="#10B981"
+                  stroke="#2E6B34"
                   strokeWidth={1}
                   strokeDasharray="4, 4"
                 />
@@ -308,7 +308,7 @@ export default function WeightTrendChart({
                   x={totalChartWidth - 20}
                   y={targetY - 5}
                   fontSize={9}
-                  fill="#10B981"
+                  fill="#2E6B34"
                   fontWeight="600"
                   textAnchor="end"
                 >
@@ -324,7 +324,7 @@ export default function WeightTrendChart({
             <Path
               d={pathD}
               fill="none"
-              stroke="#F59E0B"
+              stroke="#2E6B34"
               strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -335,7 +335,7 @@ export default function WeightTrendChart({
               x={paddingLeft}
               y={paddingTop - 10}
               fontSize={10}
-              fill={colors.textSecondary || '#94A3B8'}
+              fill={colors.textSecondary || '#667766'}
               fontWeight="600"
             >
               {maxY.toFixed(1)} kg
@@ -344,7 +344,7 @@ export default function WeightTrendChart({
               x={paddingLeft}
               y={chartHeight - paddingBottom + 16}
               fontSize={10}
-              fill={colors.textSecondary || '#94A3B8'}
+              fill={colors.textSecondary || '#667766'}
               fontWeight="600"
             >
               {minY.toFixed(1)} kg
@@ -356,8 +356,8 @@ export default function WeightTrendChart({
               const isMin = p.weight_kg === minWeight && points.length > 1;
               const isMax = p.weight_kg === maxWeight && points.length > 1;
 
-              const circleStroke = isMin ? '#10B981' : isMax ? '#F43F5E' : '#F59E0B';
-              const circleFill = isSelected ? '#FFFFFF' : colors.surface || '#111318';
+              const circleStroke = isMin ? '#2E6B34' : isMax ? '#D95D4E' : '#2E6B34';
+              const circleFill = isSelected ? '#FFFFFF' : colors.surface || '#FFFFFF';
 
               return (
                 <React.Fragment key={`svg-node-${p.id || p.idx}`}>
@@ -367,8 +367,8 @@ export default function WeightTrendChart({
                       cx={p.x}
                       cy={p.y}
                       r={10}
-                      fill="rgba(245, 158, 11, 0.25)"
-                      stroke="rgba(245, 158, 11, 0.6)"
+                      fill="rgba(46, 107, 52, 0.20)"
+                      stroke="rgba(46, 107, 52, 0.5)"
                       strokeWidth={1.5}
                     />
                   )}
@@ -431,12 +431,13 @@ export default function WeightTrendChart({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface || '#111318',
-    borderRadius: 16,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 20,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
+    ...(shadows.sm || {}),
   },
   headerRow: {
     flexDirection: 'row',
@@ -451,12 +452,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     letterSpacing: -0.2,
   },
   subtitle: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginTop: 2,
   },
   summaryBadgeRow: {
@@ -473,38 +474,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   minPill: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.25)',
   },
   minPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#10B981',
+    color: colors.primary || '#2E6B34',
   },
   maxPill: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
   },
   maxPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#F43F5E',
+    color: colors.protein || '#D95D4E',
   },
   lossPill: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.25)',
   },
   gainPill: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
   },
   lossText: {
-    color: '#10B981',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: '700',
   },
   gainText: {
-    color: '#F43F5E',
+    color: colors.protein || '#D95D4E',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -516,21 +517,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   tfBtnActive: {
-    backgroundColor: colors.primary || '#F59E0B',
-    borderColor: colors.primary || '#F59E0B',
+    backgroundColor: colors.primary || '#2E6B34',
+    borderColor: colors.primary || '#2E6B34',
   },
   tfText: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     fontWeight: '600',
   },
   tfTextActive: {
-    color: '#08090C',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontWeight: '700',
   },
   emptyContainer: {
@@ -540,12 +541,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     marginTop: 12,
   },
   emptySub: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     marginTop: 4,
     textAlign: 'center',
     paddingHorizontal: 24,
@@ -555,12 +556,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
     marginBottom: 10,
   },
   tooltipLeft: {
@@ -568,13 +569,13 @@ const styles = StyleSheet.create({
   },
   tooltipDate: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     fontWeight: '500',
   },
   tooltipVal: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
     marginTop: 2,
     letterSpacing: -0.2,
   },
@@ -582,7 +583,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   badgeWrapper: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -590,7 +591,7 @@ const styles = StyleSheet.create({
   tooltipTag: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
   },
   tooltipDelta: {
     fontSize: 11,
@@ -612,11 +613,11 @@ const styles = StyleSheet.create({
     width: 48,
     textAlign: 'center',
     fontSize: 10,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     zIndex: 4,
   },
   dateLabelActive: {
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary || '#1A241A',
     fontWeight: '700',
   },
 });

@@ -18,7 +18,7 @@ import { estimateMealCost, parseDailyBudget } from '../utils/mealCostEstimator';
 import { logMeal } from '../services/api';
 
 // --- Semantic Vector SVG Icons (Zero Raw Emojis) ---
-function SunriseIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
+function SunriseIcon({ size = 14, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -32,7 +32,7 @@ function SunriseIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function SunIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
+function SunIcon({ size = 14, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth="2" />
@@ -46,7 +46,7 @@ function SunIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function MoonIcon({ size = 14, color = colors.hydrationSky || '#38BDF8' }) {
+function MoonIcon({ size = 14, color = colors.hydrationSky }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -60,7 +60,7 @@ function MoonIcon({ size = 14, color = colors.hydrationSky || '#38BDF8' }) {
   );
 }
 
-function CoffeeIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
+function CoffeeIcon({ size = 14, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -74,7 +74,7 @@ function CoffeeIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function TagIcon({ size = 12, color = colors.primary || '#F59E0B' }) {
+function TagIcon({ size = 12, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -88,7 +88,7 @@ function TagIcon({ size = 12, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function CheckIcon({ size = 14, color = '#10B981' }) {
+function CheckIcon({ size = 14, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -102,7 +102,7 @@ function CheckIcon({ size = 14, color = '#10B981' }) {
   );
 }
 
-function CloseIcon({ size = 16, color = '#94A3B8' }) {
+function CloseIcon({ size = 16, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -116,7 +116,7 @@ function CloseIcon({ size = 16, color = '#94A3B8' }) {
   );
 }
 
-function LightbulbIcon({ size = 18, color = colors.primary || '#F59E0B' }) {
+function LightbulbIcon({ size = 18, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -130,7 +130,7 @@ function LightbulbIcon({ size = 18, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function SwapIcon({ size = 14, color = colors.hydrationSky || '#38BDF8' }) {
+function SwapIcon({ size = 14, color = colors.hydrationSky }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -144,7 +144,7 @@ function SwapIcon({ size = 14, color = colors.hydrationSky || '#38BDF8' }) {
   );
 }
 
-function UtensilsIcon({ size = 16, color = '#F8FAFC' }) {
+function UtensilsIcon({ size = 16, color = colors.textOnPrimary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -158,7 +158,7 @@ function UtensilsIcon({ size = 16, color = '#F8FAFC' }) {
   );
 }
 
-function ShareIcon({ size = 16, color = '#F8FAFC' }) {
+function ShareIcon({ size = 16, color = colors.textPrimary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -172,7 +172,7 @@ function ShareIcon({ size = 16, color = '#F8FAFC' }) {
   );
 }
 
-function getMealTypeIcon(type, size = 13, color = colors.primary || '#F59E0B') {
+function getMealTypeIcon(type, size = 13, color = colors.primary) {
   const t = (type || '').toLowerCase();
   if (t.includes('breakfast')) return <SunriseIcon size={size} color={color} />;
   if (t.includes('lunch')) return <SunIcon size={size} color={color} />;
@@ -445,7 +445,7 @@ export default function MealDetailModal({
                 />
                 <Badge
                   variant="warning"
-                  icon={<TagIcon size={12} color={colors.primary || '#F59E0B'} />}
+                  icon={<TagIcon size={12} color={colors.primary} />}
                   label={`${costInfo.formatted} / meal`}
                   size="md"
                 />
@@ -463,7 +463,7 @@ export default function MealDetailModal({
               accessibilityRole="button"
               accessibilityLabel="Close meal detail"
             >
-              <CloseIcon size={16} color={colors.textSecondary || '#94A3B8'} />
+              <CloseIcon size={16} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -621,7 +621,7 @@ export default function MealDetailModal({
                           ]}
                         >
                           {isChecked ? (
-                            <CheckIcon size={12} color="#08090C" />
+                            <CheckIcon size={12} color={colors.textOnPrimary} />
                           ) : null}
                         </View>
                         <Text
@@ -644,7 +644,7 @@ export default function MealDetailModal({
 
               {allIngredientsChecked && (
                 <View style={styles.allReadyPill}>
-                  <CheckIcon size={14} color="#10B981" />
+                  <CheckIcon size={14} color={colors.success} />
                   <Text style={styles.allReadyText}>All ingredients checked & ready to cook!</Text>
                 </View>
               )}
@@ -667,7 +667,7 @@ export default function MealDetailModal({
 
               {/* Low-Oil Guideline Callout */}
               <View style={styles.cookingTipBox}>
-                <LightbulbIcon size={18} color={colors.primary || '#F59E0B'} />
+                <LightbulbIcon size={18} color={colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cookingTipTitle}>Low-Oil Cooking Tip</Text>
                   <Text style={styles.cookingTipBody}>
@@ -685,7 +685,7 @@ export default function MealDetailModal({
                 {recipeVariations.map((v, idx) => (
                   <View key={idx} style={styles.variationRow}>
                     <View style={styles.variationIconBox}>
-                      <SwapIcon size={14} color={colors.hydrationSky || '#38BDF8'} />
+                      <SwapIcon size={14} color={colors.hydrationSky} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.variationTitle}>{v.title}</Text>
@@ -710,7 +710,7 @@ export default function MealDetailModal({
                     ? 'Logged to Today'
                     : 'Mark as Eaten / Log to Today'
                 }
-                icon={isLoggedToday ? <CheckIcon size={16} color="#10B981" /> : <UtensilsIcon size={16} color="#08090C" />}
+                icon={isLoggedToday ? <CheckIcon size={16} color={colors.success} /> : <UtensilsIcon size={16} color={colors.textOnPrimary} />}
                 onPress={handleLogMealAction}
                 disabled={isLoggedToday || isCurrentlyLogging}
                 loading={isCurrentlyLogging}
@@ -725,7 +725,7 @@ export default function MealDetailModal({
                 accessibilityRole="button"
                 accessibilityLabel="Share recipe details"
               >
-                <ShareIcon size={18} color={colors.textPrimary || '#F8FAFC'} />
+                <ShareIcon size={18} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -738,20 +738,20 @@ export default function MealDetailModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: colors.surfaceOverlay,
     justifyContent: 'flex-end',
   },
   backdropDismiss: {
     ...StyleSheet.absoluteFillObject,
   },
   sheetCard: {
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surfaceModal || colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
     minHeight: '65%',
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
     ...(shadows.lg || {}),
   },
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.borderHover || '#4A3F34',
+    backgroundColor: colors.borderHover,
   },
   headerRow: {
     flexDirection: 'row',
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.screenPadding || 16,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle || '#2D261F',
+    borderBottomColor: colors.borderSubtle,
   },
   headerLeft: {
     flex: 1,
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
   dishTitle: {
     fontSize: typography?.sizes?.lg || 20,
     fontWeight: '800',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 26,
     letterSpacing: -0.2,
   },
@@ -796,14 +796,14 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
   },
   closeBtnText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 0.8,
     marginBottom: 8,
   },
@@ -834,7 +834,7 @@ const styles = StyleSheet.create({
   },
   costCardSub: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
@@ -846,25 +846,25 @@ const styles = StyleSheet.create({
   costMainVal: {
     fontSize: typography?.sizes?.xl || 24,
     fontWeight: '800',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   costPerUnit: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     marginLeft: 2,
   },
   budgetBarContainer: {
     height: 8,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 4,
     overflow: 'hidden',
     marginVertical: 10,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   budgetBarFill: {
     height: '100%',
-    backgroundColor: colors.primary || '#E8A020',
+    backgroundColor: colors.primary,
     borderRadius: 4,
   },
   budgetContextRow: {
@@ -875,16 +875,16 @@ const styles = StyleSheet.create({
   },
   budgetContextText: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: '600',
   },
   budgetTierNote: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textMuted || '#948675',
+    color: colors.textMuted,
   },
   costFootnote: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textMuted || '#948675',
+    color: colors.textMuted,
     lineHeight: 15,
     marginTop: 4,
   },
@@ -899,17 +899,17 @@ const styles = StyleSheet.create({
   totalCalsBadge: {
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    color: colors.textPrimary,
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: radius.sm || 6,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
   },
   macroBarTrack: {
     height: 8,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 4,
     overflow: 'hidden',
     flexDirection: 'row',
@@ -924,12 +924,12 @@ const styles = StyleSheet.create({
   },
   macroStatCard: {
     flex: 1,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     padding: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   macroDotIndicator: {
     width: 6,
@@ -939,7 +939,7 @@ const styles = StyleSheet.create({
   },
   macroStatLabel: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontWeight: '600',
     marginBottom: 2,
   },
@@ -949,7 +949,7 @@ const styles = StyleSheet.create({
   },
   macroStatSub: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textMuted || '#948675',
+    color: colors.textMuted,
     marginTop: 2,
   },
 
@@ -962,7 +962,7 @@ const styles = StyleSheet.create({
   },
   checklistProgressText: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   toggleAllBtn: {
     minHeight: 48,
@@ -974,7 +974,7 @@ const styles = StyleSheet.create({
   },
   toggleAllBtnText: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     fontWeight: '700',
   },
   ingredientList: {
@@ -983,69 +983,69 @@ const styles = StyleSheet.create({
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
     minHeight: 48, // Guaranteed accessibility touch target >=48dp
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   ingredientRowChecked: {
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
     opacity: 0.65,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   checkboxBox: {
     width: 24,
     height: 24,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
   },
   checkboxBoxChecked: {
-    backgroundColor: colors.primary || '#E8A020',
-    borderColor: colors.primary || '#E8A020',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   checkboxCheck: {
-    color: colors.primaryDark || '#221803',
+    color: colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '800',
   },
   ingredientText: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     flex: 1,
     lineHeight: 18,
   },
   ingredientTextChecked: {
     textDecorationLine: 'line-through',
-    color: colors.textMuted || '#948675',
+    color: colors.textMuted,
   },
   allReadyPill: {
     marginTop: 10,
-    backgroundColor: colors.successSubtle || 'rgba(123, 160, 91, 0.18)',
+    backgroundColor: colors.successSubtle,
     borderRadius: radius.md || 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: colors.success || '#7BA05B',
+    borderColor: colors.primaryBorder,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   allReadyText: {
-    color: colors.success || '#7BA05B',
+    color: colors.success,
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
   },
   emptyNote: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: typography?.sizes?.sm || 13,
     lineHeight: 18,
   },
@@ -1064,9 +1064,9 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.primarySubtle || 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primarySubtle,
     borderWidth: 1,
-    borderColor: colors.primaryBorder || 'rgba(232, 160, 32, 0.35)',
+    borderColor: colors.primaryBorder,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 2,
@@ -1074,23 +1074,23 @@ const styles = StyleSheet.create({
   stepNumberText: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   prepStepText: {
     flex: 1,
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 20,
   },
   cookingTipBox: {
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     padding: 10,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   cookingTipIcon: {
     fontSize: 16,
@@ -1098,12 +1098,12 @@ const styles = StyleSheet.create({
   cookingTipTitle: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     marginBottom: 2,
   },
   cookingTipBody: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 16,
   },
 
@@ -1116,11 +1116,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
     borderRadius: radius.md || 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
   },
   variationIconBox: {
     marginTop: 2,
@@ -1129,12 +1129,12 @@ const styles = StyleSheet.create({
   variationTitle: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     marginBottom: 2,
   },
   variationDesc: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 16,
   },
 
@@ -1143,8 +1143,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.screenPadding || 16,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || '#2D261F',
-    backgroundColor: colors.surface || '#221D17',
+    borderTopColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
   },
   footerActionsRow: {
     flexDirection: 'row',
@@ -1155,11 +1155,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.md || 10,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
   },
   shareIconText: {
     fontSize: 18,

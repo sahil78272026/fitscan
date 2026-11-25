@@ -10,7 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 import { colors, typography, radius } from '../theme';
 
 // Semantic vector Plus icon (Zero raw emojis)
-function PlusIcon({ size = 12, color = colors.primary || '#F59E0B' }) {
+function PlusIcon({ size = 12, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -113,7 +113,7 @@ export default function RecentMealsChips({
                 accessibilityRole="button"
                 accessibilityLabel={`Instant log ${item.name}`}
               >
-                <PlusIcon size={12} color={colors.primary || '#F59E0B'} />
+                <PlusIcon size={12} color={colors.primary} />
               </TouchableOpacity>
             )}
           </TouchableOpacity>
@@ -137,13 +137,13 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   sectionHint: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textMuted || '#64748B',
+    color: colors.textMuted,
   },
   scrollRow: {
     gap: 8,
@@ -152,9 +152,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     borderRadius: radius.md || 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -163,11 +163,11 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: typography?.sizes?.sm || 12,
     fontWeight: '600',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     maxWidth: 160,
   },
   calBadge: {
-    backgroundColor: colors.primarySubtle || 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primarySubtle,
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -175,13 +175,13 @@ const styles = StyleSheet.create({
   calText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
   quickAddBtn: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: colors.primarySubtle || 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primarySubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 2,

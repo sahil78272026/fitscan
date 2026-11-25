@@ -46,7 +46,7 @@ export default function StreakScreen({ navigation }) {
           onBack={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation.navigate('MainApp'))}
         />
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary || '#E8A020'} />
+          <ActivityIndicator size="large" color={colors.primary || '#2E6B34'} />
           <Text style={styles.loaderText}>Loading Streak Stats...</Text>
         </View>
       </SafeAreaView>
@@ -69,7 +69,7 @@ export default function StreakScreen({ navigation }) {
               setRefreshing(true);
               loadStats();
             }}
-            tintColor={colors.primary || '#E8A020'}
+            tintColor={colors.primary || '#2E6B34'}
           />
         }
       >
@@ -83,7 +83,7 @@ export default function StreakScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background || '#FAF7F2',
   },
   loader: {
     flex: 1,
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loaderText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: typography?.sizes?.sm || 14,
     marginTop: 10,
   },

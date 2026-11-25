@@ -470,7 +470,7 @@ export default function LoginScreen({ onLoginSuccess }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   inner: {
     flex: 1,
@@ -492,19 +492,19 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#E8A020',
+    color: colors.primary,
   },
   brandSubtitle: {
     fontSize: 14,
-    color: '#A79A85',
+    color: colors.textSecondary,
     marginTop: 4,
   },
   card: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
   },
   googleButton: {
     flexDirection: 'row',
@@ -564,10 +564,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#3A3128',
+    backgroundColor: colors.border,
   },
   dividerText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 12,
     marginHorizontal: 12,
     fontWeight: '600',
@@ -584,32 +584,32 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   forgotPasswordText: {
     fontSize: 12,
-    color: '#E8A020',
+    color: colors.primary,
     fontWeight: '600',
   },
   input: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
-    color: '#F4ECDD',
+    borderColor: colors.border,
+    color: colors.textPrimary,
     fontSize: 15,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
   button: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary,
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonText: {
-    color: '#221803',
+    color: colors.textOnPrimary,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -618,16 +618,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 13,
   },
   switchHighlight: {
-    color: '#E8A020',
+    color: colors.primary,
     fontWeight: 'bold',
   },
   devHint: {
     fontSize: 11,
-    color: '#6e7681',
+    color: colors.textTertiary,
     textAlign: 'center',
     marginTop: 16,
   },

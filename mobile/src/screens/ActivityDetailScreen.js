@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import CalendarGrid from '../components/CalendarGrid';
 import { getDailySummary, getCalendarMonth } from '../services/api';
+import { colors } from '../theme';
 import {
   formatDateKey,
   buildHourlyDistribution,
@@ -28,7 +29,7 @@ import {
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function ChevronRightIcon({ size = 16, color = '#A79A85' }) {
+function ChevronRightIcon({ size = 16, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M9 18l6-6-6-6" />
@@ -314,7 +315,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
   const renderStatsBanner = (stats) => (
     <View style={styles.statsRow}>
       <View style={styles.statBox}>
-        <Text style={[styles.statVal, { color: '#E8A020' }]}>{stats.val1}</Text>
+        <Text style={[styles.statVal, { color: colors.primary }]}>{stats.val1}</Text>
         <Text style={styles.statLbl}>{stats.label1}</Text>
       </View>
       <View style={styles.statDivider} />
@@ -348,7 +349,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
             <Text
               style={{
                 fontWeight: '700',
-                color: '#E8A020',
+                color: colors.primary,
               }}
             >
               {(hourlyData[selectedHour]?.cals || 0).toLocaleString()} kcal
@@ -398,8 +399,8 @@ export default function ActivityDetailScreen({ navigation, route }) {
                       {
                         height: `${Math.max(14, pct)}%`,
                         backgroundColor: isSelected
-                          ? '#FFFFFF'
-                          : '#E8A020',
+                          ? colors.primaryDark
+                          : colors.primary,
                       },
                     ]}
                   />
@@ -442,7 +443,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
                       styles.weeklyFill,
                       {
                         height: `${Math.max(14, pct)}%`,
-                        backgroundColor: w.cals > (w.goal || 2000) ? '#f85149' : '#E8A020',
+                        backgroundColor: w.cals > (w.goal || 2000) ? colors.danger : colors.primary,
                       },
                     ]}
                   />
@@ -513,7 +514,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
                           styles.monthlyFill,
                           {
                             height: `${Math.max(15, pct)}%`,
-                            backgroundColor: '#E8A020',
+                            backgroundColor: colors.primary,
                           },
                         ]}
                       />
@@ -575,9 +576,9 @@ export default function ActivityDetailScreen({ navigation, route }) {
         {/* Multi-segment macro distribution bar */}
         {macroCalsTotal > 0 && (
           <View style={styles.stackedMacroBar}>
-            <View style={[styles.stackedMacroSegment, { width: `${pRatio}%`, backgroundColor: '#3B82F6' }]} />
-            <View style={[styles.stackedMacroSegment, { width: `${cRatio}%`, backgroundColor: '#10B981' }]} />
-            <View style={[styles.stackedMacroSegment, { width: `${fRatio}%`, backgroundColor: '#F59E0B' }]} />
+            <View style={[styles.stackedMacroSegment, { width: `${pRatio}%`, backgroundColor: colors.protein }]} />
+            <View style={[styles.stackedMacroSegment, { width: `${cRatio}%`, backgroundColor: colors.carbs }]} />
+            <View style={[styles.stackedMacroSegment, { width: `${fRatio}%`, backgroundColor: colors.fat }]} />
           </View>
         )}
 
@@ -587,17 +588,17 @@ export default function ActivityDetailScreen({ navigation, route }) {
           <View style={styles.macroDetailRow}>
             <View style={styles.macroDetailHeader}>
               <View style={styles.macroLabelWithIcon}>
-                <View style={[styles.macroDot, { backgroundColor: '#3B82F6' }]} />
+                <View style={[styles.macroDot, { backgroundColor: colors.protein }]} />
                 <Text style={styles.macroDetailName}>Protein</Text>
                 <Text style={styles.macroDetailCalSub}>({pCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: '#60A5FA' }]}>{p}g</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.proteinText }]}>{p}g</Text>
                 <Text style={styles.macroDetailGoal}> / {pGoal}g ({pPct}%)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${pPct}%`, backgroundColor: '#3B82F6' }]} />
+              <View style={[styles.macroBarFill, { width: `${pPct}%`, backgroundColor: colors.protein }]} />
             </View>
           </View>
 
@@ -605,17 +606,17 @@ export default function ActivityDetailScreen({ navigation, route }) {
           <View style={styles.macroDetailRow}>
             <View style={styles.macroDetailHeader}>
               <View style={styles.macroLabelWithIcon}>
-                <View style={[styles.macroDot, { backgroundColor: '#10B981' }]} />
+                <View style={[styles.macroDot, { backgroundColor: colors.carbs }]} />
                 <Text style={styles.macroDetailName}>Carbs</Text>
                 <Text style={styles.macroDetailCalSub}>({cCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: '#34D399' }]}>{c}g</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.carbsText }]}>{c}g</Text>
                 <Text style={styles.macroDetailGoal}> / {cGoal}g ({cPct}%)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${cPct}%`, backgroundColor: '#10B981' }]} />
+              <View style={[styles.macroBarFill, { width: `${cPct}%`, backgroundColor: colors.carbs }]} />
             </View>
           </View>
 
@@ -623,17 +624,17 @@ export default function ActivityDetailScreen({ navigation, route }) {
           <View style={styles.macroDetailRow}>
             <View style={styles.macroDetailHeader}>
               <View style={styles.macroLabelWithIcon}>
-                <View style={[styles.macroDot, { backgroundColor: '#F59E0B' }]} />
+                <View style={[styles.macroDot, { backgroundColor: colors.fat }]} />
                 <Text style={styles.macroDetailName}>Fat</Text>
                 <Text style={styles.macroDetailCalSub}>({fCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: '#FBBF24' }]}>{f}g</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.fatText }]}>{f}g</Text>
                 <Text style={styles.macroDetailGoal}> / {fGoal}g ({fPct}%)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${fPct}%`, backgroundColor: '#F59E0B' }]} />
+              <View style={[styles.macroBarFill, { width: `${fPct}%`, backgroundColor: colors.fat }]} />
             </View>
           </View>
         </View>
@@ -896,7 +897,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
                 </Text>
               </View>
               <View style={styles.activityArrowBox}>
-                <ChevronRightIcon size={16} color="#A79A85" />
+                <ChevronRightIcon size={16} color={colors.textSecondary} />
               </View>
             </TouchableOpacity>
           ))
@@ -958,7 +959,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
           <View style={styles.dateCenterInfo}>
             <Text style={styles.dateTitle}>{periodLabel}</Text>
             <View style={styles.dateSubRow}>
-              <Text style={[styles.subMetricVal, { color: '#E8A020' }]}>
+              <Text style={[styles.subMetricVal, { color: colors.primary }]}>
                 {periodStats.subMetricVal}
               </Text>
             </View>
@@ -1058,7 +1059,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#161310',
+    backgroundColor: colors.background,
   },
   topBar: {
     flexDirection: 'row',
@@ -1067,20 +1068,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#251E17',
+    borderBottomColor: colors.borderSubtle,
   },
   backBtn: {
     padding: 4,
   },
   backArrow: {
     fontSize: 22,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
   },
   topTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   topRightActions: {
     flexDirection: 'row',
@@ -1092,21 +1093,21 @@ const styles = StyleSheet.create({
   },
   actionIcon: {
     fontSize: 22,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
   },
   lockedHeaderContainer: {
-    backgroundColor: '#161310',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#282119',
+    borderBottomColor: colors.border,
     paddingBottom: 8,
     zIndex: 10,
   },
   tabBar: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#282119',
-    backgroundColor: '#1A1511',
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
   },
   tabItem: {
     flex: 1,
@@ -1116,15 +1117,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabItemActive: {
-    borderBottomColor: '#F4ECDD',
+    borderBottomColor: colors.primary,
   },
   tabText: {
     fontSize: 14,
-    color: '#8A7E72',
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   tabTextActive: {
-    color: '#F4ECDD',
+    color: colors.primary,
     fontWeight: '700',
   },
   scrollContent: {
@@ -1143,13 +1144,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#241E18',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
   dateNavText: {
     fontSize: 20,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
   },
   dateCenterInfo: {
@@ -1158,7 +1159,7 @@ const styles = StyleSheet.create({
   dateTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   dateSubRow: {
@@ -1171,17 +1172,17 @@ const styles = StyleSheet.create({
   },
   subMetricVal: {
     fontSize: 13,
-    color: '#85B7EB',
+    color: colors.hydrationSky,
     fontWeight: '600',
   },
   statsRow: {
     flexDirection: 'row',
-    backgroundColor: '#1E1914',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#2D241B',
+    borderColor: colors.border,
     marginBottom: 18,
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -1192,39 +1193,39 @@ const styles = StyleSheet.create({
   statVal: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#85B7EB',
+    color: colors.hydrationSky,
     marginBottom: 2,
   },
   statLbl: {
     fontSize: 12,
-    color: '#9C9081',
+    color: colors.textSecondary,
   },
   statDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#352B20',
+    backgroundColor: colors.border,
   },
   chartContainer: {
-    backgroundColor: '#1E1914',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#2D241B',
+    borderColor: colors.border,
     padding: 16,
     marginBottom: 16,
   },
   chartTooltip: {
-    backgroundColor: '#272018',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 12,
     alignSelf: 'center',
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#3D3123',
+    borderColor: colors.border,
   },
   chartTooltipText: {
     fontSize: 12,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: '500',
   },
   gridLinesContainer: {
@@ -1243,17 +1244,17 @@ const styles = StyleSheet.create({
     width: 36,
     fontSize: 10,
     fontWeight: '600',
-    color: '#8A7D6F',
+    color: colors.textSecondary,
     textAlign: 'right',
   },
   gridLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#2D251C',
+    backgroundColor: colors.borderSubtle,
     marginLeft: 8,
   },
   gridLineBase: {
-    backgroundColor: '#3D3226',
+    backgroundColor: colors.border,
   },
   barsArea: {
     height: 120,
@@ -1274,12 +1275,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: '100%',
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.gaugeTrack,
     borderRadius: 3.5,
     overflow: 'hidden',
   },
   barTrackSelected: {
-    backgroundColor: 'rgba(232, 160, 32, 0.25)',
+    backgroundColor: colors.primaryLight,
   },
   barFill: {
     width: '100%',
@@ -1298,7 +1299,7 @@ const styles = StyleSheet.create({
   },
   xLabel: {
     fontSize: 9,
-    color: '#857769',
+    color: colors.textTertiary,
     textAlign: 'center',
     width: 26,
   },
@@ -1315,13 +1316,13 @@ const styles = StyleSheet.create({
   },
   weeklyVal: {
     fontSize: 10,
-    color: '#857769',
+    color: colors.textTertiary,
     marginBottom: 4,
   },
   weeklyTrack: {
     width: 14,
     height: 80,
-    backgroundColor: '#261F18',
+    backgroundColor: colors.gaugeTrack,
     borderRadius: 6,
     justifyContent: 'flex-end',
     overflow: 'hidden',
@@ -1332,13 +1333,13 @@ const styles = StyleSheet.create({
   },
   weeklyDayName: {
     fontSize: 10,
-    color: '#9C9081',
+    color: colors.textSecondary,
     marginTop: 6,
   },
   weeklyDayNum: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   swipeContainer: {
     flex: 1,
@@ -1356,7 +1357,7 @@ const styles = StyleSheet.create({
   monthHeaderTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#A79A85',
+    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1364,18 +1365,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#241D16',
+    backgroundColor: colors.surfaceElevated,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#3D3123',
+    borderColor: colors.border,
   },
   compactToggleIcon: {
     fontSize: 11,
   },
   compactToggleText: {
-    color: '#E8A020',
+    color: colors.primary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -1395,13 +1396,13 @@ const styles = StyleSheet.create({
   },
   monthlyVal: {
     fontSize: 11,
-    color: '#857769',
+    color: colors.textTertiary,
     marginBottom: 4,
   },
   monthlyTrack: {
     width: 20,
     height: 80,
-    backgroundColor: '#261F18',
+    backgroundColor: colors.gaugeTrack,
     borderRadius: 8,
     justifyContent: 'flex-end',
     overflow: 'hidden',
@@ -1412,21 +1413,21 @@ const styles = StyleSheet.create({
   },
   monthlyLabel: {
     fontSize: 11,
-    color: '#9C9081',
+    color: colors.textSecondary,
     marginTop: 8,
   },
   infoBanner: {
-    backgroundColor: '#1A1511',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 12,
     marginBottom: 20,
     borderLeftWidth: 3,
-    borderLeftColor: '#E8A020',
+    borderLeftColor: colors.primary,
   },
   infoText: {
     fontSize: 12,
     lineHeight: 18,
-    color: '#A89B8B',
+    color: colors.textSecondary,
   },
   sectionHeader: {
     marginBottom: 10,
@@ -1434,7 +1435,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   // R2: Interactive Nutrient Filter Pills Styles
   mealFilterRow: {
@@ -1447,30 +1448,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: '#251E17',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#352B20',
+    borderColor: colors.border,
   },
   mealFilterPillActive: {
-    backgroundColor: '#2E2214',
-    borderColor: '#E8A020',
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
   },
   mealFilterPillText: {
     fontSize: 12,
-    color: '#8A7D6F',
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   mealFilterPillTextActive: {
-    color: '#F4ECDD',
+    color: colors.primary,
     fontWeight: '700',
   },
   activityCard: {
-    backgroundColor: '#1E1914',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#2D241B',
+    borderColor: colors.border,
   },
   activityHistoryCard: {
     flexDirection: 'row',
@@ -1481,15 +1482,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // R3: Yellow rounded border for meal cards in Activity Screen
+  // R3: Primary rounded border for meal cards in Activity Screen
   activityMealCard: {
-    borderColor: '#E8A020',
+    borderColor: colors.primaryBorder,
     borderWidth: 1.5,
     borderRadius: 12,
   },
   activityCardExpanded: {
-    borderColor: '#E8A020',
-    backgroundColor: '#231D16',
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceElevated,
   },
   activityCardHeaderRow: {
     flexDirection: 'row',
@@ -1501,7 +1502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activityChevron: {
-    color: '#E8A020',
+    color: colors.primary,
     fontSize: 10,
     fontWeight: '700',
     marginLeft: 6,
@@ -1511,10 +1512,10 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#282119',
+    backgroundColor: colors.surfaceElevated,
     marginRight: 12,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
     position: 'relative',
   },
   activityMealThumb: {
@@ -1525,7 +1526,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 1,
     right: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 4,
     paddingHorizontal: 2,
   },
@@ -1536,15 +1537,15 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#2C2319',
+    borderTopColor: colors.borderSubtle,
   },
   expandedImageBannerContainer: {
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#282119',
+    backgroundColor: colors.surfaceElevated,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
     position: 'relative',
   },
   expandedImageBanner: {
@@ -1555,13 +1556,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 6,
     right: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(24, 38, 25, 0.7)',
     borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   expandedImageOverlayText: {
-    color: '#F4ECDD',
+    color: colors.textOnPrimary,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1572,7 +1573,7 @@ const styles = StyleSheet.create({
   },
   expandedMacroPill: {
     flex: 1,
-    backgroundColor: '#282119',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 8,
@@ -1582,7 +1583,7 @@ const styles = StyleSheet.create({
   expandedMacroLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#8A7E72',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
     marginBottom: 2,
   },
@@ -1591,12 +1592,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   expandedFoodItemsBox: {
-    backgroundColor: '#251F18',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#332A20',
+    borderColor: colors.border,
   },
   expandedFoodItemsHeader: {
     flexDirection: 'row',
@@ -1605,13 +1606,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   expandedFoodItemsTitle: {
-    color: '#A89B8B',
+    color: colors.textSecondary,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
   expandedFoodItemsCount: {
-    color: '#E8A020',
+    color: colors.primary,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -1621,40 +1622,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 4,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    borderTopColor: colors.borderSubtle,
   },
   expandedFoodItemLeft: {
     flex: 1,
     marginRight: 8,
   },
   expandedFoodItemName: {
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontSize: 12.5,
     fontWeight: '600',
   },
   expandedFoodItemMacros: {
-    color: '#8A7E72',
+    color: colors.textSecondary,
     fontSize: 10.5,
     marginTop: 1,
   },
   expandedFoodItemCals: {
-    color: '#7BA05B',
+    color: colors.success,
     fontSize: 12,
     fontWeight: '700',
   },
   singleItemNote: {
-    backgroundColor: '#251F18',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     padding: 8,
   },
   singleItemNoteText: {
-    color: '#A89B8B',
+    color: colors.textSecondary,
     fontSize: 12,
     fontStyle: 'italic',
   },
   imageModalBg: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    backgroundColor: 'rgba(24, 38, 25, 0.90)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1664,13 +1665,13 @@ const styles = StyleSheet.create({
     top: Platform.OS === 'ios' ? 54 : 32,
     right: 20,
     zIndex: 10,
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
   },
   imageModalCloseText: {
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
     fontSize: 14,
   },
@@ -1683,7 +1684,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#282119',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -1694,34 +1695,34 @@ const styles = StyleSheet.create({
   activityIconText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#E8A020',
+    color: colors.primary,
   },
   activityDetails: {
     flex: 1,
   },
   activityTime: {
     fontSize: 11,
-    color: '#857769',
+    color: colors.textTertiary,
   },
   activityName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     marginTop: 1,
   },
   activityMeta: {
     fontSize: 12,
-    color: '#9C9081',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   emptyMealBox: {
-    backgroundColor: '#1E1914',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#2D241B',
+    borderColor: colors.border,
     marginBottom: 12,
   },
   emptyMealIcon: {
@@ -1730,15 +1731,15 @@ const styles = StyleSheet.create({
   },
   emptyMealText: {
     fontSize: 13,
-    color: '#8A7E72',
+    color: colors.textSecondary,
   },
   macroBreakdownCard: {
-    backgroundColor: '#1E1914',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#2D241B',
+    borderColor: colors.border,
   },
   macroCardHeader: {
     flexDirection: 'row',
@@ -1749,32 +1750,32 @@ const styles = StyleSheet.create({
   macroCardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   macroCardSubTitle: {
     fontSize: 11,
-    color: '#8A7E72',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   macroRatioBadge: {
-    backgroundColor: '#282119',
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.primaryBorder,
   },
   macroRatioBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#E8A020',
+    color: colors.primary,
   },
   stackedMacroBar: {
     height: 8,
     borderRadius: 4,
     flexDirection: 'row',
     overflow: 'hidden',
-    backgroundColor: '#282119',
+    backgroundColor: colors.gaugeTrack,
     marginBottom: 14,
   },
   stackedMacroSegment: {
@@ -1805,11 +1806,11 @@ const styles = StyleSheet.create({
   macroDetailName: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   macroDetailCalSub: {
     fontSize: 11,
-    color: '#8A7E72',
+    color: colors.textSecondary,
   },
   macroDetailValues: {
     fontSize: 12,
@@ -1818,11 +1819,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   macroDetailGoal: {
-    color: '#8A7E72',
+    color: colors.textSecondary,
   },
   macroBarTrack: {
     height: 6,
-    backgroundColor: '#282119',
+    backgroundColor: colors.gaugeTrack,
     borderRadius: 3,
     overflow: 'hidden',
   },

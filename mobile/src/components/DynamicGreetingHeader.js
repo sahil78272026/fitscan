@@ -13,7 +13,7 @@ import { getGreetingDetails } from '../utils/personalizationEngine';
 
 // --- Semantic Vector SVG Ambient & Action Icons (Zero Raw Emojis) ---
 
-function SunriseIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
+function SunriseIcon({ size = 20, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -27,7 +27,7 @@ function SunriseIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function SunIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
+function SunIcon({ size = 20, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth="2" />
@@ -41,7 +41,7 @@ function SunIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function SunsetIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
+function SunsetIcon({ size = 20, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -55,7 +55,7 @@ function SunsetIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function MoonIcon({ size = 20, color = colors.hydrationSky || '#38BDF8' }) {
+function MoonIcon({ size = 20, color = colors.hydrationSky || '#3B82C4' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -69,7 +69,7 @@ function MoonIcon({ size = 20, color = colors.hydrationSky || '#38BDF8' }) {
   );
 }
 
-function FlameIcon({ size = 14, color = colors.primary || '#F59E0B' }) {
+function FlameIcon({ size = 14, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -87,18 +87,18 @@ function AmbientGreetingIcon({ period = 'morning', size = 20 }) {
   switch (period) {
     case 'morning':
     case 'sunrise':
-      return <SunriseIcon size={size} color={colors.primary || '#F59E0B'} />;
+      return <SunriseIcon size={size} color={colors.primary || '#2E6B34'} />;
     case 'afternoon':
     case 'sun':
-      return <SunIcon size={size} color={colors.primary || '#F59E0B'} />;
+      return <SunIcon size={size} color={colors.primary || '#2E6B34'} />;
     case 'evening':
     case 'sunset':
-      return <SunsetIcon size={size} color={colors.primary || '#F59E0B'} />;
+      return <SunsetIcon size={size} color={colors.primary || '#2E6B34'} />;
     case 'night':
     case 'moon':
-      return <MoonIcon size={size} color={colors.hydrationSky || '#38BDF8'} />;
+      return <MoonIcon size={size} color={colors.hydrationSky || '#3B82C4'} />;
     default:
-      return <SunIcon size={size} color={colors.primary || '#F59E0B'} />;
+      return <SunIcon size={size} color={colors.primary || '#2E6B34'} />;
   }
 }
 
@@ -142,7 +142,7 @@ export default function DynamicGreetingHeader({
               accessibilityRole="button"
               accessibilityLabel={`Streak ${streakDays} days, tap for achievements`}
             >
-              <FlameIcon size={13} color={colors.primary || '#F59E0B'} />
+              <FlameIcon size={13} color={colors.primary || '#2E6B34'} />
               <Text style={styles.streakCount}>{streakDays}d</Text>
             </TouchableOpacity>
           )}
@@ -195,12 +195,12 @@ export default function DynamicGreetingHeader({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg || 16,
     padding: spacing.cardPadding || 16,
     marginBottom: spacing.cardPadding || 16,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     ...(shadows.sm || {}),
   },
   topRow: {
@@ -221,12 +221,12 @@ const styles = StyleSheet.create({
   greetingText: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     letterSpacing: -0.3,
   },
   subGreetingText: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary || '#667766',
     lineHeight: 18,
   },
   actionsCol: {
@@ -237,9 +237,9 @@ const styles = StyleSheet.create({
   streakPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primarySubtle || 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderWidth: 1,
-    borderColor: colors.primaryBorder || 'rgba(245, 158, 11, 0.28)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     borderRadius: radius.full || 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -248,12 +248,12 @@ const styles = StyleSheet.create({
   streakCount: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
   },
   avatarBtn: {
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: colors.primary || '#F59E0B',
+    borderColor: colors.primary || '#2E6B34',
     padding: 1,
   },
   avatarImg: {
@@ -265,14 +265,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary || '#2E6B34',
   },
   tagsRow: {
     flexDirection: 'row',
@@ -282,6 +282,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: colors.border || '#E8E2D8',
   },
 });

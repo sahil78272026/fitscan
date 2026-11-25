@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors } from '../theme';
 
-function SunIcon({ size = 18, color = '#F59E0B' }) {
+function SunIcon({ size = 18, color = colors.warning }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth="2" />
@@ -17,7 +17,7 @@ function SunIcon({ size = 18, color = '#F59E0B' }) {
   );
 }
 
-function SunriseIcon({ size = 14, color = '#08090C' }) {
+function SunriseIcon({ size = 14, color = colors.textOnPrimary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -31,7 +31,7 @@ function SunriseIcon({ size = 14, color = '#08090C' }) {
   );
 }
 
-function LightbulbIcon({ size = 14, color = '#F59E0B' }) {
+function LightbulbIcon({ size = 14, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -45,7 +45,7 @@ function LightbulbIcon({ size = 14, color = '#F59E0B' }) {
   );
 }
 
-function CloseIcon({ size = 12, color = '#94A3B8' }) {
+function CloseIcon({ size = 12, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -86,7 +86,7 @@ export default function MorningBriefingCard({ briefingData, onDismiss, onLogBrea
       <View style={styles.header}>
         <View style={styles.greetingRow}>
           <View style={styles.sunIconContainer}>
-            <SunIcon size={18} color="#F59E0B" />
+            <SunIcon size={18} color={colors.warning} />
           </View>
           <View style={styles.titleContainer}>
             <Text style={styles.greetingText}>{greeting ? greeting.replace(/\u2600\uFE0F|\u2600/g, '').trim() : 'Good morning'}</Text>
@@ -109,7 +109,7 @@ export default function MorningBriefingCard({ briefingData, onDismiss, onLogBrea
               onPress={onDismiss}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <CloseIcon size={12} color="#94A3B8" />
+              <CloseIcon size={12} color={colors.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
@@ -126,7 +126,7 @@ export default function MorningBriefingCard({ briefingData, onDismiss, onLogBrea
       {improvements && improvements.length > 0 ? (
         <View style={styles.improvementsBox}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-            <LightbulbIcon size={14} color="#E8A020" />
+            <LightbulbIcon size={14} color={colors.primary} />
             <Text style={styles.improvementsTitle}>Today's Improvements:</Text>
           </View>
           {improvements.map((tip, idx) => (
@@ -149,7 +149,7 @@ export default function MorningBriefingCard({ briefingData, onDismiss, onLogBrea
         {onLogBreakfast && (
           <TouchableOpacity style={styles.actionBtn} onPress={onLogBreakfast}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <SunriseIcon size={13} color="#08090C" />
+              <SunriseIcon size={13} color={colors.textOnPrimary} />
               <Text style={styles.actionBtnText}>Log Breakfast</Text>
             </View>
           </TouchableOpacity>
@@ -161,17 +161,17 @@ export default function MorningBriefingCard({ briefingData, onDismiss, onLogBrea
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.card || '#111318',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
-    borderRadius: 14,
+    borderColor: colors.border,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowColor: '#1A241A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -188,9 +188,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 9,
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.warningSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.3)',
+    borderColor: 'rgba(223, 160, 53, 0.30)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -202,12 +202,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   greetingText: {
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
   subGreetingText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 11,
     marginTop: 2,
   },
@@ -227,82 +227,82 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   badgeSuccess: {
-    backgroundColor: 'rgba(63, 185, 80, 0.18)',
+    backgroundColor: colors.successSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(63, 185, 80, 0.35)',
+    borderColor: colors.primaryBorder,
   },
   badgeTextSuccess: {
-    color: '#3FB950',
+    color: colors.success,
   },
   badgeWarning: {
-    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+    backgroundColor: colors.warningSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(223, 160, 53, 0.35)',
   },
   badgeTextWarning: {
-    color: '#FBBF24',
+    color: colors.warning,
   },
   badgeAlert: {
-    backgroundColor: 'rgba(239, 68, 68, 0.18)',
+    backgroundColor: colors.dangerSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderColor: 'rgba(217, 93, 78, 0.35)',
   },
   badgeTextAlert: {
-    color: '#F87171',
+    color: colors.danger,
   },
   badgeInfo: {
-    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    backgroundColor: colors.infoSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.35)',
+    borderColor: 'rgba(59, 130, 196, 0.35)',
   },
   badgeTextInfo: {
-    color: '#38BDF8',
+    color: colors.info,
   },
   dismissBtn: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   dismissBtnText: {
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 11,
     fontWeight: 'bold',
   },
   feedbackContainer: {
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    backgroundColor: colors.surfaceElevated,
     borderLeftWidth: 3,
-    borderLeftColor: '#E8A020',
+    borderLeftColor: colors.primary,
     padding: 10,
     borderRadius: 6,
     marginBottom: 10,
   },
   feedbackText: {
-    color: '#E6EDF3',
+    color: colors.textPrimary,
     fontSize: 13,
     lineHeight: 18,
   },
   improvementsBox: {
-    backgroundColor: 'rgba(232, 160, 32, 0.06)',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.22)',
+    borderColor: colors.primaryBorder,
     borderRadius: 8,
     borderStyle: 'dashed',
     padding: 10,
     marginBottom: 10,
   },
   improvementsTitle: {
-    color: '#E8A020',
+    color: colors.primary,
     fontSize: 12,
     fontWeight: '700',
     marginBottom: 6,
   },
   improvementItem: {
-    color: '#CBD5E1',
+    color: colors.textPrimary,
     fontSize: 12,
     lineHeight: 17,
     marginBottom: 4,
@@ -312,28 +312,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: colors.borderSubtle,
     paddingTop: 8,
     gap: 8,
   },
   focusText: {
     flex: 1,
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontSize: 12,
     lineHeight: 16,
   },
   focusLabel: {
-    color: '#E8A020',
+    color: colors.primary,
     fontWeight: '700',
   },
   actionBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary,
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 6,
   },
   actionBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary,
     fontSize: 12,
     fontWeight: '700',
   },

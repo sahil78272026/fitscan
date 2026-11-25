@@ -26,7 +26,7 @@ import { Button, Card, Badge, ScreenHeader } from '../components/ui';
 import { getSettings } from '../services/api';
 
 // --- Semantic Vector SVG Icons (Zero Raw Emojis) ---
-function SparkleIcon({ size = 16, color = '#F59E0B' }) {
+function SparkleIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -37,7 +37,7 @@ function SparkleIcon({ size = 16, color = '#F59E0B' }) {
   );
 }
 
-function PillIcon({ size = 16, color = '#38BDF8' }) {
+function PillIcon({ size = 16, color = colors.hydrationSky }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -51,7 +51,7 @@ function PillIcon({ size = 16, color = '#38BDF8' }) {
   );
 }
 
-function DumbbellIcon({ size = 16, color = '#F59E0B' }) {
+function DumbbellIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -65,7 +65,7 @@ function DumbbellIcon({ size = 16, color = '#F59E0B' }) {
   );
 }
 
-function SnackIcon({ size = 16, color = '#10B981' }) {
+function SnackIcon({ size = 16, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -79,7 +79,7 @@ function SnackIcon({ size = 16, color = '#10B981' }) {
   );
 }
 
-function CartIcon({ size = 20, color = '#F8FAFC' }) {
+function CartIcon({ size = 20, color = colors.textPrimary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -93,7 +93,7 @@ function CartIcon({ size = 20, color = '#F8FAFC' }) {
   );
 }
 
-function SearchIcon({ size = 18, color = '#94A3B8' }) {
+function SearchIcon({ size = 18, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="11" cy="11" r="8" stroke={color} strokeWidth="2" />
@@ -108,7 +108,7 @@ function SearchIcon({ size = 18, color = '#94A3B8' }) {
   );
 }
 
-function CloseIcon({ size = 16, color = '#94A3B8' }) {
+function CloseIcon({ size = 16, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -122,7 +122,7 @@ function CloseIcon({ size = 16, color = '#94A3B8' }) {
   );
 }
 
-function TargetIcon({ size = 14, color = '#F59E0B' }) {
+function TargetIcon({ size = 14, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="2" />
@@ -132,7 +132,7 @@ function TargetIcon({ size = 14, color = '#F59E0B' }) {
   );
 }
 
-function CheckIcon({ size = 14, color = '#10B981' }) {
+function CheckIcon({ size = 14, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -146,7 +146,7 @@ function CheckIcon({ size = 14, color = '#10B981' }) {
   );
 }
 
-function BoltIcon({ size = 16, color = '#F59E0B' }) {
+function BoltIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -160,7 +160,7 @@ function BoltIcon({ size = 16, color = '#F59E0B' }) {
   );
 }
 
-function DropIcon({ size = 16, color = '#38BDF8' }) {
+function DropIcon({ size = 16, color = colors.hydrationSky }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -174,7 +174,7 @@ function DropIcon({ size = 16, color = '#38BDF8' }) {
   );
 }
 
-function ActivityIcon({ size = 16, color = '#A855F7' }) {
+function ActivityIcon({ size = 16, color = colors.streakPurple }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -188,7 +188,7 @@ function ActivityIcon({ size = 16, color = '#A855F7' }) {
   );
 }
 
-function ScaleIcon({ size = 16, color = '#10B981' }) {
+function ScaleIcon({ size = 16, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -202,7 +202,7 @@ function ScaleIcon({ size = 16, color = '#10B981' }) {
   );
 }
 
-function LeafIcon({ size = 16, color = '#10B981' }) {
+function LeafIcon({ size = 16, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -216,7 +216,7 @@ function LeafIcon({ size = 16, color = '#10B981' }) {
   );
 }
 
-function JarIcon({ size = 16, color = '#F59E0B' }) {
+function JarIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -233,31 +233,31 @@ function JarIcon({ size = 16, color = '#F59E0B' }) {
 function renderProductIcon(productId, size = 20) {
   switch (productId) {
     case 'p1':
-      return <JarIcon size={size} color="#F59E0B" />;
+      return <JarIcon size={size} color={colors.primary} />;
     case 'p2':
-      return <BoltIcon size={size} color="#F59E0B" />;
+      return <BoltIcon size={size} color={colors.primary} />;
     case 'p3':
-      return <PillIcon size={size} color="#38BDF8" />;
+      return <PillIcon size={size} color={colors.hydrationSky} />;
     case 'p4':
-      return <DropIcon size={size} color="#38BDF8" />;
+      return <DropIcon size={size} color={colors.hydrationSky} />;
     case 'p5':
-      return <ActivityIcon size={size} color="#A855F7" />;
+      return <ActivityIcon size={size} color={colors.streakPurple} />;
     case 'p6':
-      return <DumbbellIcon size={size} color="#F59E0B" />;
+      return <DumbbellIcon size={size} color={colors.primary} />;
     case 'p7':
-      return <ScaleIcon size={size} color="#10B981" />;
+      return <ScaleIcon size={size} color={colors.success} />;
     case 'p8':
-      return <ActivityIcon size={size} color="#A855F7" />;
+      return <ActivityIcon size={size} color={colors.streakPurple} />;
     case 'p9':
-      return <SnackIcon size={size} color="#F59E0B" />;
+      return <SnackIcon size={size} color={colors.primary} />;
     case 'p10':
-      return <LeafIcon size={size} color="#10B981" />;
+      return <LeafIcon size={size} color={colors.success} />;
     default:
-      return <SparkleIcon size={size} color="#F59E0B" />;
+      return <SparkleIcon size={size} color={colors.primary} />;
   }
 }
 
-function StarIcon({ size = 11, color = '#F59E0B' }) {
+function StarIcon({ size = 11, color = colors.accentAmber }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
       <Path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
@@ -269,10 +269,10 @@ function StarIcon({ size = 11, color = '#F59E0B' }) {
  * Filter Categories for Store
  */
 const CATEGORIES = [
-  { id: 'all', label: 'All', icon: <SparkleIcon size={14} color="#F59E0B" /> },
-  { id: 'supplements', label: 'Supplements', icon: <PillIcon size={14} color="#38BDF8" /> },
-  { id: 'equipment', label: 'Equipment', icon: <DumbbellIcon size={14} color="#F59E0B" /> },
-  { id: 'snacks', label: 'Snacks', icon: <SnackIcon size={14} color="#10B981" /> },
+  { id: 'all', label: 'All', icon: <SparkleIcon size={14} color={colors.primary} /> },
+  { id: 'supplements', label: 'Supplements', icon: <PillIcon size={14} color={colors.hydrationSky} /> },
+  { id: 'equipment', label: 'Equipment', icon: <DumbbellIcon size={14} color={colors.primary} /> },
+  { id: 'snacks', label: 'Snacks', icon: <SnackIcon size={14} color={colors.success} /> },
 ];
 
 /**
@@ -852,7 +852,7 @@ export default function StoreScreen({ navigation, user }) {
             accessibilityLabel={`Shopping cart with ${totalCartCount} items`}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <CartIcon size={22} color={colors.textPrimary || '#F8FAFC'} />
+            <CartIcon size={22} color={colors.textPrimary} />
             {totalCartCount > 0 && (
               <View style={styles.cartBadge}>
                 <Text style={styles.cartBadgeText}>{totalCartCount}</Text>
@@ -879,7 +879,7 @@ export default function StoreScreen({ navigation, user }) {
         {/* Search Bar Input */}
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <SearchIcon size={18} color={colors.textSecondary || '#94A3B8'} />
+            <SearchIcon size={18} color={colors.textSecondary} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search supplements, equipment, snacks..."
@@ -898,7 +898,7 @@ export default function StoreScreen({ navigation, user }) {
                 accessibilityRole="button"
                 accessibilityLabel="Clear search text"
               >
-                <CloseIcon size={14} color={colors.textSecondary || '#94A3B8'} />
+                <CloseIcon size={14} color={colors.textSecondary} />
               </TouchableOpacity>
             )}
           </View>
@@ -940,7 +940,7 @@ export default function StoreScreen({ navigation, user }) {
                     label="Goal Match"
                     variant={currentRecommendation.accentVariant}
                     size="sm"
-                    icon={<TargetIcon size={12} color="#F59E0B" />}
+                    icon={<TargetIcon size={12} color={colors.primary} />}
                   />
                   <Text style={styles.goalPillText}>
                     {userGoalType.replace('_', ' ').toUpperCase()}
@@ -1003,7 +1003,7 @@ export default function StoreScreen({ navigation, user }) {
 
           {filteredProducts.length === 0 ? (
             <Card variant="flat" style={styles.emptyCard}>
-              <SearchIcon size={36} color={colors.textSecondary || '#94A3B8'} />
+              <SearchIcon size={36} color={colors.textSecondary} />
               <Text style={styles.emptyTitle}>No matching products</Text>
               <Text style={styles.emptySubtitle}>
                 Try adjusting your search query or switching to another category.
@@ -1040,7 +1040,7 @@ export default function StoreScreen({ navigation, user }) {
                       <View style={styles.brandRow}>
                         <Text style={styles.brandText}>{product.brand}</Text>
                         {isGoalMatch && (
-                          <Badge label="Match" variant="primary" size="sm" icon={<TargetIcon size={11} color="#F59E0B" />} />
+                          <Badge label="Match" variant="primary" size="sm" icon={<TargetIcon size={11} color={colors.primary} />} />
                         )}
                       </View>
                       <Text style={styles.productName} numberOfLines={2}>
@@ -1060,7 +1060,7 @@ export default function StoreScreen({ navigation, user }) {
                       size="sm"
                     />
                     <View style={styles.ratingBadge}>
-                      <StarIcon size={10} color="#F59E0B" />
+                      <StarIcon size={10} color={colors.accentAmber} />
                       <Text style={styles.ratingText}>
                         {product.rating} ({product.reviewsCount})
                       </Text>
@@ -1165,7 +1165,7 @@ export default function StoreScreen({ navigation, user }) {
                 accessibilityLabel="Close product details"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <CloseIcon size={16} color={colors.textSecondary || '#94A3B8'} />
+                <CloseIcon size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -1193,7 +1193,7 @@ export default function StoreScreen({ navigation, user }) {
                         size="sm"
                       />
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <StarIcon size={12} color="#F59E0B" />
+                        <StarIcon size={12} color={colors.accentAmber} />
                         <Text style={styles.modalRatingText}>
                           {selectedProduct.rating} ({selectedProduct.reviewsCount} verified reviews)
                         </Text>
@@ -1295,13 +1295,13 @@ export default function StoreScreen({ navigation, user }) {
                 accessibilityLabel="Close shopping cart"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <CloseIcon size={16} color={colors.textSecondary || '#94A3B8'} />
+                <CloseIcon size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {cartItemsList.length === 0 ? (
               <View style={styles.emptyCartBox}>
-                <CartIcon size={40} color={colors.textSecondary || '#94A3B8'} />
+                <CartIcon size={40} color={colors.textSecondary} />
                 <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
                 <Text style={styles.emptyCartSubtitle}>
                   Browse our curated supplements and fitness gear to add items to your cart.
@@ -1401,7 +1401,7 @@ export default function StoreScreen({ navigation, user }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   scrollContainer: {
     flex: 1,
@@ -1425,7 +1425,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 4,
     right: 4,
-    backgroundColor: colors.primary || '#E8A020',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -1434,7 +1434,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   cartBadgeText: {
-    color: colors.textOnPrimary || '#221803',
+    color: colors.textOnPrimary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -1448,9 +1448,9 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     borderRadius: radius.md || 10,
     paddingHorizontal: 12,
     minHeight: 48, // Guaranteed touch accessibility
@@ -1461,7 +1461,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     fontSize: typography?.sizes?.base || 14,
     paddingVertical: 10,
   },
@@ -1472,7 +1472,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   clearSearchText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -1495,9 +1495,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm || 8,
   },
   recommendationCard: {
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: colors.primaryBorder || 'rgba(232, 160, 32, 0.35)',
+    borderColor: colors.primaryBorder,
     padding: spacing.cardPadding || 16,
   },
   recommendationHeader: {
@@ -1514,14 +1514,14 @@ const styles = StyleSheet.create({
   goalPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
   },
   discountBadge: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
-    backgroundColor: colors.primarySubtle || 'rgba(232, 160, 32, 0.12)',
+    color: colors.primary,
+    backgroundColor: colors.primarySubtle,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radius.full || 999,
@@ -1529,19 +1529,19 @@ const styles = StyleSheet.create({
   recommendationTitle: {
     fontSize: typography?.sizes?.md || 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   recommendationTagline: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 18,
     marginBottom: 12,
   },
   featuredProductRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     padding: 10,
     gap: 10,
@@ -1550,7 +1550,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.sm || 8,
-    backgroundColor: colors.surfaceActive || '#2A2219',
+    backgroundColor: colors.surfaceActive,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1563,7 +1563,7 @@ const styles = StyleSheet.create({
   featuredProductName: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   featuredPriceRow: {
@@ -1574,11 +1574,11 @@ const styles = StyleSheet.create({
   featuredPrice: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   featuredOriginalPrice: {
     fontSize: 11,
-    color: colors.textTertiary || '#706555',
+    color: colors.textTertiary,
     textDecorationLine: 'line-through',
   },
 
@@ -1596,12 +1596,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: typography?.sizes?.md || 17,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   resultsCount: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
 
   // Empty State
@@ -1609,7 +1609,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg || 16,
   },
   emptyIcon: {
@@ -1619,12 +1619,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 16,
   },
@@ -1647,9 +1647,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.md || 10,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1668,19 +1668,19 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   productName: {
     fontSize: typography?.sizes?.base || 15,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 20,
   },
   shortDesc: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 18,
     marginBottom: 10,
   },
@@ -1697,7 +1697,7 @@ const styles = StyleSheet.create({
   ratingText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -1705,7 +1705,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || '#2D261F',
+    borderTopColor: colors.borderSubtle,
   },
   priceContainer: {
     flexDirection: 'column',
@@ -1717,17 +1717,17 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     marginRight: 2,
   },
   priceAmount: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   originalPrice: {
     fontSize: 11,
-    color: colors.textTertiary || '#706555',
+    color: colors.textTertiary,
     textDecorationLine: 'line-through',
   },
   actionButtonsRow: {
@@ -1749,21 +1749,21 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.surfaceOverlay || 'rgba(0, 0, 0, 0.80)',
+    backgroundColor: colors.surfaceOverlay,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: colors.surfaceOverlay || 'rgba(0, 0, 0, 0.80)',
+    backgroundColor: colors.surfaceOverlay,
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl || 20,
     borderTopRightRadius: radius.xl || 20,
     maxHeight: '90%',
     paddingBottom: 24,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     ...(shadows.lg || {}),
   },
   modalHeaderRow: {
@@ -1784,7 +1784,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: colors.borderHover || '#4A3F34',
+    backgroundColor: colors.borderHover,
     alignSelf: 'center',
   },
   modalCloseBtn: {
@@ -1796,7 +1796,7 @@ const styles = StyleSheet.create({
   modalCloseText: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
 
   // Product Detail Modal Content
@@ -1815,9 +1815,9 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.lg || 16,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1830,7 +1830,7 @@ const styles = StyleSheet.create({
   modalBrandText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -1838,7 +1838,7 @@ const styles = StyleSheet.create({
   modalProductName: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 6,
   },
   modalBadgesRow: {
@@ -1849,11 +1849,11 @@ const styles = StyleSheet.create({
   },
   modalRatingText: {
     fontSize: 12,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
 
   modalPriceContainer: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     padding: 12,
     marginBottom: 16,
@@ -1861,13 +1861,13 @@ const styles = StyleSheet.create({
   modalCurrency: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     marginRight: 2,
   },
   modalPrice: {
     fontSize: 24,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   modalDiscountRow: {
     flexDirection: 'row',
@@ -1877,12 +1877,12 @@ const styles = StyleSheet.create({
   },
   modalOriginalPrice: {
     fontSize: 13,
-    color: colors.textTertiary || '#706555',
+    color: colors.textTertiary,
     textDecorationLine: 'line-through',
   },
   modalShortDesc: {
     fontSize: 14,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 20,
     marginBottom: 16,
   },
@@ -1893,7 +1893,7 @@ const styles = StyleSheet.create({
   detailsBlockTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 8,
   },
   benefitRow: {
@@ -1905,18 +1905,18 @@ const styles = StyleSheet.create({
   checkIcon: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.protein || '#7BA05B',
+    color: colors.protein,
     marginTop: 2,
   },
   benefitText: {
     flex: 1,
     fontSize: 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 18,
   },
 
   specsTable: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     overflow: 'hidden',
   },
@@ -1928,16 +1928,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   specsTableRowEven: {
-    backgroundColor: colors.surfaceActive || '#2A2219',
+    backgroundColor: colors.surfaceActive,
   },
   specLabel: {
     fontSize: 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   specValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   modalActionWrapper: {
     marginTop: 8,
@@ -1951,12 +1951,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle || '#2D261F',
+    borderBottomColor: colors.borderSubtle,
   },
   cartSheetTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   emptyCartBox: {
     alignItems: 'center',
@@ -1970,12 +1970,12 @@ const styles = StyleSheet.create({
   emptyCartTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 6,
   },
   emptyCartSubtitle: {
     fontSize: 14,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 20,
     lineHeight: 20,
@@ -1991,14 +1991,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle || '#2D261F',
+    borderBottomColor: colors.borderSubtle,
     gap: 12,
   },
   cartItemIconBox: {
     width: 44,
     height: 44,
     borderRadius: radius.md || 10,
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2011,21 +2011,21 @@ const styles = StyleSheet.create({
   cartItemName: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   cartItemPrice: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   quantityControl: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
   },
   qtyBtn: {
     minWidth: 44,
@@ -2036,12 +2036,12 @@ const styles = StyleSheet.create({
   qtyBtnText: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   qtyValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     minWidth: 20,
     textAlign: 'center',
   },
@@ -2057,32 +2057,32 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 14,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   summaryValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   freeShippingText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.protein || '#7BA05B',
+    color: colors.protein,
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: colors.borderSubtle || '#2D261F',
+    backgroundColor: colors.borderSubtle,
     marginVertical: 8,
   },
   totalLabel: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
   },
   totalValue: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   checkoutBtnContainer: {
     marginTop: 16,

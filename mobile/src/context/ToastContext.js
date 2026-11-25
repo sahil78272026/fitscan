@@ -20,28 +20,28 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-function SuccessIcon({ size = 20, color = '#10B981' }) {
+function SuccessIcon({ size = 20, color = colors.success }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill="rgba(16, 185, 129, 0.12)" />
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill={colors.successSubtle} />
       <Path d="M8 12.5L10.5 15L16 9.5" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
-function InfoIcon({ size = 20, color = '#38BDF8' }) {
+function InfoIcon({ size = 20, color = colors.info }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill="rgba(56, 189, 248, 0.12)" />
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill={colors.infoSubtle} />
       <Path d="M12 16V12M12 8H12.01" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
-function WarningIcon({ size = 20, color = '#F59E0B' }) {
+function WarningIcon({ size = 20, color = colors.warning }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill="rgba(245, 158, 11, 0.12)" />
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" strokeOpacity="0.3" fill={colors.warningSubtle} />
       <Path d="M12 8V12M12 16H12.01" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
@@ -178,17 +178,17 @@ export function ToastProvider({ children }) {
               {toastConfig.macros ? (
                 <View style={styles.macroPillsRow}>
                   {toastConfig.macros.protein !== undefined && (
-                    <Text style={[styles.macroPill, { color: colors.protein || '#10B981' }]}>
+                    <Text style={[styles.macroPill, { color: colors.proteinText || colors.protein }]}>
                       P: {toastConfig.macros.protein}g
                     </Text>
                   )}
                   {toastConfig.macros.carbs !== undefined && (
-                    <Text style={[styles.macroPill, { color: colors.carbs || '#F59E0B' }]}>
+                    <Text style={[styles.macroPill, { color: colors.carbsText || colors.carbs }]}>
                       C: {toastConfig.macros.carbs}g
                     </Text>
                   )}
                   {toastConfig.macros.fat !== undefined && (
-                    <Text style={[styles.macroPill, { color: colors.fatText || '#FB7185' }]}>
+                    <Text style={[styles.macroPill, { color: colors.fatText || colors.fat }]}>
                       F: {toastConfig.macros.fat}g
                     </Text>
                   )}
@@ -222,30 +222,30 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(17, 19, 24, 0.96)',
+    backgroundColor: colors.surfaceGlass,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.6,
+    shadowColor: '#1A241A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
     shadowRadius: 16,
-    elevation: 12,
+    elevation: 6,
     gap: 12,
   },
   toastSuccess: {
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    backgroundColor: '#111614',
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.surface,
   },
   toastWarning: {
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    backgroundColor: '#18140E',
+    borderColor: 'rgba(223, 160, 53, 0.35)',
+    backgroundColor: colors.surface,
   },
   toastInfo: {
-    borderColor: 'rgba(56, 189, 248, 0.35)',
-    backgroundColor: '#0F161C',
+    borderColor: 'rgba(59, 130, 196, 0.35)',
+    backgroundColor: colors.surface,
   },
   iconContainer: {
     alignItems: 'center',
@@ -264,26 +264,26 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.textPrimary,
     letterSpacing: 0.2,
   },
   badgePill: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.25)',
+    borderColor: colors.primaryBorder,
   },
   badgePillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     textTransform: 'uppercase',
   },
   messageText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textSecondary,
     lineHeight: 16,
   },
   macroPillsRow: {
@@ -298,21 +298,21 @@ const styles = StyleSheet.create({
   calorieBubble: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    backgroundColor: colors.primaryLight,
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderColor: colors.primaryBorder,
   },
   calorieVal: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#10B981',
+    color: colors.primary,
   },
   calorieUnit: {
     fontSize: 9,
-    color: '#6EE7B7',
+    color: colors.brandAccent,
     fontWeight: '600',
   },
 });

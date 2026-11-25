@@ -16,7 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import { getSuggestedMealPlans, selectMealPlan } from '../services/api';
 import { colors } from '../theme';
 
-function CloseIcon({ size = 16, color = '#F4ECDD' }) {
+function CloseIcon({ size = 16, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M18 6L6 18M6 6l12 12" />
@@ -24,7 +24,7 @@ function CloseIcon({ size = 16, color = '#F4ECDD' }) {
   );
 }
 
-function CheckIcon({ size = 14, color = '#10B981' }) {
+function CheckIcon({ size = 14, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M20 6L9 17l-5-5" />
@@ -128,7 +128,7 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
             <Text style={styles.headerTitle}>AI Meal Plan Generator</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <CloseIcon size={16} color={colors.textPrimary || '#F4ECDD'} />
+            <CloseIcon size={16} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -136,7 +136,7 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
           /* Animated 5-Step AI Generation Sequencer */
           <ScrollView contentContainerStyle={styles.loadingScroll}>
             <View style={styles.glowIconWrapper}>
-              <ActivityIndicator size="small" color="#E8A020" />
+              <ActivityIndicator size="small" color={colors.primary} />
             </View>
 
             <Text style={styles.loadingTitle}>Crafting Your Meal Plans</Text>
@@ -172,9 +172,9 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
                   >
                     <View style={styles.stepStatusIcon}>
                       {isCompleted ? (
-                        <CheckIcon size={14} color="#10B981" />
+                        <CheckIcon size={14} color={colors.success} />
                       ) : isCurrent ? (
-                        <ActivityIndicator size="small" color="#E8A020" />
+                        <ActivityIndicator size="small" color={colors.primary} />
                       ) : (
                         <View style={styles.pendingDot} />
                       )}
@@ -251,19 +251,19 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
                   {/* 4-Macro Grid */}
                   <View style={styles.macroRow}>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: '#E8A020' }]}>{plan.daily_calories}</Text>
+                      <Text style={[styles.macroVal, { color: colors.primary }]}>{plan.daily_calories}</Text>
                       <Text style={styles.macroLbl}>Calories</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: '#7BA05B' }]}>{plan.protein_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.proteinText }]}>{plan.protein_g}g</Text>
                       <Text style={styles.macroLbl}>Protein</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: '#D9A441' }]}>{plan.carbs_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.carbsText }]}>{plan.carbs_g}g</Text>
                       <Text style={styles.macroLbl}>Carbs</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: '#C7502F' }]}>{plan.fat_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.fatText }]}>{plan.fat_g}g</Text>
                       <Text style={styles.macroLbl}>Fat</Text>
                     </View>
                   </View>
@@ -295,9 +295,9 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
                           ) : null}
 
                           <View style={styles.mealMacroRow}>
-                            <Text style={styles.mealMacroText}>P: <Text style={{ color: '#F4ECDD' }}>{m.protein}g</Text></Text>
-                            <Text style={styles.mealMacroText}>C: <Text style={{ color: '#F4ECDD' }}>{m.carbs}g</Text></Text>
-                            <Text style={styles.mealMacroText}>F: <Text style={{ color: '#F4ECDD' }}>{m.fat}g</Text></Text>
+                            <Text style={styles.mealMacroText}>P: <Text style={{ color: colors.textPrimary }}>{m.protein}g</Text></Text>
+                            <Text style={styles.mealMacroText}>C: <Text style={{ color: colors.textPrimary }}>{m.carbs}g</Text></Text>
+                            <Text style={styles.mealMacroText}>F: <Text style={{ color: colors.textPrimary }}>{m.fat}g</Text></Text>
                           </View>
                         </View>
                       );
@@ -324,7 +324,7 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
             {/* Disclaimer Box */}
             <View style={styles.disclaimerBox}>
               <Text style={styles.disclaimerText}>
-                <Text style={{ fontWeight: 'bold', color: '#A79A85' }}>Disclaimer:</Text> Nutritional targets are for general guidance only. Consult a healthcare professional for clinical needs.
+                <Text style={{ fontWeight: 'bold', color: colors.textSecondary }}>Disclaimer:</Text> Nutritional targets are for general guidance only. Consult a healthcare professional for clinical needs.
               </Text>
             </View>
           </ScrollView>
@@ -337,7 +337,7 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background || '#FAF7F2',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -345,9 +345,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#3A3128',
+    borderBottomColor: colors.border || '#E8E2D8',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -360,13 +360,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   closeBtn: {
     padding: 6,
   },
   closeText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 18,
     fontWeight: 'bold',
   },
@@ -378,9 +378,9 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     borderWidth: 1,
-    borderColor: '#E8A020',
+    borderColor: colors.primary || '#2E6B34',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 20,
@@ -392,24 +392,24 @@ const styles = StyleSheet.create({
   loadingTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     textAlign: 'center',
     marginBottom: 6,
   },
   loadingSubtitle: {
     fontSize: 13,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 24,
   },
   progressContainer: {
     width: '100%',
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
     marginBottom: 20,
   },
   progressHeaderRow: {
@@ -419,23 +419,23 @@ const styles = StyleSheet.create({
   },
   progressStepLbl: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontWeight: '600',
   },
   progressPercentLbl: {
     fontSize: 12,
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontWeight: 'bold',
   },
   progressBarTrack: {
     height: 6,
-    backgroundColor: '#2D261F',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 3,
   },
   stepsList: {
@@ -446,19 +446,19 @@ const styles = StyleSheet.create({
   stepItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
     gap: 12,
   },
   stepItemActive: {
-    borderColor: '#E8A020',
-    backgroundColor: '#2A2219',
+    borderColor: colors.primary || '#2E6B34',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
   },
   stepItemCompleted: {
-    borderColor: 'rgba(123, 160, 91, 0.4)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   stepStatusIcon: {
     width: 24,
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkIcon: {
-    color: '#7BA05B',
+    color: colors.primary || '#2E6B34',
     fontWeight: 'bold',
     fontSize: 16,
   },
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#706555',
+    backgroundColor: colors.border || '#E8E2D8',
   },
   stepTextCol: {
     flex: 1,
@@ -489,14 +489,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
-    backgroundColor: '#2A2219',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   stepNumberText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
   },
   stepEmoji: {
     fontSize: 14,
@@ -504,21 +504,21 @@ const styles = StyleSheet.create({
   stepTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   stepTitleActive: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontWeight: 'bold',
   },
   stepDetailText: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     marginTop: 4,
     lineHeight: 15,
   },
   loadingFooterNote: {
     fontSize: 11,
-    color: '#706555',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
   },
   errorContainer: {
@@ -534,25 +534,25 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 8,
   },
   errorMsg: {
     fontSize: 13,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 24,
   },
   retryBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 24,
     marginBottom: 12,
   },
   retryBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 14,
   },
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   dismissBtnText: {
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     fontSize: 13,
   },
   scroll: {
@@ -572,14 +572,14 @@ const styles = StyleSheet.create({
   },
   stepPill: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
     marginBottom: 8,
   },
   stepPillText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
     textTransform: 'uppercase',
@@ -587,21 +587,21 @@ const styles = StyleSheet.create({
   screenTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   screenSubtitle: {
     fontSize: 13,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     lineHeight: 18,
   },
   planCard: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 16,
     padding: 18,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
   },
   planCardHeader: {
     flexDirection: 'row',
@@ -610,43 +610,43 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   planBadge: {
-    backgroundColor: '#2C251D',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   planBadgeText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   costBadge: {
-    backgroundColor: 'rgba(123, 160, 91, 0.18)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   costBadgeText: {
-    color: '#7BA05B',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   planTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 4,
   },
   planTagline: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     lineHeight: 16,
     marginBottom: 14,
   },
   macroRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     padding: 10,
     marginBottom: 16,
@@ -662,12 +662,12 @@ const styles = StyleSheet.create({
   },
   macroLbl: {
     fontSize: 10,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   breakdownHeader: {
     fontSize: 13,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 10,
   },
   mealsContainer: {
@@ -675,11 +675,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   mealItemBox: {
-    backgroundColor: colors.card || '#111318',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   mealItemTopRow: {
     flexDirection: 'row',
@@ -688,25 +688,25 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   mealTypePill: {
-    backgroundColor: 'rgba(232, 160, 32, 0.12)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
   },
   mealTypePillText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   mealCalsText: {
-    color: '#7BA05B',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
     fontWeight: 'bold',
   },
   dishNameText: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     marginBottom: 6,
   },
   ingredientsBox: {
@@ -715,12 +715,12 @@ const styles = StyleSheet.create({
   },
   ingredientBullet: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     lineHeight: 16,
   },
   descriptionText: {
     fontSize: 12,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
     lineHeight: 16,
     marginBottom: 8,
   },
@@ -728,35 +728,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: '#2D261F',
+    borderTopColor: colors.border || '#E8E2D8',
     paddingTop: 6,
   },
   mealMacroText: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   selectBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
   },
   selectBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
   },
   disclaimerBox: {
-    backgroundColor: '#221D17',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border || '#E8E2D8',
     marginTop: 4,
   },
   disclaimerText: {
     fontSize: 11,
-    color: '#706555',
+    color: colors.textSecondary || '#667766',
     lineHeight: 16,
   },
 });

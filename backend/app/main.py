@@ -37,10 +37,10 @@ def get_rate_limit_key(request: Request) -> str:
 
 limiter = Limiter(key_func=get_rate_limit_key)
 
-from app.routers import auth, meals, daily_summary, settings, calendar, stats, weight, steps, health, subscription, coupons, payments, notifications
+from app.routers import auth, meals, daily_summary, settings, calendar, stats, weight, steps, health, subscription, coupons, payments, notifications, coach
 
 # Import models so they're registered with Base.metadata
-from app.models import User, Meal, FoodItem, UserSettings, WeightLog, StepLog, PaymentOrder, Coupon, CouponRedemption, UserDevice  # noqa: F401
+from app.models import User, Meal, FoodItem, UserSettings, WeightLog, StepLog, PaymentOrder, Coupon, CouponRedemption, UserDevice, ChatMessage  # noqa: F401
 from app.services.redis_service import close_redis_client
 
 app_settings = get_settings()
@@ -274,4 +274,5 @@ app.include_router(subscription.router)
 app.include_router(coupons.router)
 app.include_router(payments.router)
 app.include_router(notifications.router)
+app.include_router(coach.router)
 

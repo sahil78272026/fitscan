@@ -4,12 +4,13 @@ import {
   Text,
   View,
   TouchableOpacity,
+  Platform,
 } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors } from '../theme';
+import { colors, radius, shadows } from '../theme';
 
-function SunriseIcon({ size = 13, color = '#F59E0B' }) {
+function SunriseIcon({ size = 13, color = colors.fat || '#DFA035' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -23,7 +24,7 @@ function SunriseIcon({ size = 13, color = '#F59E0B' }) {
   );
 }
 
-function SunIcon({ size = 13, color = '#F59E0B' }) {
+function SunIcon({ size = 13, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth="2" />
@@ -37,7 +38,7 @@ function SunIcon({ size = 13, color = '#F59E0B' }) {
   );
 }
 
-function MoonIcon({ size = 13, color = '#38BDF8' }) {
+function MoonIcon({ size = 13, color = colors.carbs || '#3B82C4' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -51,7 +52,7 @@ function MoonIcon({ size = 13, color = '#38BDF8' }) {
   );
 }
 
-function CloseIcon({ size = 12, color = '#94A3B8' }) {
+function CloseIcon({ size = 12, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -68,13 +69,13 @@ function CloseIcon({ size = 12, color = '#94A3B8' }) {
 function renderMealIcon(mealType, size = 13) {
   switch (mealType) {
     case 'breakfast':
-      return <SunriseIcon size={size} color="#F59E0B" />;
+      return <SunriseIcon size={size} color={colors.fat || '#DFA035'} />;
     case 'lunch':
-      return <SunIcon size={size} color="#F59E0B" />;
+      return <SunIcon size={size} color={colors.primary || '#2E6B34'} />;
     case 'dinner':
-      return <MoonIcon size={size} color="#38BDF8" />;
+      return <MoonIcon size={size} color={colors.carbs || '#3B82C4'} />;
     default:
-      return <SunIcon size={size} color="#F59E0B" />;
+      return <SunIcon size={size} color={colors.primary || '#2E6B34'} />;
   }
 }
 
@@ -275,34 +276,34 @@ export default function MissedMealBanner({
           onPress={handleDismiss}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <CloseIcon size={12} color="#94A3B8" />
+          <CloseIcon size={12} color={colors.textSecondary || '#667766'} />
         </TouchableOpacity>
       </View>
 
       <Text style={styles.headline}>
-        <Text style={{ fontWeight: 'bold', color: '#F4ECDD' }}>{firstName}</Text>,{' '}
+        <Text style={styles.headlineBold}>{firstName}</Text>,{' '}
         {dishName ? `planned: ${dishName}` : `missing ~${targetCalories} kcal`}
       </Text>
 
       {/* Planned Macro Distribution */}
       <View style={styles.macroRow}>
         <View style={styles.macroPill}>
-          <Text style={[styles.macroPillVal, { color: '#E8A020' }]}>{targetCalories}</Text>
+          <Text style={[styles.macroPillVal, { color: colors.primary || '#2E6B34' }]}>{targetCalories}</Text>
           <Text style={styles.macroPillLbl}> kcal</Text>
         </View>
         <Text style={styles.macroDot}>•</Text>
         <View style={styles.macroPill}>
-          <Text style={[styles.macroPillVal, { color: '#7BA05B' }]}>{targetProtein}g</Text>
+          <Text style={[styles.macroPillVal, { color: colors.protein || '#D95D4E' }]}>{targetProtein}g</Text>
           <Text style={styles.macroPillLbl}> protein</Text>
         </View>
         <Text style={styles.macroDot}>•</Text>
         <View style={styles.macroPill}>
-          <Text style={[styles.macroPillVal, { color: '#D9A441' }]}>{targetCarbs}g</Text>
+          <Text style={[styles.macroPillVal, { color: colors.carbs || '#3B82C4' }]}>{targetCarbs}g</Text>
           <Text style={styles.macroPillLbl}> carbs</Text>
         </View>
         <Text style={styles.macroDot}>•</Text>
         <View style={styles.macroPill}>
-          <Text style={[styles.macroPillVal, { color: '#C7502F' }]}>{targetFat}g</Text>
+          <Text style={[styles.macroPillVal, { color: colors.fat || '#DFA035' }]}>{targetFat}g</Text>
           <Text style={styles.macroPillLbl}> fat</Text>
         </View>
       </View>
@@ -324,13 +325,14 @@ export default function MissedMealBanner({
 
 const styles = StyleSheet.create({
   bannerContainer: {
-    backgroundColor: '#221D17',
-    borderRadius: 14,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.4)',
-    padding: 14,
+    borderColor: colors.border || '#E8E2D8',
+    padding: 16,
     marginBottom: 16,
-    gap: 10,
+    gap: 12,
+    ...(shadows.sm || {}),
   },
   bannerHeaderRow: {
     flexDirection: 'row',
@@ -340,38 +342,41 @@ const styles = StyleSheet.create({
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(232, 160, 32, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full || 999,
     gap: 6,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
   },
   pulseDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary || '#2E6B34',
   },
   badgeText: {
-    color: '#E8A020',
+    color: colors.primary || '#2E6B34',
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   miniTabsRow: {
     flexDirection: 'row',
     gap: 6,
   },
   miniTab: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   miniTabActive: {
-    borderColor: '#E8A020',
-    backgroundColor: 'rgba(232, 160, 32, 0.2)',
+    borderColor: colors.primary || '#2E6B34',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
   },
   miniTabIcon: {
     fontSize: 12,
@@ -379,26 +384,26 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 4,
   },
-  closeBtnText: {
-    color: '#706555',
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
   headline: {
-    fontSize: 14,
-    color: '#A79A85',
-    lineHeight: 19,
+    fontSize: 15,
+    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
+    color: colors.textSecondary || '#667766',
+    lineHeight: 21,
+  },
+  headlineBold: {
+    fontWeight: '700',
+    color: colors.textPrimary || '#1A241A',
   },
   macroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.background || '#08090C',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   macroPill: {
     flexDirection: 'row',
@@ -406,35 +411,33 @@ const styles = StyleSheet.create({
   },
   macroPillVal: {
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   macroPillLbl: {
     fontSize: 11,
-    color: '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
   macroDot: {
-    color: '#3A3128',
+    color: colors.border || '#E8E2D8',
     fontSize: 12,
   },
   logActionBtn: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(232, 160, 32, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 160, 32, 0.4)',
-    borderRadius: 8,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
+    backgroundColor: colors.primary || '#2E6B34',
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
   logActionBtnText: {
-    color: '#E8A020',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 13,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   logActionArrow: {
-    color: '#E8A020',
+    color: colors.textOnPrimary || '#FFFFFF',
     fontSize: 14,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
 });

@@ -108,7 +108,7 @@ export default function SafeActionModal({
             {/* Warning Header */}
             <View style={styles.warningHeaderRow}>
               <View style={styles.iconCircle}>
-                <AlertTriangleIcon size={22} color={colors.dangerText || '#E57453'} />
+                <AlertTriangleIcon size={22} color={colors.dangerText} />
               </View>
               <View style={styles.headerTitleCol}>
                 <Text style={styles.titleText}>{title}</Text>
@@ -150,7 +150,7 @@ export default function SafeActionModal({
                   isKeywordMatched && styles.textInputMatched,
                 ]}
                 placeholder={`Type ${requiredKeyword}`}
-                placeholderTextColor={colors.textSecondary || '#A79A85'}
+                placeholderTextColor={colors.textSecondary}
                 value={typedKeyword}
                 onChangeText={(text) => {
                   setTypedKeyword(text);
@@ -171,7 +171,7 @@ export default function SafeActionModal({
                 <TextInput
                   style={styles.textInput}
                   placeholder="Account password"
-                  placeholderTextColor={colors.textSecondary || '#A79A85'}
+                  placeholderTextColor={colors.textSecondary}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -231,7 +231,7 @@ export default function SafeActionModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: colors.surfaceOverlay || 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: colors.surfaceOverlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.md || 16,
@@ -239,10 +239,10 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxHeight: '90%',
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg || 16,
     borderWidth: 1.5,
-    borderColor: colors.danger || '#C7502F',
+    borderColor: colors.danger,
     padding: spacing.lg || 18,
     ...(shadows.lg || {}),
   },
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(199, 80, 47, 0.20)',
+    backgroundColor: colors.dangerSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -272,33 +272,33 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   destructiveBadge: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
     letterSpacing: 0.5,
   },
   descriptionText: {
     fontSize: 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     lineHeight: 18,
     marginBottom: 12,
   },
   warningListBox: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm || 8,
     padding: spacing.sm || 10,
     marginBottom: 14,
     borderLeftWidth: 3,
-    borderLeftColor: colors.danger || '#C7502F',
+    borderLeftColor: colors.danger,
   },
   warningListTitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
     marginBottom: 6,
     letterSpacing: 0.5,
   },
@@ -310,26 +310,26 @@ const styles = StyleSheet.create({
   },
   warningBullet: {
     fontSize: 12,
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
     lineHeight: 16,
   },
   warningItemText: {
     flex: 1,
     fontSize: 12,
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     lineHeight: 16,
   },
   errorBanner: {
-    backgroundColor: 'rgba(199, 80, 47, 0.20)',
+    backgroundColor: colors.dangerSubtle,
     borderRadius: radius.sm || 8,
     padding: spacing.sm || 8,
     borderWidth: 1,
-    borderColor: colors.danger || '#C7502F',
+    borderColor: colors.danger,
     marginBottom: 12,
   },
   errorBannerText: {
     fontSize: 12,
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
     fontWeight: '600',
     lineHeight: 16,
   },
@@ -339,26 +339,26 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 6,
   },
   keywordHighlight: {
     fontWeight: '800',
-    color: colors.dangerText || '#E57453',
+    color: colors.dangerText,
   },
   textInput: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm || 8,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
-    color: colors.textPrimary || '#F4ECDD',
+    borderColor: colors.border,
+    color: colors.textPrimary,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
   },
   textInputMatched: {
-    borderColor: colors.danger || '#C7502F',
-    backgroundColor: 'rgba(199, 80, 47, 0.10)',
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerSubtle,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -371,26 +371,26 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.sm || 8,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
   },
   cancelBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
   confirmBtn: {
     flex: 1.6,
     paddingVertical: 12,
     borderRadius: radius.sm || 8,
-    backgroundColor: colors.danger || '#C7502F',
+    backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
   confirmBtnDisabled: {
-    backgroundColor: 'rgba(199, 80, 47, 0.30)',
+    backgroundColor: 'rgba(217, 93, 78, 0.35)',
   },
   confirmBtnText: {
     fontSize: 13,

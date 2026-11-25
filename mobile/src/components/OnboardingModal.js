@@ -800,7 +800,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                     </View>
                     <View style={styles.macroDivider} />
                     <View style={styles.macroSplitItem}>
-                      <Text style={[styles.macroSplitNum, { color: colors.fatText || '#F59E0B' }]}>{calcResults.fatG}g</Text>
+                      <Text style={[styles.macroSplitNum, { color: colors.fatText }]}>{calcResults.fatG}g</Text>
                       <Text style={styles.macroSplitLabel}>Fat</Text>
                     </View>
                   </View>
@@ -830,7 +830,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                 disabled={loading}
               >
                 {loading ? (
-                  <ActivityIndicator color="#08090C" />
+                  <ActivityIndicator color={colors.textOnPrimary} />
                 ) : (
                   <Text style={styles.submitBtnText}>Save Goals & Continue</Text>
                 )}
@@ -846,7 +846,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0C0A09',
+    backgroundColor: colors.background,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -854,49 +854,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: colors.borderSubtle,
   },
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     letterSpacing: -0.2,
   },
   headerSub: {
     fontSize: 12,
-    color: '#A8A29E',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     paddingVertical: 6,
     paddingHorizontal: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
   },
   closeText: {
-    color: '#A8A29E',
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
   progressSection: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     paddingHorizontal: 20,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: colors.borderSubtle,
   },
   progressTrack: {
     height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.border,
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 8,
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary,
     borderRadius: 2,
   },
   stepLabelsRow: {
@@ -911,18 +911,18 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   stepTabActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.primaryLight,
   },
   stepTabCompleted: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.surfaceElevated,
   },
   stepTabText: {
     fontSize: 11,
-    color: '#78716C',
+    color: colors.textTertiary,
     fontWeight: '600',
   },
   stepTabTextActive: {
-    color: '#F59E0B',
+    color: colors.primary,
     fontWeight: '700',
   },
   scroll: {
@@ -936,13 +936,13 @@ const styles = StyleSheet.create({
   screenTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     letterSpacing: -0.3,
     marginBottom: 6,
   },
   screenSubtitle: {
     fontSize: 13,
-    color: '#A8A29E',
+    color: colors.textSecondary,
     lineHeight: 18,
     marginBottom: 20,
   },
@@ -950,15 +950,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardItem: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 16,
   },
   cardItemActive: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -969,55 +969,55 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     flex: 1,
   },
   cardLabelActive: {
-    color: '#F59E0B',
+    color: colors.primary,
   },
   cardTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surfaceElevated,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
   },
   cardTagActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    backgroundColor: colors.primarySubtle,
   },
   cardTagText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   cardTagTextActive: {
-    color: '#F59E0B',
+    color: colors.primary,
   },
   cardDesc: {
     fontSize: 13,
-    color: '#A8A29E',
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   costBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surfaceElevated,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
   },
   costBadgeActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    backgroundColor: colors.primarySubtle,
   },
   costBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   costBadgeTextActive: {
-    color: '#F59E0B',
+    color: colors.primary,
   },
   metricCard: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 16,
     marginBottom: 14,
@@ -1025,12 +1025,12 @@ const styles = StyleSheet.create({
   cardSectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   cardSectionSub: {
     fontSize: 12,
-    color: '#A8A29E',
+    color: colors.textSecondary,
     marginBottom: 12,
   },
   metricSubSection: {
@@ -1045,24 +1045,24 @@ const styles = StyleSheet.create({
   genderBtn: {
     flex: 1,
     height: 42,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
   genderBtnActive: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   genderBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   genderBtnTextActive: {
-    color: '#F59E0B',
+    color: colors.primary,
     fontWeight: '700',
   },
   metricHeaderRow: {
@@ -1074,15 +1074,15 @@ const styles = StyleSheet.create({
   inputFieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   unitToggleGroup: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     padding: 2,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
   },
   unitToggleBtn: {
     paddingHorizontal: 10,
@@ -1090,15 +1090,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   unitToggleBtnActive: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary,
   },
   unitToggleText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   unitToggleTextActive: {
-    color: '#08090C',
+    color: colors.textOnPrimary,
     fontWeight: '700',
   },
   stepperContainer: {
@@ -1109,24 +1109,24 @@ const styles = StyleSheet.create({
   stepperControl: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     padding: 4,
   },
   stepperBtn: {
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
   stepperBtnText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
   },
   stepperValWrapper: {
     flex: 1,
@@ -1139,7 +1139,7 @@ const styles = StyleSheet.create({
   stepperInput: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     textAlign: 'center',
     minWidth: 40,
     paddingVertical: 4,
@@ -1147,7 +1147,7 @@ const styles = StyleSheet.create({
   stepperUnit: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   ftInRow: {
     flexDirection: 'row',
@@ -1157,17 +1157,17 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     padding: 4,
   },
   stepperMiniBtn: {
     width: 32,
     height: 32,
     borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1176,15 +1176,15 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   activityItem: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: colors.border,
     borderRadius: 10,
     padding: 12,
   },
   activityItemActive: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   activityTopRow: {
     flexDirection: 'row',
@@ -1195,37 +1195,37 @@ const styles = StyleSheet.create({
   activityTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
   },
   activityTitleActive: {
-    color: '#F59E0B',
+    color: colors.primary,
   },
   activityPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surface,
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 4,
   },
   activityPillActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.25)',
+    backgroundColor: colors.primarySubtle,
   },
   activityPillText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   activityPillTextActive: {
-    color: '#F59E0B',
+    color: colors.primary,
   },
   activityDesc: {
     fontSize: 12,
-    color: '#A8A29E',
+    color: colors.textSecondary,
     lineHeight: 16,
   },
   previewBox: {
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.primaryBorder,
     borderRadius: 14,
     padding: 16,
     marginTop: 4,
@@ -1240,10 +1240,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   previewGoalBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.primaryLight,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
@@ -1251,29 +1251,29 @@ const styles = StyleSheet.create({
   previewGoalText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: colors.primary,
   },
   previewCalorieVal: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     letterSpacing: -0.5,
     marginBottom: 12,
   },
   previewCalorieUnit: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   macroSplitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: colors.borderSubtle,
   },
   macroSplitItem: {
     flex: 1,
@@ -1287,12 +1287,12 @@ const styles = StyleSheet.create({
   macroSplitLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.textSecondary,
   },
   macroDivider: {
     width: 1,
     height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.border,
   },
   bottomBar: {
     flexDirection: 'row',
@@ -1300,45 +1300,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: '#08090C',
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: colors.borderSubtle,
     gap: 12,
   },
   backBtn: {
     paddingVertical: 12,
     paddingHorizontal: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
   },
   backBtnText: {
-    color: '#F5F5F4',
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
   nextBtn: {
     flex: 1,
     paddingVertical: 12,
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   nextBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   submitBtn: {
     flex: 1,
     paddingVertical: 12,
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.primary,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '700',
   },

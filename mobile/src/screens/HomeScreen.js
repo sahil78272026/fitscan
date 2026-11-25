@@ -42,6 +42,7 @@ import MorningBriefingCard from '../components/MorningBriefingCard';
 import OnboardingModal from '../components/OnboardingModal';
 import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
 import MissedMealBanner from '../components/MissedMealBanner';
+import CalorieRing, { getCalorieTargetStatus } from '../components/CalorieRing';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import useSubscription from '../hooks/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -49,7 +50,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 // --- Semantic Vector SVG Icons (Zero Raw Emojis) ---
 
-function DumbbellIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
+function DumbbellIcon({ size = 20, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -63,7 +64,7 @@ function DumbbellIcon({ size = 20, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function FlameIcon({ size = 16, color = colors.primary || '#F59E0B' }) {
+function FlameIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -77,7 +78,7 @@ function FlameIcon({ size = 16, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function AlertTriangleIcon({ size = 18, color = colors.danger || '#EF4444' }) {
+function AlertTriangleIcon({ size = 18, color = colors.danger }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -91,7 +92,7 @@ function AlertTriangleIcon({ size = 18, color = colors.danger || '#EF4444' }) {
   );
 }
 
-function ZapIcon({ size = 16, color = colors.primary || '#F59E0B' }) {
+function ZapIcon({ size = 16, color = colors.primary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -105,7 +106,7 @@ function ZapIcon({ size = 16, color = colors.primary || '#F59E0B' }) {
   );
 }
 
-function SearchIcon({ size = 16, color = colors.textSecondary || '#94A3B8' }) {
+function SearchIcon({ size = 16, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="11" cy="11" r="7" stroke={color} strokeWidth="2" />
@@ -114,7 +115,7 @@ function SearchIcon({ size = 16, color = colors.textSecondary || '#94A3B8' }) {
   );
 }
 
-function PlateUtensilsIcon({ size = 32, color = colors.textMuted || '#64748B' }) {
+function PlateUtensilsIcon({ size = 32, color = colors.textMuted }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth="1.8" />
@@ -124,7 +125,7 @@ function PlateUtensilsIcon({ size = 32, color = colors.textMuted || '#64748B' })
   );
 }
 
-function CloseIcon({ size = 14, color = colors.textSecondary || '#94A3B8' }) {
+function CloseIcon({ size = 14, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -138,7 +139,7 @@ function CloseIcon({ size = 14, color = colors.textSecondary || '#94A3B8' }) {
   );
 }
 
-function CheckCircleIcon({ size = 14, color = colors.protein || '#10B981' }) {
+function CheckCircleIcon({ size = 14, color = colors.protein }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="2" />
@@ -153,7 +154,7 @@ function CheckCircleIcon({ size = 14, color = colors.protein || '#10B981' }) {
   );
 }
 
-function MoonIcon({ size = 14, color = colors.hydrationSky || '#38BDF8' }) {
+function MoonIcon({ size = 14, color = colors.hydrationSky }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -216,8 +217,9 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     const newDate = parseDateParam(route?.params?.selectedDate);
     if (newDate) {
       setSelectedDate(newDate);
+      navigation.setParams({ selectedDate: undefined });
     }
-  }, [route?.params?.selectedDate]);
+  }, [route?.params?.selectedDate, navigation]);
   const [summary, setSummary] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -567,9 +569,17 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
   useFocusEffect(
     useCallback(() => {
+      const today = new Date();
+      if (
+        !route?.params?.selectedDate &&
+        formatDateStr(selectedDate) !== formatDateStr(today)
+      ) {
+        setSelectedDate(today);
+      } else {
+        loadData();
+      }
       refreshSubscription();
-      loadData();
-    }, [loadData, refreshSubscription])
+    }, [loadData, refreshSubscription, route?.params?.selectedDate, selectedDate])
   );
 
   const handleLogMeal = async () => {
@@ -657,10 +667,11 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
   const consumedCals = summary?.total_calories || 0;
   const goalCals = summary?.calorie_goal || 2000;
-  const remainingCals = Math.max(0, goalCals - consumedCals);
-  const isSurplus = consumedCals > goalCals;
-  const surplusCals = isSurplus ? consumedCals - goalCals : 0;
-  const calPercent = Math.min((consumedCals / goalCals) * 100, 100).toFixed(0);
+  const calorieTarget = getCalorieTargetStatus(consumedCals, goalCals);
+  const remainingCals = calorieTarget.remaining;
+  const isSurplus = calorieTarget.status === 'exceeded';
+  const surplusCals = calorieTarget.surplus;
+  const calPercent = calorieTarget.percent;
 
   const dateLabel = selectedDate.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -673,7 +684,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       {/* Top Header */}
       <View style={[styles.topHeader, { paddingTop: topInset }, isScrolled && styles.topHeaderShadow]}>
         <View style={styles.logoRow}>
-          <DumbbellIcon size={22} color={colors.primary || '#F59E0B'} />
+          <DumbbellIcon size={22} color={colors.primary} />
           <Text style={styles.logoText}>CoreControl</Text>
         </View>
 
@@ -699,7 +710,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             accessibilityRole="button"
             accessibilityLabel={`Streak: ${adherenceStats?.current_streak ?? 0} days. Tap to view streak and achievements.`}
           >
-            <FlameIcon size={13} color={colors.primary || '#F59E0B'} />
+            <FlameIcon size={13} color={colors.primary} />
             <Text style={styles.streakHeaderText}>
               {adherenceStats?.current_streak ?? 0}d
             </Text>
@@ -740,7 +751,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
               setRefreshing(true);
               loadData();
             }}
-            tintColor={colors.primary || '#F59E0B'}
+            tintColor={colors.primary}
           />
         }
       >
@@ -748,7 +759,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         {loadError && (
           <View style={styles.errorBannerContainer}>
             <View style={styles.errorBannerLeft}>
-              <AlertTriangleIcon size={20} color={colors.danger || '#EF4444'} />
+              <AlertTriangleIcon size={20} color={colors.danger} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.errorBannerTitle}>Connection Error</Text>
                 <Text style={styles.errorBannerSubtitle} numberOfLines={2}>
@@ -795,7 +806,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           accessibilityLabel={`Streak banner: ${adherenceStats?.current_streak ?? 0} day streak, ${Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly adherence. Tap to view details.`}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <FlameIcon size={16} color={colors.primary || '#F59E0B'} />
+            <FlameIcon size={16} color={colors.primary} />
             <Text style={styles.streakBannerText}>
               <Text style={styles.boldText}>{adherenceStats?.current_streak ?? 0}</Text> day streak
             </Text>
@@ -820,56 +831,25 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
               </Text>
             </View>
             <Badge
-              variant={isSurplus ? 'danger' : 'primary'}
-              label={`${calPercent}% Goal`}
+              variant={calorieTarget.badgeVariant}
+              label={calorieTarget.badgeLabel}
               size="sm"
             />
           </View>
 
-          {/* Centered Circular Progress Ring (Tappable -> Opens MyActivity Screen) */}
-          <TouchableOpacity
-            style={styles.fitRingContainer}
+          {/* Centered Circular Progress Ring with Dynamic Target Colors */}
+          <CalorieRing
+            consumed={consumedCals}
+            goal={goalCals}
+            size={156}
             onPress={() =>
               navigation.navigate('ActivityDetail', {
                 selectedDate: formatDateStr(selectedDate),
                 summary,
               })
             }
-            activeOpacity={0.85}
-            accessibilityRole="button"
             accessibilityLabel={`Calorie progress: ${consumedCals} of ${goalCals} kcal eaten. Tap to view activity details.`}
-          >
-            {/* 3D Gauge Outer Casing & Shadow Well */}
-            <View style={styles.fitRingCasing3D}>
-              <View style={styles.fitRingOuter}>
-                <View style={styles.fitRingInner}>
-                  <Text style={styles.fitRingValue}>
-                    {consumedCals.toLocaleString()}
-                  </Text>
-                  <Text style={styles.fitRingSub}>
-                    KCAL CONSUMED
-                  </Text>
-                  <View
-                    style={[
-                      styles.deficitStatusPill,
-                      isSurplus ? styles.deficitStatusSurplus : styles.deficitStatusDeficit,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.deficitStatusText,
-                        isSurplus && { color: colors.dangerText || '#F87171' },
-                      ]}
-                    >
-                      {isSurplus
-                        ? `+${surplusCals.toLocaleString()} kcal surplus`
-                        : `${remainingCals.toLocaleString()} kcal left`}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </TouchableOpacity>
+          />
 
           {/* 3 Metric Nutrition Stats Row: Protein • Carbs • Fat */}
           <View style={styles.fitStatsRow}>
@@ -892,7 +872,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             </View>
             <View style={styles.fitStatDivider} />
             <View style={styles.fitStatItem}>
-              <Text style={[styles.fitStatVal, { color: colors.fatText || '#F87171' }]}>
+              <Text style={[styles.fitStatVal, { color: colors.fatText }]}>
                 {summary?.total_fat || 0}g
               </Text>
               <Text style={styles.fitStatLbl}>
@@ -945,7 +925,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
             <View style={styles.miniMacroTrackItem}>
               <View style={styles.miniMacroTrackHeader}>
-                <Text style={[styles.miniMacroTrackName, { color: colors.fatText || '#F87171' }]}>Fat</Text>
+                <Text style={[styles.miniMacroTrackName, { color: colors.fatText }]}>Fat</Text>
                 <Text style={styles.miniMacroTrackPct}>
                   {Math.round(((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100)}%
                 </Text>
@@ -1172,7 +1152,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             <View style={styles.quickLogHeaderRow}>
               <View style={styles.quickLogHeaderLeft}>
                 <View style={styles.quickLogTitleRow}>
-                  <ZapIcon size={18} color={colors.primary || '#F59E0B'} />
+                  <ZapIcon size={18} color={colors.primary} />
                   <Text style={styles.quickLogTitle}>Quick Log Meal</Text>
                 </View>
                 <Text style={styles.quickLogSubTitle}>
@@ -1193,11 +1173,11 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 isInputFocused && styles.quickLogInputFocused,
               ]}
             >
-              <SearchIcon size={16} color={colors.textSecondary || '#94A3B8'} />
+              <SearchIcon size={16} color={colors.textSecondary} />
               <TextInput
                 style={styles.quickLogTextInput}
                 placeholder="e.g. 2 eggs, 1 toast with butter"
-                placeholderTextColor={colors.textSecondary || '#94A3B8'}
+                placeholderTextColor={colors.textSecondary}
                 value={rawInput}
                 onChangeText={setRawInput}
                 onFocus={() => setIsInputFocused(true)}
@@ -1214,7 +1194,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                   accessibilityRole="button"
                   accessibilityLabel="Clear meal description"
                 >
-                  <CloseIcon size={12} color={colors.textSecondary || '#94A3B8'} />
+                  <CloseIcon size={12} color={colors.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -1353,7 +1333,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
           {summary?.meals?.length === 0 ? (
             <View style={styles.emptyBox}>
-              <PlateUtensilsIcon size={36} color={colors.textMuted || '#64748B'} />
+              <PlateUtensilsIcon size={36} color={colors.textMuted} />
               <Text style={styles.emptyText}>No meals logged for this date</Text>
             </View>
           ) : (
@@ -1384,7 +1364,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <CloseIcon size={14} color={colors.textPrimary || '#F8FAFC'} />
+              <CloseIcon size={14} color={colors.textPrimary} />
               <Text style={styles.imageModalCloseText}>Close</Text>
             </View>
           </TouchableOpacity>
@@ -1447,7 +1427,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   plannedMealsContainer: {
     marginBottom: spacing.cardPadding || 16,
@@ -1461,11 +1441,11 @@ const styles = StyleSheet.create({
   },
   plannedSubTitle: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   viewPlanLink: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '700',
   },
@@ -1477,14 +1457,14 @@ const styles = StyleSheet.create({
     width: 250,
     minHeight: 170,
     justifyContent: 'space-between',
-    backgroundColor: colors.surface || '#111318',
-    borderColor: colors.border || '#222631',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
   },
   completedDayCard: {
     width: 250,
     minHeight: 170,
     justifyContent: 'space-between',
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface,
     borderColor: 'rgba(16, 185, 129, 0.35)',
     borderWidth: 1.5,
   },
@@ -1493,7 +1473,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: radius.md || 10,
@@ -1503,7 +1483,7 @@ const styles = StyleSheet.create({
   completionRestText: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '600',
-    color: colors.hydrationSky || '#38BDF8',
+    color: colors.hydrationSky,
   },
   plannedCardHeader: {
     flexDirection: 'row',
@@ -1514,17 +1494,17 @@ const styles = StyleSheet.create({
   plannedTypeTag: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
   plannedCals: {
     fontSize: typography?.sizes?.xs || 11,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
   },
   plannedDishName: {
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginBottom: 8,
     minHeight: 38,
   },
@@ -1536,7 +1516,7 @@ const styles = StyleSheet.create({
   },
   plannedMacroText: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   plannedActionArea: {
     minHeight: 38,
@@ -1548,13 +1528,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border || '#222631',
+    borderBottomColor: colors.border,
     zIndex: 20,
   },
   topHeaderShadow: {
-    borderBottomColor: colors.border || '#222631',
+    borderBottomColor: colors.border,
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -1569,7 +1549,7 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
   headerCenter: {
     flex: 1,
@@ -1587,7 +1567,7 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     overflow: 'hidden',
   },
   headerAvatarImg: {
@@ -1599,28 +1579,28 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerAvatarText: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontSize: 12,
     fontWeight: 'bold',
   },
   streakHeaderPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primarySubtle || 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: colors.primaryBorder || 'rgba(245, 158, 11, 0.28)',
+    borderColor: colors.primaryBorder,
     borderRadius: radius.full || 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
     gap: 4,
   },
   streakHeaderText: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -1628,56 +1608,58 @@ const styles = StyleSheet.create({
   streakBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
-    borderRadius: radius.md || 12,
+    borderColor: colors.border,
+    borderRadius: radius.full || 999,
     paddingVertical: 8,
     paddingHorizontal: 16,
     marginBottom: 16,
     gap: 8,
+    ...(shadows.sm || {}),
   },
   streakBannerText: {
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     fontSize: 13,
   },
   boldText: {
     fontWeight: 'bold',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
   streakDot: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   streakBannerSub: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     fontSize: 12,
     flex: 1,
   },
   streakArrow: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontSize: 14,
     fontWeight: 'bold',
   },
   dateLabel: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   scroll: {
     padding: 16,
     paddingBottom: 140,
   },
   card: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg || 16,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
+    ...(shadows.sm || {}),
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginBottom: 12,
   },
   fitRingContainer: {
@@ -1689,16 +1671,16 @@ const styles = StyleSheet.create({
     width: 156,
     height: 156,
     borderRadius: 78,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.surface,
     padding: 3,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     elevation: 4,
-    shadowColor: colors.primary || '#F59E0B',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.16,
     shadowRadius: 8,
   },
   fitRingOuter: {
@@ -1708,11 +1690,11 @@ const styles = StyleSheet.create({
     borderWidth: 7,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.surface || '#111318',
-    borderTopColor: colors.primary || '#F59E0B',
-    borderLeftColor: colors.primary || '#F59E0B',
-    borderRightColor: '#D97706',
-    borderBottomColor: colors.surfaceActive || '#222631',
+    backgroundColor: colors.surface,
+    borderTopColor: colors.primary,
+    borderLeftColor: colors.primary,
+    borderRightColor: '#4A7C3D',
+    borderBottomColor: colors.primaryLight,
   },
   fitRingInner: {
     width: 114,
@@ -1720,19 +1702,19 @@ const styles = StyleSheet.create({
     borderRadius: 57,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
   },
   fitRingValue: {
     fontSize: 26,
     fontWeight: '800',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     letterSpacing: -0.5,
   },
   fitRingSub: {
     fontSize: 10,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginTop: 2,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -1746,7 +1728,7 @@ const styles = StyleSheet.create({
   },
   nutritionBudgetSub: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   deficitStatusPill: {
@@ -1767,19 +1749,19 @@ const styles = StyleSheet.create({
   deficitStatusText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.protein || '#10B981',
+    color: colors.protein,
   },
   nutritionCardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
   },
   fitStatsRow: {
     flexDirection: 'row',
@@ -1788,7 +1770,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle || 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: colors.borderSubtle,
   },
   fitStatItem: {
     alignItems: 'center',
@@ -1797,17 +1779,17 @@ const styles = StyleSheet.create({
   fitStatVal: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   fitStatLbl: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   fitStatDivider: {
     width: 1,
     height: 24,
-    backgroundColor: colors.borderSubtle || 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.borderSubtle,
   },
   miniMacroTracksContainer: {
     paddingTop: 8,
@@ -1830,12 +1812,12 @@ const styles = StyleSheet.create({
   miniMacroTrackPct: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   miniMacroTrackBg: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     overflow: 'hidden',
   },
   miniMacroTrackFill: {
@@ -1854,19 +1836,19 @@ const styles = StyleSheet.create({
   },
   fitFooterHint: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   fitFooterArrow: {
     fontSize: 13,
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontWeight: 'bold',
   },
   quickLogCard: {
     padding: 20,
     marginBottom: 16,
-    backgroundColor: colors.surface || '#111318',
-    borderColor: colors.border || '#222631',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderRadius: 18,
     borderWidth: 1,
     ...(shadows.sm || {}),
@@ -1890,32 +1872,32 @@ const styles = StyleSheet.create({
   quickLogTitle: {
     fontSize: typography?.sizes?.md || 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     letterSpacing: -0.2,
   },
   quickLogSubTitle: {
     fontSize: typography?.sizes?.xs || 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     lineHeight: 16,
   },
   quickLogInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1.5,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     borderRadius: radius.md || 12,
     paddingHorizontal: 16,
     minHeight: 48,
     marginBottom: 16,
   },
   quickLogInputFocused: {
-    borderColor: colors.primary || '#F59E0B',
-    backgroundColor: colors.surfaceActive || '#222631',
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceActive,
   },
   quickLogTextInput: {
     flex: 1,
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     fontSize: typography?.sizes?.base || 14,
     paddingVertical: 12,
     marginLeft: 8,
@@ -1924,7 +1906,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 6,
@@ -1940,26 +1922,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.pill || 999,
     paddingVertical: 8,
     paddingHorizontal: 6,
     minHeight: 36,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
   },
   quickLogTypePillActive: {
-    backgroundColor: colors.primary || '#F59E0B',
-    borderColor: colors.primary || '#F59E0B',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
     ...(shadows.primaryGlow || {}),
   },
   quickLogTypePillText: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
   quickLogTypePillTextActive: {
-    color: colors.textOnPrimary || '#08090C',
+    color: colors.textOnPrimary,
     fontWeight: '700',
   },
   quickLogActionRow: {
@@ -1982,7 +1964,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   emptyText: {
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     fontSize: 13,
   },
   imageModalBg: {
@@ -1997,15 +1979,15 @@ const styles = StyleSheet.create({
     top: Platform.OS === 'ios' ? 54 : 32,
     right: 20,
     zIndex: 10,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
   },
   imageModalCloseText: {
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     fontWeight: 'bold',
     fontSize: 14,
   },
@@ -2017,7 +1999,7 @@ const styles = StyleSheet.create({
   errorBannerContainer: {
     backgroundColor: 'rgba(239, 68, 68, 0.12)',
     borderWidth: 1,
-    borderColor: colors.danger || '#EF4444',
+    borderColor: colors.danger,
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -2035,23 +2017,23 @@ const styles = StyleSheet.create({
   errorBannerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   errorBannerSubtitle: {
     fontSize: 12,
-    color: colors.dangerText || '#F87171',
+    color: colors.dangerText,
     lineHeight: 16,
   },
   retryButton: {
-    backgroundColor: colors.primary || '#F59E0B',
+    backgroundColor: colors.primary,
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 8,
     alignSelf: 'center',
   },
   retryButtonText: {
-    color: colors.textOnPrimary || '#08090C',
+    color: colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '700',
   },

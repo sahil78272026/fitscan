@@ -11,7 +11,7 @@ import { colors, radius, shadows, spacing } from '../../theme';
  * Implements the Warm Culinary Palette with platform-adaptive elevation/shadows.
  *
  * @param {React.ReactNode} children - Contents of the card
- * @param {'default'|'elevated'|'highlight'|'outlined'|'flat'} [variant='default'] - Card surface style
+ * @param {'default'|'elevated'|'highlight'|'outlined'|'flat'|'hero'|'soft'|'glass'|'emerald'} [variant='default'] - Card surface style
  * @param {() => void} [onPress] - If provided, makes the card pressable with >=48dp touch target
  * @param {number|'none'|'sm'|'md'|'lg'} [padding='md'] - Padding inside the card
  * @param {object} [style] - Custom container style overrides
@@ -78,7 +78,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.lg || 16,
+    borderRadius: radius.card || 22,
     overflow: 'visible',
   },
   interactive: {
@@ -86,41 +86,54 @@ const styles = StyleSheet.create({
   },
 
   variant_default: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
     ...(shadows.sm || {}),
   },
   variant_elevated: {
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
     borderWidth: 1,
-    borderColor: colors.borderSubtle || 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.borderSubtle || 'rgba(46, 60, 46, 0.07)',
     ...(shadows.md || {}),
   },
   variant_highlight: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: colors.primaryBorder || 'rgba(245, 158, 11, 0.35)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     ...(shadows.primaryGlow || shadows.sm || {}),
   },
-  variant_glass: {
-    backgroundColor: colors.surfaceGlass || 'rgba(17, 19, 24, 0.85)',
+  variant_hero: {
+    backgroundColor: colors.surfaceHero || colors.surfaceDark || '#1C3D24',
     borderWidth: 1,
-    borderColor: colors.borderSubtle || 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    ...(shadows.md || {}),
+  },
+  variant_soft: {
+    backgroundColor: colors.surfaceSoft || '#EDF4E8',
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.18)',
+    ...(shadows.sm || {}),
+  },
+  variant_glass: {
+    backgroundColor: colors.surfaceGlass || 'rgba(255, 255, 255, 0.94)',
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    ...(shadows.sm || {}),
   },
   variant_emerald: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.30)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     ...(shadows.emeraldGlow || shadows.sm || {}),
   },
   variant_outlined: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border || '#E8E2D8',
   },
   variant_flat: {
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 0,
   },
 });

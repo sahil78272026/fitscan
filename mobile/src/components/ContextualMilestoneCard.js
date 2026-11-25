@@ -9,7 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { getActiveMilestones } from '../utils/personalizationEngine';
 
-function CloseIcon({ size = 11, color = colors.textSecondary || '#A79A85' }) {
+function CloseIcon({ size = 11, color = colors.textSecondary || '#667766' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M18 6L6 18M6 6l12 12" />
@@ -81,7 +81,7 @@ export default function ContextualMilestoneCard({
           accessibilityRole="button"
           accessibilityLabel="Dismiss milestone notification"
         >
-          <CloseIcon size={11} color={colors.textSecondary || '#A79A85'} />
+          <CloseIcon size={11} color={colors.textSecondary || '#667766'} />
         </TouchableOpacity>
       </View>
     </View>
@@ -90,17 +90,17 @@ export default function ContextualMilestoneCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
-    borderRadius: radius.md || 12,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: radius.lg || 16,
     padding: spacing.md || 12,
     marginBottom: spacing.md || 12,
     borderWidth: 1,
-    borderColor: colors.borderSubtle || '#2D261F',
+    borderColor: colors.border || '#E8E2D8',
     ...(shadows.sm || {}),
   },
   celebrationCard: {
-    borderColor: colors.primaryBorder || 'rgba(232, 160, 32, 0.40)',
-    backgroundColor: 'rgba(232, 160, 32, 0.08)',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.25)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
   },
   contentRow: {
     flexDirection: 'row',
@@ -110,13 +110,17 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(232, 160, 32, 0.16)',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   iconText: {
-    fontSize: 18,
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.primary || '#2E6B34',
   },
   textCol: {
     flex: 1,
@@ -132,21 +136,21 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
   },
   badgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: colors.primary || '#E8A020',
-    backgroundColor: 'rgba(232, 160, 32, 0.20)',
-    paddingHorizontal: 4,
+    color: colors.primary || '#2E6B34',
+    backgroundColor: 'rgba(46, 107, 52, 0.12)',
+    paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
     letterSpacing: 0.5,
   },
   subtitleText: {
     fontSize: 12,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary || '#667766',
     lineHeight: 16,
     marginBottom: 6,
   },
@@ -157,13 +161,13 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary || '#2E6B34',
   },
   dismissBtn: {
     padding: 4,
   },
   dismissBtnText: {
     fontSize: 12,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary || '#667766',
   },
 });

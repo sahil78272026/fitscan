@@ -303,7 +303,7 @@ export default function ScanMealScreen({ navigation, route }) {
         subtitle="AI Calorie & Macro Scanner"
         onBack={() => navigation.goBack()}
         safeArea={true}
-        backgroundColor={colors.surface || '#221D17'}
+        backgroundColor={colors.surface}
       />
 
       <KeyboardAvoidingView
@@ -362,7 +362,7 @@ export default function ScanMealScreen({ navigation, route }) {
           <TextInput
             style={styles.textInput}
             placeholder="e.g. 2 eggs, 1 slice toast with butter"
-            placeholderTextColor={colors.textSecondary || '#A79A85'}
+            placeholderTextColor={colors.textSecondary}
             value={rawInput}
             onChangeText={setRawInput}
           />
@@ -422,7 +422,7 @@ export default function ScanMealScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   keyboardAvoid: {
     flex: 1,
@@ -434,44 +434,44 @@ const styles = StyleSheet.create({
     padding: spacing.screenPadding || 16,
   },
   goalBanner: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.primaryBorder,
     borderRadius: radius.md || 12,
     padding: 16,
     marginBottom: 16,
   },
   goalBannerTitle: {
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.3,
     marginBottom: 4,
   },
   goalBannerDesc: {
-    color: colors.textSecondary || '#A8A29E',
+    color: colors.textSecondary,
     fontSize: 12,
     lineHeight: 17,
     marginBottom: 12,
   },
   goalBannerBtn: {
-    backgroundColor: colors.primary || '#F59E0B',
+    backgroundColor: colors.primary,
     borderRadius: radius.sm || 8,
     paddingVertical: 9,
     paddingHorizontal: 14,
     alignSelf: 'flex-start',
   },
   goalBannerBtnText: {
-    color: '#08090C',
+    color: colors.textOnPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
   imageBox: {
     height: 190,
-    backgroundColor: colors.surface || '#221D17',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg || 16,
     borderWidth: 1.5,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     borderStyle: 'dashed',
     overflow: 'hidden',
     marginBottom: 16,
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   placeholderText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: typography?.sizes?.sm || 13,
   },
   mediaRow: {
@@ -501,30 +501,30 @@ const styles = StyleSheet.create({
   mediaBtn: {
     flex: 1,
     minHeight: 48, // Guaranteed >= 48dp touch target
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
   },
   mediaBtnText: {
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '600',
   },
   label: {
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '600',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
-    color: colors.textPrimary || '#F4ECDD',
+    borderColor: colors.border,
+    color: colors.textPrimary,
     fontSize: typography?.sizes?.base || 15,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -539,24 +539,24 @@ const styles = StyleSheet.create({
   typeBtn: {
     flex: 1,
     minHeight: 48, // Upgraded to >= 48dp touch target
-    backgroundColor: colors.surfaceElevated || '#2C251D',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md || 10,
     borderWidth: 1,
-    borderColor: colors.border || '#3A3128',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   typeBtnActive: {
-    backgroundColor: colors.primary || '#E8A020',
-    borderColor: colors.primary || '#E8A020',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   typeText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: typography?.sizes?.xs || 12,
     fontWeight: '600',
   },
   typeTextActive: {
-    color: colors.textOnPrimary || '#221803',
+    color: colors.textOnPrimary,
   },
   submitBtn: {
     marginTop: 8,

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { colors } from '../theme';
 
 function getWeekDates(referenceDate) {
   const d = new Date(referenceDate);
@@ -202,13 +203,13 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   monthTitleText: {
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   monthChevron: {
-    color: '#E8A020',
+    color: colors.primary,
     fontSize: 10,
     marginLeft: 2,
   },
@@ -218,23 +219,23 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   todayBtn: {
-    backgroundColor: '#E8A020',
+    backgroundColor: colors.primary,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
   },
   todayBtnText: {
-    color: '#221803',
+    color: colors.textOnPrimary,
     fontSize: 11,
     fontWeight: '700',
   },
   stripCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1612',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#2D251C',
+    borderColor: colors.border,
     paddingVertical: 4,
     paddingHorizontal: 3,
   },
@@ -248,20 +249,20 @@ const styles = StyleSheet.create({
     height: 32,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#241E18',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#3A3025',
+    borderColor: colors.border,
   },
   navTextWeek: {
     fontSize: 16,
-    color: '#E8A020',
+    color: colors.primary,
     fontWeight: 'bold',
     lineHeight: 18,
   },
   navTextDay: {
     fontSize: 22,
-    color: '#F4ECDD',
+    color: colors.textPrimary,
     fontWeight: 'bold',
     lineHeight: 22,
     marginTop: -2,
@@ -277,31 +278,31 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     alignItems: 'center',
     borderRadius: 7,
-    backgroundColor: '#16120D',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#2D251C',
+    borderColor: colors.border,
   },
   todayPill: {
-    borderColor: '#E8A020',
-    backgroundColor: '#251F16',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   selectedPill: {
-    backgroundColor: '#E8A020',
-    borderColor: '#E8A020',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   dayName: {
     fontSize: 8.5,
-    color: '#A79A85',
+    color: colors.textSecondary,
     fontWeight: '500',
     marginBottom: 1,
   },
   dayNum: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#F4ECDD',
+    color: colors.textPrimary,
   },
   selectedText: {
-    color: '#221803',
+    color: colors.textOnPrimary,
   },
   dot: {
     width: 3.5,

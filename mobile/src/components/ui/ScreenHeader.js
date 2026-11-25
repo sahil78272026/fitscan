@@ -4,12 +4,13 @@ import {
   Text,
   View,
   TouchableOpacity,
+  Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, typography, spacing } from '../../theme';
 
-function ChevronLeftIcon({ size = 20, color = colors.primary || '#E8A020' }) {
+function ChevronLeftIcon({ size = 20, color = colors.primary || '#2E6B34' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -48,7 +49,7 @@ export function ScreenHeader({
   backIcon,
   rightAction,
   showBorder = true,
-  backgroundColor = colors.surface || '#221D17',
+  backgroundColor = colors.surface || '#FFFFFF',
   safeArea = true,
   style,
   titleStyle,
@@ -59,7 +60,7 @@ export function ScreenHeader({
 
   const renderBackIcon = () => {
     if (!backIcon || backIcon === '‹' || backIcon === '←') {
-      return <ChevronLeftIcon size={20} color={colors.primary || '#E8A020'} />;
+      return <ChevronLeftIcon size={20} color={colors.primary || '#2E6B34'} />;
     }
     if (typeof backIcon === 'string') {
       return <Text style={styles.backIconText}>{backIcon}</Text>;
@@ -148,7 +149,7 @@ export function ScreenHeader({
 
 const styles = StyleSheet.create({
   container: {
-    borderBottomColor: colors.borderSubtle || '#2D261F',
+    borderBottomColor: colors.border || '#E8E2D8',
     zIndex: 10,
   },
   contentRow: {
@@ -175,13 +176,13 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 28,
     fontWeight: '700',
-    color: colors.primary || '#E8A020',
+    color: colors.primary || '#2E6B34',
     marginRight: 2,
   },
   backTitleText: {
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '600',
-    color: colors.primary || '#E8A020',
+    color: colors.primary || '#2E6B34',
   },
   centerContainer: {
     flex: 1,
@@ -190,14 +191,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   title: {
-    fontSize: typography?.sizes?.md || 17,
+    fontFamily: typography?.fontFamilyDisplay || Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
+    fontSize: typography?.sizes?.lg || 20,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary || '#1A241A',
     textAlign: 'center',
   },
   subtitle: {
     fontSize: typography?.sizes?.xs || 11,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary || '#667766',
     textAlign: 'center',
     marginTop: 2,
   },

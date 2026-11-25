@@ -505,6 +505,43 @@ export async function testDispatchNotification(payload = {}) {
   });
 }
 
+// --- AI Health Coach ---
+export async function sendCoachMessage(message, clientHour = null, localDate = null) {
+  const hour = clientHour !== null && clientHour !== undefined ? clientHour : new Date().getHours();
+  const dateStr = localDate || new Date().toISOString().split('T')[0];
+  return request('/coach/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      message,
+      client_hour: hour,
+      local_date: dateStr,
+    }),
+    timeoutMs: 30000,
+  });
+}
+
+export async function getCoachHistory() {
+  return request('/coach/history');
+}
+
+export async function clearCoachHistory() {
+  return request('/coach/history', {
+    method: 'DELETE',
+  });
+}
+
+export async function confirmCoachAction(actionId, type, payload = {}) {
+  return request('/coach/confirm-action', {
+    method: 'POST',
+    body: JSON.stringify({
+      action_id: actionId,
+      type,
+      payload,
+    }),
+  });
+}
+
+
 
 
 

@@ -32,7 +32,7 @@ function CheckIcon({ size = 12, color = '#10B981' }) {
   );
 }
 
-function SwapIcon({ size = 13, color = '#94A3B8' }) {
+function SwapIcon({ size = 13, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L21 16M17 20L13 16" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -40,7 +40,7 @@ function SwapIcon({ size = 13, color = '#94A3B8' }) {
   );
 }
 
-function ChevronRightIcon({ size = 13, color = '#64748B' }) {
+function ChevronRightIcon({ size = 13, color = colors.textMuted }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M9 18L15 12L9 6" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -48,7 +48,7 @@ function ChevronRightIcon({ size = 13, color = '#64748B' }) {
   );
 }
 
-function CloseIcon({ size = 14, color = '#94A3B8' }) {
+function CloseIcon({ size = 14, color = colors.textSecondary }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M18 6L6 18M6 6L18 18" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -440,7 +440,7 @@ export default function MealPlanScreen({ navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary || '#E8A020'} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loaderText}>Loading Meal Plan...</Text>
         </View>
       </SafeAreaView>
@@ -457,7 +457,7 @@ export default function MealPlanScreen({ navigation }) {
       accessibilityLabel="Export Meal Plan as PDF"
     >
       {exportingPdf ? (
-        <ActivityIndicator size="small" color={colors.primary || '#E8A020'} />
+        <ActivityIndicator size="small" color={colors.primary} />
       ) : (
         <Text style={styles.headerDownloadBtnText}>PDF</Text>
       )}
@@ -592,7 +592,7 @@ export default function MealPlanScreen({ navigation }) {
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.masterStatItem}>
-                      <Text style={[styles.masterStatVal, { color: colors.fatText || '#FB7185' }]}>{planFat}g</Text>
+                      <Text style={[styles.masterStatVal, { color: colors.fatText }]}>{planFat}g</Text>
                       <Text style={styles.masterStatLabel}>fat</Text>
                     </View>
                   </View>
@@ -663,11 +663,11 @@ export default function MealPlanScreen({ navigation }) {
                           <Text style={styles.macroSep}>  ·  </Text>
                           <Text style={{ color: colors.carbs }}>{m.carbs}g C</Text>
                           <Text style={styles.macroSep}>  ·  </Text>
-                          <Text style={{ color: colors.fatText || '#FB7185' }}>{m.fat}g F</Text>
+                          <Text style={{ color: colors.fatText }}>{m.fat}g F</Text>
                         </Text>
                         <View style={styles.tapRecipeHintGroup}>
                           <Text style={styles.tapRecipeHint}>Recipe</Text>
-                          <ChevronRightIcon size={12} color="#64748B" />
+                          <ChevronRightIcon size={12} color={colors.textMuted} />
                         </View>
                       </View>
 
@@ -683,7 +683,7 @@ export default function MealPlanScreen({ navigation }) {
                           accessibilityRole="button"
                           accessibilityLabel={`Swap slot for ${m.dish_name}`}
                         >
-                          <SwapIcon size={12} color="#94A3B8" />
+                          <SwapIcon size={12} color={colors.textSecondary} />
                           <Text style={styles.swapAffordanceText}>Swap Slot</Text>
                         </TouchableOpacity>
 
@@ -705,7 +705,7 @@ export default function MealPlanScreen({ navigation }) {
                             accessibilityLabel={`Mark ${m.dish_name} as eaten`}
                           >
                             {isLoggingThis ? (
-                              <ActivityIndicator size="small" color="#F8FAFC" />
+                              <ActivityIndicator size="small" color={colors.primary} />
                             ) : (
                               <Text style={styles.quickMarkEatenText}>Log Meal</Text>
                             )}
@@ -779,7 +779,7 @@ export default function MealPlanScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel="Close swap modal"
               >
-                <CloseIcon size={14} color="#94A3B8" />
+                <CloseIcon size={14} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -847,7 +847,7 @@ export default function MealPlanScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background || '#08090C',
+    backgroundColor: colors.background,
   },
   loader: {
     flex: 1,
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loaderText: {
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontSize: typography?.sizes?.sm || 13,
     marginTop: 10,
   },
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerDownloadBtnText: {
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     fontSize: typography?.sizes?.sm || 13,
     fontWeight: '700',
   },
@@ -887,22 +887,22 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: typography?.sizes?.lg || 20,
     fontWeight: '700',
-    color: colors.textPrimary || '#F4ECDD',
+    color: colors.textPrimary,
     marginBottom: 8,
   },
   emptySubtext: {
     fontSize: typography?.sizes?.sm || 13,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 20,
     lineHeight: 18,
   },
-  // Master Plan Overview Container Styles (Follow-up 5)
+  // Master Plan Overview Container Styles
   masterPlanContainer: {
-    backgroundColor: colors.surface || '#111318',
-    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     padding: 16,
     marginBottom: 20,
   },
@@ -915,9 +915,9 @@ const styles = StyleSheet.create({
   masterHeaderBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -925,40 +925,40 @@ const styles = StyleSheet.create({
   masterHeaderBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     letterSpacing: 0.8,
   },
   masterStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: colors.successSubtle,
     borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.20)',
+    borderColor: colors.primaryBorder,
   },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.success,
   },
   masterStatusText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#10B981',
+    color: colors.success,
   },
   masterPlanTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   masterPlanTagline: {
     fontSize: 12,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginBottom: 12,
     lineHeight: 17,
   },
@@ -970,7 +970,7 @@ const styles = StyleSheet.create({
   },
   masterMacroTrack: {
     height: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.gaugeTrack,
     borderRadius: 2,
     overflow: 'hidden',
     flexDirection: 'row',
@@ -983,11 +983,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: colors.borderSubtle,
   },
   masterStatItem: {
     alignItems: 'center',
@@ -995,19 +995,19 @@ const styles = StyleSheet.create({
   masterStatVal: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
   },
   masterStatLabel: {
     fontSize: 10,
     fontWeight: '500',
-    color: colors.textMuted || '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
     textTransform: 'uppercase',
   },
   statDivider: {
     width: 1,
     height: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.border,
   },
 
   // Section Header
@@ -1020,20 +1020,20 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
   },
   sectionSub: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginTop: 2,
   },
 
-  // Soothing Obsidian Meal Cards
+  // Warm Botanical Linen Meal Cards
   conciseMealCard: {
-    backgroundColor: colors.surface || '#111318',
-    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     padding: 14,
     marginBottom: 0,
     justifyContent: 'space-between',
@@ -1047,17 +1047,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   mealSlotPill: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    backgroundColor: colors.primaryLight,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.20)',
+    borderColor: colors.primaryBorder,
   },
   mealSlotPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
@@ -1070,22 +1070,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: colors.successSubtle,
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.20)',
+    borderColor: colors.primaryBorder,
   },
   loggedPillText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#10B981',
+    color: colors.success,
   },
   conciseCalText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
 
   conciseTitleRow: {
@@ -1098,13 +1098,13 @@ const styles = StyleSheet.create({
   conciseDishTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     flex: 1,
   },
   conciseCostText: {
     fontSize: 11,
     fontWeight: '500',
-    color: colors.textMuted || '#64748B',
+    color: colors.textMuted,
   },
 
   glanceableMacroRow: {
@@ -1116,10 +1116,10 @@ const styles = StyleSheet.create({
   glanceableMacroText: {
     fontSize: 12,
     fontWeight: '500',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   macroSep: {
-    color: 'rgba(255, 255, 255, 0.12)',
+    color: colors.border,
   },
   tapRecipeHintGroup: {
     flexDirection: 'row',
@@ -1128,7 +1128,7 @@ const styles = StyleSheet.create({
   },
   tapRecipeHint: {
     fontSize: 11,
-    color: colors.textMuted || '#64748B',
+    color: colors.textMuted,
     fontWeight: '500',
   },
 
@@ -1139,7 +1139,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: colors.borderSubtle,
     paddingTop: 10,
     marginTop: 4,
   },
@@ -1147,52 +1147,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
   },
   swapAffordanceText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
   },
   actionLoggedBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: colors.successSubtle,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.20)',
+    borderColor: colors.primaryBorder,
   },
   actionLoggedText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#10B981',
+    color: colors.success,
   },
   quickMarkEatenBtn: {
-    backgroundColor: '#1A1D24',
+    backgroundColor: colors.primaryLight,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.25)',
+    borderColor: colors.primaryBorder,
   },
   quickMarkEatenText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
 
-  // Meal Swapping Modal Styles (Follow-up 1)
+  // Meal Swapping Modal Styles
   swapModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+    backgroundColor: colors.surfaceOverlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
@@ -1200,46 +1200,46 @@ const styles = StyleSheet.create({
   swapModalContent: {
     width: '100%',
     maxHeight: '82%',
-    backgroundColor: colors.surface || '#111318',
+    backgroundColor: colors.surfaceModal || colors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
     padding: 16,
-    shadowColor: '#000',
+    shadowColor: '#1A241A',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 10,
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 6,
   },
   swapModalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: colors.borderSubtle,
     paddingBottom: 12,
     marginBottom: 12,
   },
   swapModalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
   },
   swapModalSub: {
     fontSize: 11,
-    color: colors.textSecondary || '#94A3B8',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   swapModalCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
   swapModalCloseText: {
-    color: '#F8FAFC',
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1250,17 +1250,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.surfaceElevated || '#1A1D24',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: colors.border || '#222631',
+    borderColor: colors.border,
   },
   swapSlotItemCurrent: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
-    borderColor: colors.primary || '#F59E0B',
-    opacity: 0.7,
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+    opacity: 0.75,
   },
   swapSlotLeft: {
     flexDirection: 'row',
@@ -1273,38 +1273,38 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: colors.surfaceActive || '#222631',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   swapSlotBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
   swapSlotType: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     textTransform: 'uppercase',
   },
   currentSlotBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.primaryLight,
     borderRadius: 4,
     paddingHorizontal: 4,
     paddingVertical: 1,
   },
   currentSlotText: {
     fontSize: 9,
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
     fontWeight: '700',
   },
   swapSlotDish: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
     marginTop: 2,
   },
   swapSlotRight: {
@@ -1314,12 +1314,12 @@ const styles = StyleSheet.create({
   swapSlotCals: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textPrimary || '#F8FAFC',
+    color: colors.textPrimary,
   },
   swapActionArrow: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary || '#F59E0B',
+    color: colors.primary,
   },
 
   // Drag & Drop Reordering Styles
@@ -1330,22 +1330,22 @@ const styles = StyleSheet.create({
   cardWrapperDragging: {
     zIndex: 9999,
     elevation: 12,
-    shadowColor: colors.primary || '#E8A020',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.25,
     shadowRadius: 16,
   },
   cardWrapperHoverTarget: {
     borderWidth: 2,
-    borderColor: colors.primary || '#E8A020',
+    borderColor: colors.primary,
     borderStyle: 'dashed',
     borderRadius: 12,
-    backgroundColor: 'rgba(232, 160, 32, 0.08)',
+    backgroundColor: colors.primarySubtle,
   },
   dropPreviewBanner: {
-    backgroundColor: 'rgba(232, 160, 32, 0.20)',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: colors.primary || '#E8A020',
+    borderColor: colors.primary,
     borderStyle: 'dashed',
     borderRadius: 8,
     paddingVertical: 5,
@@ -1356,46 +1356,46 @@ const styles = StyleSheet.create({
   dropPreviewText: {
     fontSize: 11,
     fontWeight: '800',
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
     letterSpacing: 0.5,
   },
   dragHandleGrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#272018',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
     gap: 3,
     height: 22,
   },
   dragHandleGripActive: {
-    backgroundColor: 'rgba(232, 160, 32, 0.25)',
-    borderColor: colors.primary || '#E8A020',
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
   },
   dragHandleIcon: {
     fontSize: 12,
     lineHeight: 14,
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     fontWeight: '800',
     includeFontPadding: false,
   },
   dragHandleIconActive: {
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   dragHandleLabel: {
     fontSize: 9,
     lineHeight: 12,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
     letterSpacing: 0.5,
     includeFontPadding: false,
   },
   dragHandleLabelActive: {
-    color: colors.primary || '#E8A020',
+    color: colors.primary,
   },
   reorderActionsGroup: {
     flexDirection: 'row',
@@ -1408,17 +1408,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   microArrowBtn: {
-    backgroundColor: '#272018',
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: '#3A3128',
+    borderColor: colors.border,
   },
   microArrowText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textSecondary || '#A79A85',
+    color: colors.textSecondary,
   },
 
   bottomActions: {
