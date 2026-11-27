@@ -485,18 +485,14 @@ export default function CoachScreen() {
     android: insets.bottom > 0 ? insets.bottom + 8 : 16,
     default: 16,
   });
-  const inputBarBottomMargin = keyboardVisible
-    ? Platform.OS === 'android'
-      ? Math.max(keyboardHeight, 8) + 8
-      : 8
-    : tabBarBottomMargin + 72;
+  const inputBarBottomMargin = keyboardVisible ? 10 : tabBarBottomMargin + 72;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flexContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 4 : 0}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       >
         {/* Header */}
         <View style={styles.header}>

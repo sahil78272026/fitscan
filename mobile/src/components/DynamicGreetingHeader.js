@@ -132,7 +132,7 @@ export default function DynamicGreetingHeader({
           </Text>
         </View>
 
-        {/* Right side: Streak and Avatar */}
+        {/* Right side: Streak */}
         <View style={styles.actionsCol}>
           {navigation && (
             <TouchableOpacity
@@ -144,26 +144,6 @@ export default function DynamicGreetingHeader({
             >
               <FlameIcon size={13} color={colors.primary || '#2E6B34'} />
               <Text style={styles.streakCount}>{streakDays}d</Text>
-            </TouchableOpacity>
-          )}
-
-          {navigation && (
-            <TouchableOpacity
-              style={styles.avatarBtn}
-              onPress={() => navigation.navigate('Profile')}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Open user profile and settings"
-            >
-              {user?.avatar_url ? (
-                <Image source={{ uri: user.avatar_url }} style={styles.avatarImg} />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarInitial}>
-                    {(user?.name || user?.email || 'U')[0].toUpperCase()}
-                  </Text>
-                </View>
-              )}
             </TouchableOpacity>
           )}
         </View>

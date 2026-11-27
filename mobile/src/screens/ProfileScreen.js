@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   StyleSheet,
   Text,
@@ -185,6 +186,17 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     refreshSubscription();
   }, [refreshSubscription]);
 
+  useFocusEffect(
+    useCallback(() => {
+      getSettings()
+        .then((settings) => {
+          if (settings) setUserSettings(settings);
+        })
+        .catch(() => {});
+      refreshSubscription();
+    }, [refreshSubscription])
+  );
+
   const handleTogglePref = async (key) => {
     const updatedValue = !notificationPrefs[key];
     const newPrefs = { ...notificationPrefs, [key]: updatedValue };
@@ -338,29 +350,20 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     setPlanSelectorOpen(false);
   };
 
-  const handleConfirmDeleteAccount = async ({ confirmation, password }) => {
+  const handleConfirmDeleteAccount = async ({ confirmation, email }) => {
     if (confirmation !== 'DELETE') {
       throw new Error('Confirmation string must be "DELETE" in capital letters.');
+    }
+
+    const expectedEmail = (user?.email || auth?.currentUser?.email || '').trim().toLowerCase();
+    if (expectedEmail && (email || '').trim().toLowerCase() !== expectedEmail) {
+      throw new Error('Entered email does not match your account email.');
     }
 
     setDeleting(true);
     try {
       let freshToken = null;
-      // Re-authenticate with Firebase if currentUser exists and password provided
       if (auth && auth.currentUser) {
-        if (password && auth.currentUser.email) {
-          try {
-            const credential = EmailAuthProvider.credential(auth.currentUser.email, password);
-            await reauthenticateWithCredential(auth.currentUser, credential);
-          } catch (reauthErr) {
-            console.warn('Firebase reauthentication failed:', reauthErr);
-            throw new Error(
-              reauthErr.code === 'auth/wrong-password' || reauthErr.code === 'auth/invalid-credential'
-                ? 'Incorrect password. Verification failed.'
-                : (reauthErr.message || 'Re-authentication failed. Please check your password.')
-            );
-          }
-        }
         try {
           freshToken = await auth.currentUser.getIdToken(true);
         } catch (tokErr) {
@@ -390,28 +393,20 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     }
   };
 
-  const handleConfirmResetData = async ({ confirmation, password }) => {
+  const handleConfirmResetData = async ({ confirmation, email }) => {
     if (confirmation !== 'RESET') {
       throw new Error('Confirmation string must be "RESET" in capital letters.');
+    }
+
+    const expectedEmail = (user?.email || auth?.currentUser?.email || '').trim().toLowerCase();
+    if (expectedEmail && (email || '').trim().toLowerCase() !== expectedEmail) {
+      throw new Error('Entered email does not match your account email.');
     }
 
     setResetting(true);
     try {
       let freshToken = null;
       if (auth && auth.currentUser) {
-        if (password && auth.currentUser.email) {
-          try {
-            const credential = EmailAuthProvider.credential(auth.currentUser.email, password);
-            await reauthenticateWithCredential(auth.currentUser, credential);
-          } catch (reauthErr) {
-            console.warn('Firebase reauthentication failed:', reauthErr);
-            throw new Error(
-              reauthErr.code === 'auth/wrong-password' || reauthErr.code === 'auth/invalid-credential'
-                ? 'Incorrect password. Verification failed.'
-                : (reauthErr.message || 'Re-authentication failed. Please check your password.')
-            );
-          }
-        }
         try {
           freshToken = await auth.currentUser.getIdToken(true);
         } catch (tokErr) {
@@ -443,7 +438,22 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     );
   }
 
-  const selectedPlan = userSettings?.selected_meal_plan;
+  const rawSelectedPlan = userSettings?.selected_meal_plan;
+  let selectedPlan = null;
+  if (rawSelectedPlan) {
+    if (typeof rawSelectedPlan === 'object') {
+      selectedPlan = Object.keys(rawSelectedPlan).length > 0 ? rawSelectedPlan : null;
+    } else if (typeof rawSelectedPlan === 'string') {
+      try {
+        const parsed = JSON.parse(rawSelectedPlan);
+        selectedPlan = parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0 ? parsed : null;
+      } catch {
+        selectedPlan = null;
+      }
+    }
+  }
+  const selectedPlanTitle =
+    selectedPlan?.title || selectedPlan?.plan_name || selectedPlan?.name || (selectedPlan ? 'Active Meal Plan' : null);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -573,17 +583,17 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
             )}
           </View>
 
-          <Text style={styles.planTitle}>{selectedPlan?.title || 'No Meal Plan Selected'}</Text>
+          <Text style={styles.planTitle}>{selectedPlanTitle || 'No Meal Plan Selected'}</Text>
           <Text style={styles.planTagline}>
             {selectedPlan?.tagline || 'Set your physical metrics to generate AI daily meal plans'}
           </Text>
 
           {selectedPlan && (
             <View style={styles.macroPills}>
-              <Badge label={`Target: ${userSettings?.calorie_goal || selectedPlan.daily_calories} kcal`} variant="neutral" size="sm" />
-              <Badge label={`Protein: ${userSettings?.protein_goal || selectedPlan.protein_g}g`} variant="protein" size="sm" />
-              <Badge label={`Carbs: ${userSettings?.carbs_goal || selectedPlan.carbs_g}g`} variant="carbs" size="sm" />
-              <Badge label={`Fat: ${userSettings?.fat_goal || selectedPlan.fat_g}g`} variant="fat" size="sm" />
+              <Badge label={`Target: ${userSettings?.calorie_goal || selectedPlan.daily_calories || selectedPlan.total_calories || 0} kcal`} variant="neutral" size="sm" />
+              <Badge label={`Protein: ${userSettings?.protein_goal || selectedPlan.protein_g || selectedPlan.total_protein || 0}g`} variant="protein" size="sm" />
+              <Badge label={`Carbs: ${userSettings?.carbs_goal || selectedPlan.carbs_g || selectedPlan.total_carbs || 0}g`} variant="carbs" size="sm" />
+              <Badge label={`Fat: ${userSettings?.fat_goal || selectedPlan.fat_g || selectedPlan.total_fat || 0}g`} variant="fat" size="sm" />
             </View>
           )}
 
@@ -992,7 +1002,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         ]}
         requiredKeyword="DELETE"
         confirmButtonText="Permanently Delete Account"
-        requiresPassword={true}
+        requiresEmail={true}
+        requiresPassword={false}
         userEmail={user?.email || auth?.currentUser?.email || ''}
         loading={deleting}
       />
@@ -1011,7 +1022,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         ]}
         requiredKeyword="RESET"
         confirmButtonText="Reset Log History"
-        requiresPassword={true}
+        requiresEmail={true}
+        requiresPassword={false}
         userEmail={user?.email || auth?.currentUser?.email || ''}
         loading={resetting}
       />

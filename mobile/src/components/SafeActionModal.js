@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
+  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -39,11 +40,13 @@ export default function SafeActionModal({
   itemizedWarnings = [],
   requiredKeyword = 'DELETE',
   confirmButtonText = 'Confirm Permanent Deletion',
-  requiresPassword = true,
+  requiresEmail = true,
+  requiresPassword = false,
   userEmail = '',
   loading = false,
 }) {
   const [typedKeyword, setTypedKeyword] = useState('');
+  const [typedEmail, setTypedEmail] = useState('');
   const [password, setPassword] = useState('');
   const [localError, setLocalError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,6 +55,7 @@ export default function SafeActionModal({
   useEffect(() => {
     if (visible) {
       setTypedKeyword('');
+      setTypedEmail('');
       setPassword('');
       setLocalError(null);
       setIsSubmitting(false);
@@ -60,18 +64,34 @@ export default function SafeActionModal({
 
   const handleClose = () => {
     setTypedKeyword('');
+    setTypedEmail('');
     setPassword('');
     setLocalError(null);
     setIsSubmitting(false);
     if (onClose) onClose();
   };
 
+  const normalizedExpectedEmail = (userEmail || '').trim().toLowerCase();
   const isKeywordMatched = typedKeyword.trim() === requiredKeyword;
-  const isSubmitDisabled = !isKeywordMatched || isSubmitting || loading;
+  const isEmailMatched = !requiresEmail
+    ? true
+    : normalizedExpectedEmail
+      ? typedEmail.trim().toLowerCase() === normalizedExpectedEmail
+      : typedEmail.trim().includes('@');
+  const isSubmitDisabled = !isKeywordMatched || !isEmailMatched || isSubmitting || loading;
 
   const handleExecute = async () => {
     if (!isKeywordMatched) {
       setLocalError(`Please type "${requiredKeyword}" in all caps to confirm.`);
+      return;
+    }
+
+    if (requiresEmail && !isEmailMatched) {
+      setLocalError(
+        normalizedExpectedEmail
+          ? `Please type your account email (${userEmail}) to confirm.`
+          : 'Please enter your valid account email to confirm.'
+      );
       return;
     }
 
@@ -85,6 +105,7 @@ export default function SafeActionModal({
     try {
       await onConfirm({
         confirmation: typedKeyword.trim(),
+        email: typedEmail.trim(),
         password: password.trim(),
       });
       // on success, caller handles closing / redirect
@@ -102,9 +123,17 @@ export default function SafeActionModal({
       animationType="fade"
       onRequestClose={handleClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+            >
             {/* Warning Header */}
             <View style={styles.warningHeaderRow}>
               <View style={styles.iconCircle}>
@@ -162,7 +191,33 @@ export default function SafeActionModal({
               />
             </View>
 
-            {/* Factor 2: Re-Authentication Password */}
+            {/* Factor 2: Email Confirmation */}
+            {requiresEmail && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>
+                  Type your email {userEmail ? `(${userEmail})` : ''} to confirm:
+                </Text>
+                <TextInput
+                  style={[
+                    styles.textInput,
+                    isEmailMatched && typedEmail.trim().length > 0 && styles.textInputMatched,
+                  ]}
+                  placeholder={userEmail || 'Enter your account email'}
+                  placeholderTextColor={colors.textSecondary}
+                  value={typedEmail}
+                  onChangeText={(text) => {
+                    setTypedEmail(text);
+                    if (localError) setLocalError(null);
+                  }}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Enter your email to confirm"
+                />
+              </View>
+            )}
+
+            {/* Optional Factor: Password (disabled when requiresPassword is false) */}
             {requiresPassword && (
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>
@@ -224,6 +279,7 @@ export default function SafeActionModal({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

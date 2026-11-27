@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors, radius as themeRadius, shadows } from '../theme';
+import { colors, radius as themeRadius, shadows, typography } from '../theme';
 
 /**
  * Resolves dynamic target color and status tokens according to Warm Botanical Linen spec.
@@ -33,6 +33,8 @@ export function getCalorieTargetStatus(consumed, goal) {
       percent,
       surplus,
       remaining,
+      consumedCals,
+      goalCals,
     };
   } else if (ratio <= 1.05) {
     return {
@@ -50,6 +52,8 @@ export function getCalorieTargetStatus(consumed, goal) {
       percent,
       surplus,
       remaining,
+      consumedCals,
+      goalCals,
     };
   } else {
     return {
@@ -67,6 +71,8 @@ export function getCalorieTargetStatus(consumed, goal) {
       percent,
       surplus,
       remaining,
+      consumedCals,
+      goalCals,
     };
   }
 }
@@ -78,6 +84,9 @@ export default function CalorieRing({
   strokeWidth = 9,
   onPress,
   accessibilityLabel,
+  centerLabel = 'KCAL CONSUMED',
+  statusLabel = null,
+  hideStatusPill = false,
 }) {
   const target = getCalorieTargetStatus(consumed, goal);
   const ringRadius = (size - strokeWidth * 2) / 2;
@@ -85,6 +94,7 @@ export default function CalorieRing({
   // Progress clamped to 1.0 for the circle arc stroke, but color reflects true target status
   const progressRatio = Math.min(target.ratio, 1);
   const strokeDashoffset = circumference * (1 - progressRatio);
+  const resolvedStatusText = statusLabel || target.statusText;
 
   const content = (
     <View style={[styles.casing, { width: size, height: size, borderRadius: size / 2, shadowColor: target.shadowColor }]}>
@@ -114,13 +124,15 @@ export default function CalorieRing({
       </Svg>
       {/* Inner Ceramic Well */}
       <View style={[styles.innerWell, { width: size - strokeWidth * 3.5, height: size - strokeWidth * 3.5, borderRadius: (size - strokeWidth * 3.5) / 2 }]}>
-        <Text style={styles.valueText}>{Math.round(consumed).toLocaleString()}</Text>
-        <Text style={styles.subText}>KCAL CONSUMED</Text>
-        <View style={[styles.statusPill, { backgroundColor: target.pillBg, borderColor: target.pillBorder }]}>
-          <Text style={[styles.statusPillText, { color: target.pillText }]}>
-            {target.statusText}
-          </Text>
-        </View>
+        <Text style={styles.valueText}>{Math.round(target.consumedCals).toLocaleString()}</Text>
+        <Text style={styles.subText}>{centerLabel}</Text>
+        {!hideStatusPill && (
+          <View style={[styles.statusPill, { backgroundColor: target.pillBg, borderColor: target.pillBorder }]}>
+            <Text style={[styles.statusPillText, { color: target.pillText }]}>
+              {resolvedStatusText}
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -132,14 +144,22 @@ export default function CalorieRing({
         onPress={onPress}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel || `Calorie progress: ${consumed} of ${goal} kcal eaten.`}
+        accessibilityLabel={accessibilityLabel || `Calorie progress: ${Math.round(target.consumedCals)} of ${Math.round(target.goalCals)} kcal eaten.`}
       >
         {content}
       </TouchableOpacity>
     );
   }
 
-  return <View style={styles.container}>{content}</View>;
+  return (
+    <View
+      style={styles.container}
+      accessible={Boolean(accessibilityLabel)}
+      accessibilityLabel={accessibilityLabel}
+    >
+      {content}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -173,7 +193,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   subText: {
-    fontSize: 10,
+    fontSize: typography.minFontSize,
     color: colors.textSecondary || '#667766',
     marginTop: 2,
     fontWeight: '600',
@@ -188,7 +208,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusPillText: {
-    fontSize: 10,
+    fontSize: typography.minFontSize,
     fontWeight: '700',
   },
 });

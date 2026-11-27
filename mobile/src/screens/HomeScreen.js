@@ -719,21 +719,6 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
         <View style={styles.headerRight}>
           <Text style={styles.dateLabel}>{dateLabel}</Text>
-          <TouchableOpacity
-            style={styles.headerAvatarBtn}
-            onPress={() => navigation.navigate('Profile')}
-            activeOpacity={0.8}
-          >
-            {user?.avatar_url ? (
-              <Image source={{ uri: user.avatar_url }} style={styles.headerAvatarImg} />
-            ) : (
-              <View style={styles.headerAvatarPlaceholder}>
-                <Text style={styles.headerAvatarText}>
-                  {(user?.name || user?.email || 'U')[0].toUpperCase()}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
         </View>
       </View>
 

@@ -174,6 +174,115 @@ export const convertWeightUnit = (val, fromUnit, toUnit) => {
   return num;
 };
 
+export const convertCmToFtIn = (heightCm) => {
+  const totalInches = Math.round((Number(heightCm) || 170) / 2.54);
+  return {
+    feet: Math.floor(totalInches / 12),
+    inches: totalInches % 12,
+  };
+};
+
+const ACTIVITY_MULTIPLIERS = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  very_active: 1.725,
+};
+
+const GOAL_PROFILES = {
+  fat_loss: {
+    calorieMult: 0.80,
+    proteinPerKg: 2.2,
+    fatPct: 0.32,
+    label: 'Fat Loss (-20%)',
+  },
+  weight_loss: {
+    calorieMult: 0.85,
+    proteinPerKg: 2.0,
+    fatPct: 0.30,
+    label: 'Weight Loss (-15%)',
+  },
+  muscle_building: {
+    calorieMult: 1.12,
+    proteinPerKg: 2.2,
+    fatPct: 0.25,
+    label: 'Muscle Building (+12%)',
+  },
+  muscle_maintain: {
+    calorieMult: 1.00,
+    proteinPerKg: 1.8,
+    fatPct: 0.28,
+    label: 'Maintenance',
+  },
+};
+
+export const calculateNutritionPlan = ({
+  goalType = 'fat_loss',
+  weightKg = 70,
+  heightCm = 170,
+  age = 25,
+  gender = 'male',
+  activityLevel = 'moderate',
+}) => {
+  const parsedW = Number(weightKg);
+  const w =
+    weightKg !== null && weightKg !== undefined && Number.isFinite(parsedW)
+      ? Math.max(30.0, Math.min(parsedW, 250.0))
+      : 70.0;
+
+  const parsedH = Number(heightCm);
+  const h =
+    heightCm !== null && heightCm !== undefined && Number.isFinite(parsedH)
+      ? Math.max(100.0, Math.min(parsedH, 250.0))
+      : 170.0;
+
+  const parsedA = parseInt(age, 10);
+  const a =
+    age !== null && age !== undefined && Number.isFinite(parsedA)
+      ? Math.max(12, Math.min(parsedA, 100))
+      : 25;
+
+  const gClean = String(gender || 'neutral').trim().toLowerCase();
+  const genderOffset =
+    gClean === 'female' || gClean === 'woman' || gClean === 'f'
+      ? -161
+      : gClean === 'male' || gClean === 'man' || gClean === 'm'
+        ? 5
+        : -78;
+
+  const baseEnergy = 10 * w + 6.25 * h - 5 * a + genderOffset;
+  const actClean = String(activityLevel || 'moderate').trim().toLowerCase();
+  const actMultiplier = ACTIVITY_MULTIPLIERS[actClean] || ACTIVITY_MULTIPLIERS.moderate;
+  const dailyExpenditure = baseEnergy * actMultiplier;
+
+  const goalClean = String(goalType || 'fat_loss').trim().toLowerCase();
+  const profile = GOAL_PROFILES[goalClean] || GOAL_PROFILES.fat_loss;
+
+  const rawTargetCalories = Math.trunc(dailyExpenditure * profile.calorieMult);
+  const targetCalories = Math.max(1200, Math.min(rawTargetCalories, 5500));
+
+  const rawProtein = w * profile.proteinPerKg;
+  const maxProteinFromCalories = Math.trunc((targetCalories * 0.40) / 4);
+  const proteinG = Math.max(45, Math.min(Math.trunc(rawProtein), 240, maxProteinFromCalories));
+  const proteinCals = proteinG * 4;
+
+  const fatG = Math.max(30, Math.trunc((targetCalories * profile.fatPct) / 9));
+  const fatCals = fatG * 9;
+
+  const remainingCals = targetCalories - (proteinCals + fatCals);
+  const carbsG = Math.max(30, Math.trunc(remainingCals / 4));
+
+  const target = proteinG * 4 + fatG * 9 + carbsG * 4;
+
+  return {
+    target,
+    goalLabel: profile.label,
+    proteinG,
+    carbsG,
+    fatG,
+  };
+};
+
 export default function OnboardingModal({ visible, initialSettings, onClose, onComplete }) {
   const [step, setStep] = useState(1);
   const [goalType, setGoalType] = useState(initialSettings?.goal_type || 'fat_loss');
@@ -290,13 +399,14 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
     if (targetUnit === weightUnit) return;
     const parsed = parseFloat(weightInput);
     if (targetUnit === 'lbs') {
-      const currentKg = !isNaN(parsed) && parsed > 0 ? parsed : weightKg;
+      const currentKg = !isNaN(parsed) && parsed > 0 ? clampWeight(parsed, 'kg') : weightKg;
       const lbsVal = convertWeightUnit(currentKg, 'kg', 'lbs');
+      setWeightKg(currentKg);
       setWeightInput(String(lbsVal));
       setWeightUnit('lbs');
     } else {
-      const currentLbs = !isNaN(parsed) && parsed > 0 ? parsed : convertWeightUnit(weightKg, 'kg', 'lbs');
-      const kgVal = convertWeightUnit(currentLbs, 'lbs', 'kg');
+      const currentLbs = !isNaN(parsed) && parsed > 0 ? clampWeight(parsed, 'lbs') : convertWeightUnit(weightKg, 'kg', 'lbs');
+      const kgVal = clampWeight(convertWeightUnit(currentLbs, 'lbs', 'kg'), 'kg');
       setWeightKg(kgVal);
       setWeightInput(String(kgVal));
       setWeightUnit('kg');
@@ -304,8 +414,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
   };
 
   // Height handlers
-  const feet = Math.floor(heightCm / 30.48);
-  const inches = Math.round((heightCm % 30.48) / 2.54);
+  const { feet, inches } = convertCmToFtIn(heightCm);
 
   const handleHeightFtChange = (newFt, newIn) => {
     const ft = Math.max(3, Math.min(7, parseInt(newFt, 10) || 0));
@@ -336,50 +445,18 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
   };
 
   // Live Nutrition Projection
-  const calcResults = useMemo(() => {
-    const w = Number(weightKg) || 70;
-    const h = Number(heightCm) || 170;
-    const a = Number(age) || 25;
-
-    // BMR (Mifflin-St Jeor)
-    const bmr = gender === 'male'
-      ? 10 * w + 6.25 * h - 5 * a + 5
-      : 10 * w + 6.25 * h - 5 * a - 161;
-
-    const mults = { sedentary: 1.2, light: 1.375, moderate: 1.55, very_active: 1.725 };
-    const tdee = Math.round(bmr * (mults[activityLevel] || 1.55));
-
-    let target = tdee;
-    let goalLabel = 'Maintenance';
-    let proteinMultiplier = 1.8;
-
-    if (goalType === 'fat_loss') {
-      target = Math.round(tdee * 0.8);
-      goalLabel = 'Fat Loss (-20%)';
-      proteinMultiplier = 2.2;
-    } else if (goalType === 'weight_loss') {
-      target = Math.round(tdee * 0.85);
-      goalLabel = 'Weight Loss (-15%)';
-      proteinMultiplier = 1.9;
-    } else if (goalType === 'muscle_building') {
-      target = Math.round(tdee * 1.12);
-      goalLabel = 'Muscle Building (+12%)';
-      proteinMultiplier = 2.0;
-    }
-
-    target = Math.max(1200, Math.min(5500, target));
-    const proteinG = Math.round(Math.min(w * proteinMultiplier, (target * 0.35) / 4));
-    const fatG = Math.round((target * 0.25) / 9);
-    const carbsG = Math.round(Math.max(50, (target - (proteinG * 4 + fatG * 9)) / 4));
-
-    return {
-      target,
-      goalLabel,
-      proteinG,
-      carbsG,
-      fatG,
-    };
-  }, [weightKg, heightCm, age, gender, activityLevel, goalType]);
+  const calcResults = useMemo(
+    () =>
+      calculateNutritionPlan({
+        goalType,
+        weightKg,
+        heightCm,
+        age,
+        gender,
+        activityLevel,
+      }),
+    [weightKg, heightCm, age, gender, activityLevel, goalType]
+  );
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -790,12 +867,12 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
 
                   <View style={styles.macroSplitRow}>
                     <View style={styles.macroSplitItem}>
-                      <Text style={[styles.macroSplitNum, { color: colors.protein || '#10B981' }]}>{calcResults.proteinG}g</Text>
+                      <Text style={[styles.macroSplitNum, { color: colors.proteinText }]}>{calcResults.proteinG}g</Text>
                       <Text style={styles.macroSplitLabel}>Protein</Text>
                     </View>
                     <View style={styles.macroDivider} />
                     <View style={styles.macroSplitItem}>
-                      <Text style={[styles.macroSplitNum, { color: colors.carbs || '#38BDF8' }]}>{calcResults.carbsG}g</Text>
+                      <Text style={[styles.macroSplitNum, { color: colors.carbsText }]}>{calcResults.carbsG}g</Text>
                       <Text style={styles.macroSplitLabel}>Carbs</Text>
                     </View>
                     <View style={styles.macroDivider} />
@@ -1210,7 +1287,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySubtle,
   },
   activityPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textSecondary,
   },

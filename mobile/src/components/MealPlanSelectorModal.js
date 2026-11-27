@@ -105,7 +105,8 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
     setSelectingId(planKey);
     try {
       const updated = await selectMealPlan(plan);
-      Alert.alert('Meal Plan Activated', `Activated: ${plan.title}`);
+      const planTitle = plan.title || plan.plan_name || plan.name || 'Custom Meal Plan';
+      Alert.alert('Meal Plan Activated', `Activated: ${planTitle}`);
       onPlanSelected(updated);
     } catch (err) {
       Alert.alert('Error', err.message || 'Failed to activate meal plan');
@@ -230,7 +231,29 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
             </View>
 
             {plans.map((plan, idx) => {
-              const isSelected = selectingId === (plan.plan_id || plan.title);
+              const isSelected = selectingId === (plan.plan_id || plan.title || plan.plan_name);
+              const mealsList = Array.isArray(plan.meals) ? plan.meals : [];
+              const planTitle = plan.title || plan.plan_name || plan.name || `Meal Plan #${idx + 1}`;
+              const planCals = Math.round(
+                plan.daily_calories ??
+                  plan.total_calories ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.calories) || 0), 0)
+              );
+              const planProtein = Math.round(
+                plan.protein_g ??
+                  plan.total_protein ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.protein) || 0), 0)
+              );
+              const planCarbs = Math.round(
+                plan.carbs_g ??
+                  plan.total_carbs ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.carbs) || 0), 0)
+              );
+              const planFat = Math.round(
+                plan.fat_g ??
+                  plan.total_fat ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.fat) || 0), 0)
+              );
               return (
                 <View key={plan.plan_id || idx} style={styles.planCard}>
                   {/* Card Header */}
@@ -245,25 +268,25 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
                     )}
                   </View>
 
-                  <Text style={styles.planTitle}>{plan.title}</Text>
+                  <Text style={styles.planTitle}>{planTitle}</Text>
                   <Text style={styles.planTagline}>{plan.tagline}</Text>
 
                   {/* 4-Macro Grid */}
                   <View style={styles.macroRow}>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: colors.primary }]}>{plan.daily_calories}</Text>
+                      <Text style={[styles.macroVal, { color: colors.primary }]}>{planCals}</Text>
                       <Text style={styles.macroLbl}>Calories</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: colors.proteinText }]}>{plan.protein_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.proteinText }]}>{planProtein}g</Text>
                       <Text style={styles.macroLbl}>Protein</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: colors.carbsText }]}>{plan.carbs_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.carbsText }]}>{planCarbs}g</Text>
                       <Text style={styles.macroLbl}>Carbs</Text>
                     </View>
                     <View style={styles.macroBox}>
-                      <Text style={[styles.macroVal, { color: colors.fatText }]}>{plan.fat_g}g</Text>
+                      <Text style={[styles.macroVal, { color: colors.fatText }]}>{planFat}g</Text>
                       <Text style={styles.macroLbl}>Fat</Text>
                     </View>
                   </View>

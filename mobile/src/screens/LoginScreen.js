@@ -1,20 +1,20 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ScrollView,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors } from '../theme';
+import Svg, { Path } from 'react-native-svg';
+import { colors, typography, shadows, radius } from '../theme';
+import { TextInputField } from '../components/ui';
 import { verifyFirebaseToken, loginWithEmail } from '../services/api';
 import {
   auth,
@@ -42,19 +42,63 @@ try {
   // Gracefully fallback when running inside Expo Go (lacks native RNGoogleSignin binary)
 }
 
-export default function LoginScreen({ onLoginSuccess }) {
-  const [isSignUp, setIsSignUp] = useState(false);
+function BackArrowIcon({ size = 20, color = colors.textPrimary }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M15 18l-6-6 6-6"
+        stroke={color}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function GoogleBadgeIcon({ size = 20 }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        fill="#4285F4"
+      />
+      <Path
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+      />
+      <Path
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        fill="#FBBC05"
+      />
+      <Path
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        fill="#EA4335"
+      />
+    </Svg>
+  );
+}
+
+export default function LoginScreen({ onLoginSuccess, route, navigation }) {
+  const [isSignUp, setIsSignUp] = useState(Boolean(route?.params?.initialSignUp));
+
+  useEffect(() => {
+    if (route?.params?.initialSignUp !== undefined) {
+      setIsSignUp(Boolean(route.params.initialSignUp));
+    }
+  }, [route?.params?.initialSignUp]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [googleIconFailed, setGoogleIconFailed] = useState(false);
   const isAuthInProgress = useRef(false);
 
-  const handleGoogleSuccess = async (idToken, googleUser = null) => {
-    if (isAuthInProgress.current) return;
-    isAuthInProgress.current = true;
+  const handleGoogleSuccess = async (idToken, googleUser = null, { skipLockCheck = false } = {}) => {
+    if (!skipLockCheck) {
+      if (isAuthInProgress.current) return;
+      isAuthInProgress.current = true;
+    }
     setLoading(true);
     try {
       if (isFirebaseConfigured() && auth) {
@@ -69,7 +113,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         );
         await AsyncStorage.setItem('fitscan_token', res.token);
         await AsyncStorage.setItem('fitscan_user', JSON.stringify(res.user));
-        onLoginSuccess(res.user);
+        await onLoginSuccess(res.user);
       } else {
         if (!__DEV__) {
           Alert.alert(
@@ -86,7 +130,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         );
         await AsyncStorage.setItem('fitscan_token', res.token);
         await AsyncStorage.setItem('fitscan_user', JSON.stringify(res.user));
-        onLoginSuccess(res.user);
+        await onLoginSuccess(res.user);
       }
     } catch (err) {
       console.warn('Google auth error:', err);
@@ -94,7 +138,9 @@ export default function LoginScreen({ onLoginSuccess }) {
     } finally {
       setLoading(false);
       setGoogleLoading(false);
-      isAuthInProgress.current = false;
+      if (!skipLockCheck) {
+        isAuthInProgress.current = false;
+      }
     }
   };
 
@@ -170,6 +216,8 @@ export default function LoginScreen({ onLoginSuccess }) {
       return;
     }
 
+    if (isAuthInProgress.current) return;
+    isAuthInProgress.current = true;
     setLoading(true);
     try {
       if (isFirebaseConfigured() && auth) {
@@ -188,7 +236,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         );
         await AsyncStorage.setItem('fitscan_token', res.token);
         await AsyncStorage.setItem('fitscan_user', JSON.stringify(res.user));
-        onLoginSuccess(res.user);
+        await onLoginSuccess(res.user);
       } else {
         if (!__DEV__) {
           Alert.alert(
@@ -204,7 +252,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         );
         await AsyncStorage.setItem('fitscan_token', res.token);
         await AsyncStorage.setItem('fitscan_user', JSON.stringify(res.user));
-        onLoginSuccess(res.user);
+        await onLoginSuccess(res.user);
       }
     } catch (err) {
       console.warn('Email auth error:', err);
@@ -259,10 +307,13 @@ export default function LoginScreen({ onLoginSuccess }) {
       Alert.alert('Authentication Failed', err.message || 'Authentication failed');
     } finally {
       setLoading(false);
+      isAuthInProgress.current = false;
     }
   };
 
   const handleGoogleAuth = async () => {
+    if (isAuthInProgress.current || googleLoading) return;
+    isAuthInProgress.current = true;
     setLoading(true);
     setGoogleLoading(true);
     try {
@@ -279,15 +330,13 @@ export default function LoginScreen({ onLoginSuccess }) {
         );
         await AsyncStorage.setItem('fitscan_token', res.token);
         await AsyncStorage.setItem('fitscan_user', JSON.stringify(res.user));
-        onLoginSuccess(res.user);
+        await onLoginSuccess(res.user);
       } else {
         if (!GoogleSignin) {
           Alert.alert(
             'Expo Go Notice',
             'Native Google Sign-In requires an Android Development Build because standard Expo Go lacks Google Play native binaries.\n\nPlease sign in or sign up using Email & Password below.'
           );
-          setLoading(false);
-          setGoogleLoading(false);
           return;
         }
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -297,7 +346,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         if (!idToken) {
           throw new Error('No ID token received from Google');
         }
-        await handleGoogleSuccess(idToken, googleUser);
+        await handleGoogleSuccess(idToken, googleUser, { skipLockCheck: true });
       }
     } catch (err) {
       console.warn('Google auth error:', err);
@@ -323,47 +372,76 @@ export default function LoginScreen({ onLoginSuccess }) {
     } finally {
       setLoading(false);
       setGoogleLoading(false);
+      isAuthInProgress.current = false;
     }
   };
+
+  const pendingPlanSummary = route?.params?.pendingPlanSummary || null;
+  const isSubmitDisabled = loading || !email.trim() || !password;
 
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
         style={styles.inner}
       >
+        {navigation?.canGoBack() ? (
+          <View style={styles.topNavBar}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.backBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <BackArrowIcon size={20} color={colors.textPrimary} />
+              <Text style={styles.backBtnLabel}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <Text style={styles.brandTitle}>CoreControl</Text>
             <Text style={styles.brandSubtitle}>Intelligent Nutrition & Fitness Tracking</Text>
           </View>
 
+          {pendingPlanSummary ? (
+            <View style={styles.planReadyBanner}>
+              <View style={styles.planReadyHeader}>
+                <View style={styles.planReadyDot} />
+                <Text style={styles.planReadyTitle}>
+                  Your {Math.round(pendingPlanSummary.target).toLocaleString()} kcal Plan is Ready
+                </Text>
+              </View>
+              <Text style={styles.planReadySub}>
+                {isSignUp
+                  ? 'Create your account below — we will save your targets and prepare your daily meals.'
+                  : 'Sign in below to save your custom targets and prepare your daily meals.'}
+              </Text>
+            </View>
+          ) : null}
+
           <View style={styles.card}>
             {/* Google SSO Button */}
             <TouchableOpacity
-              style={styles.googleButton}
+              style={[styles.googleButton, loading && styles.buttonDisabled]}
               onPress={handleGoogleAuth}
               disabled={loading}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+              accessibilityState={{ disabled: loading, busy: googleLoading }}
             >
               {googleLoading ? (
                 <View style={styles.googleLoadingRow}>
-                  <ActivityIndicator size="small" color="#1F1F1F" />
+                  <ActivityIndicator size="small" color={colors.textPrimary} />
                   <Text style={styles.googleLoadingText}>Signing in with Google...</Text>
                 </View>
               ) : (
                 <>
                   <View style={styles.googleIconWrapper}>
-                    {googleIconFailed ? (
-                      <Text style={styles.fallbackGoogleText}>G</Text>
-                    ) : (
-                      <Image
-                        source={{ uri: 'https://developers.google.com/identity/images/g-logo.png' }}
-                        style={styles.googleLogo}
-                        resizeMode="contain"
-                        onError={() => setGoogleIconFailed(true)}
-                      />
-                    )}
+                    <GoogleBadgeIcon size={20} />
                   </View>
                   <Text style={styles.googleButtonText}>Continue with Google</Text>
                 </>
@@ -378,33 +456,32 @@ export default function LoginScreen({ onLoginSuccess }) {
 
             {/* Email + Password Form */}
             {isSignUp && (
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Your Name</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Sahil Garg"
-                  placeholderTextColor="#6e7681"
-                  value={name}
-                  onChangeText={setName}
-                  autoCapitalize="words"
-                  disabled={loading}
-                />
-              </View>
+              <TextInputField
+                label="Your Name"
+                placeholder="Your name"
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+                disabled={loading}
+                accessibilityLabel="Your Name"
+                containerStyle={styles.inputGroup}
+                labelStyle={styles.label}
+              />
             )}
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email Address</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="name@example.com"
-                placeholderTextColor="#6e7681"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                disabled={loading}
-              />
-            </View>
+            <TextInputField
+              label="Email Address"
+              placeholder="name@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={email}
+              onChangeText={setEmail}
+              disabled={loading}
+              accessibilityLabel="Email Address"
+              containerStyle={styles.inputGroup}
+              labelStyle={styles.label}
+            />
 
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
@@ -413,31 +490,41 @@ export default function LoginScreen({ onLoginSuccess }) {
                   <TouchableOpacity
                     onPress={handleForgotPassword}
                     disabled={loading}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Forgot password"
                   >
                     <Text style={styles.forgotPasswordText}>Forgot password?</Text>
                   </TouchableOpacity>
                 )}
               </View>
-              <TextInput
-                style={styles.input}
-                placeholder="••••••••"
-                placeholderTextColor="#6e7681"
+              <TextInputField
+                placeholder="Enter your password"
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
                 disabled={loading}
+                accessibilityLabel="Password"
+                containerStyle={styles.passwordFieldContainer}
               />
             </View>
 
             <TouchableOpacity
-              style={styles.button}
+              style={[styles.button, isSubmitDisabled && styles.buttonDisabled]}
               onPress={handleEmailAuth}
-              disabled={loading || !email.trim() || !password}
+              disabled={isSubmitDisabled}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={isSignUp ? 'Create Account' : 'Sign In'}
+              accessibilityState={{ disabled: isSubmitDisabled, busy: loading }}
             >
               {loading ? (
-                <ActivityIndicator color="#221803" />
+                <View style={styles.loadingBtnRow}>
+                  <ActivityIndicator color={colors.textOnPrimary} />
+                  {pendingPlanSummary ? (
+                    <Text style={styles.buttonText}>Saving plan & creating meals...</Text>
+                  ) : null}
+                </View>
               ) : (
                 <Text style={styles.buttonText}>{isSignUp ? 'Create Account' : 'Sign In'}</Text>
               )}
@@ -448,6 +535,8 @@ export default function LoginScreen({ onLoginSuccess }) {
               style={styles.switchButton}
               onPress={() => setIsSignUp(!isSignUp)}
               disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel={isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
             >
               <Text style={styles.switchText}>
                 {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
@@ -481,17 +570,73 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 32,
   },
+  topNavBar: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.sm,
+  },
+  backBtnLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  planReadyBanner: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+  },
+  planReadyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  planReadyDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+  },
+  planReadyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  planReadySub: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textSecondary,
+  },
+  loadingBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   brand: {
     alignItems: 'center',
     marginBottom: 28,
   },
-  brandIcon: {
-    fontSize: 48,
-    marginBottom: 8,
-  },
   brandTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
+    fontSize: 30,
+    fontWeight: '700',
+    fontFamily: typography.fontFamilyDisplay,
     color: colors.primary,
   },
   brandSubtitle: {
@@ -501,27 +646,25 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     padding: 24,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadows.md,
   },
   googleButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    paddingVertical: 13,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    minHeight: 48,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
+    ...shadows.sm,
   },
   googleIconWrapper: {
     width: 22,
@@ -530,17 +673,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  googleLogo: {
-    width: 20,
-    height: 20,
-  },
-  fallbackGoogleText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#4285F4',
-  },
   googleButtonText: {
-    color: '#1F1F1F',
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '600',
     letterSpacing: 0.2,
@@ -552,7 +686,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   googleLoadingText: {
-    color: '#4B5563',
+    color: colors.textSecondary,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -575,6 +709,9 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: 14,
   },
+  passwordFieldContainer: {
+    marginBottom: 0,
+  },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -591,22 +728,18 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: '600',
   },
-  input: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.textPrimary,
-    fontSize: 15,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
   button: {
     backgroundColor: colors.primary,
-    borderRadius: 8,
+    borderRadius: radius.md,
+    minHeight: 48,
     paddingVertical: 14,
+    justifyContent: 'center',
     alignItems: 'center',
     marginTop: 8,
+    ...shadows.primaryGlow,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
   },
   buttonText: {
     color: colors.textOnPrimary,
@@ -614,7 +747,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   switchButton: {
-    marginTop: 18,
+    marginTop: 14,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   switchText: {
@@ -629,6 +764,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textTertiary,
     textAlign: 'center',
-    marginTop: 16,
+    marginTop: 12,
   },
 });

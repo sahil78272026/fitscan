@@ -78,9 +78,11 @@ export default function ConfirmPlanChangeModal({
             {currentPlan && (
               <View style={styles.currentPlanCard}>
                 <Text style={styles.planCardLabel}>CURRENTLY ACTIVE PLAN</Text>
-                <Text style={styles.planCardTitle}>{currentPlan.title}</Text>
+                <Text style={styles.planCardTitle}>
+                  {currentPlan.title || currentPlan.plan_name || currentPlan.name || 'Active Meal Plan'}
+                </Text>
                 <Text style={styles.planCardMacros}>
-                  {currentPlan.daily_calories} kcal • {currentPlan.protein_g}g Protein
+                  {currentPlan.daily_calories || currentPlan.total_calories || 0} kcal • {currentPlan.protein_g || currentPlan.total_protein || 0}g Protein
                 </Text>
               </View>
             )}

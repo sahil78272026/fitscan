@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useMemo, createContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, StyleSheet, Text, Image, Platform } from 'react-native';
+import { Alert, View, StyleSheet, Text, Image, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -35,7 +35,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import Svg, { Path, Rect, Circle, Line } from 'react-native-svg';
 import { ToastProvider } from './src/context/ToastContext';
 import { auth } from './src/services/firebase';
-import { getMe } from './src/services/api';
+import { getMe, updateUserGoals, getSuggestedMealPlans, selectMealPlan } from './src/services/api';
 import { colors, typography, shadows } from './src/theme';
 
 let GoogleSignin = null;
@@ -45,6 +45,7 @@ try {
   // Gracefully fallback when running inside Expo Go
 }
 
+import WelcomeOnboardingScreen, { PENDING_ONBOARDING_KEY } from './src/screens/WelcomeOnboardingScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import MealPlanScreen from './src/screens/MealPlanScreen';
@@ -187,20 +188,7 @@ function MainTabs({ user, onLogout }) {
           borderTopColor: colors.border,
           paddingBottom: 6,
           paddingTop: 6,
-          ...(shadows?.floatingBar || Platform.select({
-            ios: {
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.50,
-              shadowRadius: 16.0,
-            },
-            android: {
-              elevation: 12,
-            },
-            default: {
-              elevation: 12,
-            },
-          })),
+          ...shadows.floatingBar,
         },
         tabBarLabelStyle: {
           fontSize: typography?.sizes?.xs || 11,
@@ -279,6 +267,92 @@ function MainTabs({ user, onLogout }) {
   );
 }
 
+const isClientError = (err) => {
+  const status = err?.status;
+  return typeof status === 'number' && status >= 400 && status < 500;
+};
+
+const isSessionExpiredError = async (err) => {
+  if (
+    err?.status === 401 ||
+    err?.response?.status === 401 ||
+    /session expired/i.test(err?.message || '')
+  ) {
+    return true;
+  }
+  try {
+    const token = await AsyncStorage.getItem('fitscan_token');
+    return !token;
+  } catch (storageErr) {
+    return false;
+  }
+};
+
+async function syncPendingOnboardingGoals({ showAlertOnFailure = false } = {}) {
+  let pendingRaw = null;
+  try {
+    pendingRaw = await AsyncStorage.getItem(PENDING_ONBOARDING_KEY);
+  } catch (readErr) {
+    console.warn('Pending onboarding read error:', readErr);
+    return { synced: false, sessionExpired: false };
+  }
+  if (!pendingRaw) return { synced: false, sessionExpired: false };
+
+  let pendingGoals = null;
+  try {
+    pendingGoals = JSON.parse(pendingRaw);
+  } catch (parseErr) {
+    await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY).catch(() => {});
+    return { synced: false, sessionExpired: false };
+  }
+  if (!pendingGoals || typeof pendingGoals !== 'object' || Array.isArray(pendingGoals)) {
+    await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY).catch(() => {});
+    return { synced: false, sessionExpired: false };
+  }
+
+  try {
+    await updateUserGoals(pendingGoals);
+    await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY);
+    return { synced: true, sessionExpired: false };
+  } catch (firstErr) {
+    if (await isSessionExpiredError(firstErr)) {
+      console.warn('Session expired while syncing pending onboarding goals:', firstErr);
+      await AsyncStorage.removeItem('fitscan_token').catch(() => {});
+      await AsyncStorage.removeItem('fitscan_user').catch(() => {});
+      return { synced: false, sessionExpired: true };
+    }
+    if (isClientError(firstErr)) {
+      console.warn('Discarding invalid pending onboarding goals:', firstErr);
+      await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY).catch(() => {});
+      return { synced: false, sessionExpired: false };
+    }
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await updateUserGoals(pendingGoals);
+      await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY);
+      return { synced: true, sessionExpired: false };
+    } catch (retryErr) {
+      console.warn('Pending onboarding sync error after retry:', retryErr);
+      if (await isSessionExpiredError(retryErr)) {
+        await AsyncStorage.removeItem('fitscan_token').catch(() => {});
+        await AsyncStorage.removeItem('fitscan_user').catch(() => {});
+        return { synced: false, sessionExpired: true };
+      }
+      if (isClientError(retryErr)) {
+        await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY).catch(() => {});
+        return { synced: false, sessionExpired: false };
+      }
+      if (showAlertOnFailure) {
+        Alert.alert(
+          'Plan Sync Incomplete',
+          'You are signed in, but we could not sync your onboarding plan right now. It will retry automatically on next launch, or you can update your goals in Profile.'
+        );
+      }
+      return { synced: false, sessionExpired: false };
+    }
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -297,6 +371,16 @@ export default function App() {
               if (fresh && fresh.id) {
                 setUser(fresh);
                 AsyncStorage.setItem('fitscan_user', JSON.stringify(fresh));
+              }
+            })
+            .catch(() => {});
+          // Silently recover any pending onboarding goals that failed to sync earlier
+          syncPendingOnboardingGoals({ showAlertOnFailure: false })
+            .then(async (syncResult) => {
+              if (syncResult?.sessionExpired) {
+                await AsyncStorage.removeItem('fitscan_token').catch(() => {});
+                await AsyncStorage.removeItem('fitscan_user').catch(() => {});
+                setUser(null);
               }
             })
             .catch(() => {});
@@ -397,14 +481,43 @@ export default function App() {
 
     await AsyncStorage.removeItem('fitscan_token');
     await AsyncStorage.removeItem('fitscan_user');
+    await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY);
     setUser(null);
+  };
+
+  const handleLoginSuccess = async (loggedInUser) => {
+    const syncResult = await syncPendingOnboardingGoals({ showAlertOnFailure: true });
+    let hasToken = false;
+    try {
+      hasToken = Boolean(await AsyncStorage.getItem('fitscan_token'));
+    } catch (e) {
+      hasToken = false;
+    }
+    if (syncResult?.sessionExpired || !hasToken) {
+      await AsyncStorage.removeItem('fitscan_token').catch(() => {});
+      await AsyncStorage.removeItem('fitscan_user').catch(() => {});
+      Alert.alert('Session Expired', 'Please sign in again to save your plan.');
+      return;
+    }
+    if (syncResult?.synced && !loggedInUser?.selected_meal_plan) {
+      getSuggestedMealPlans()
+        .then((res) => {
+          const firstPlan = res?.plans?.[0];
+          if (firstPlan) {
+            return selectMealPlan(firstPlan);
+          }
+          return null;
+        })
+        .catch(() => {});
+    }
+    setUser(loggedInUser);
   };
 
   const authContextValue = useMemo(
     () => ({
       user,
       onLogout: handleLogout,
-      onLoginSuccess: setUser,
+      onLoginSuccess: handleLoginSuccess,
     }),
     [user]
   );
@@ -427,7 +540,10 @@ export default function App() {
                 }}
               >
                 {!user ? (
-                  <Stack.Screen name="Login" component={LoginScreenWrapper} />
+                  <>
+                    <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
+                    <Stack.Screen name="Login" component={LoginScreenWrapper} />
+                  </>
                 ) : (
                   <>
                     <Stack.Screen name="MainApp" component={MainTabsWrapper} />
@@ -446,12 +562,6 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   tabIconCapsule: {
     width: 40,
     height: 28,
