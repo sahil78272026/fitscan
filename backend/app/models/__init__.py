@@ -5,6 +5,7 @@ from app.models.settings import UserSettings
 from app.models.weight import WeightLog
 from app.models.step import StepLog
 from app.models.payment import PaymentOrder
+from app.models.google_play import GooglePlayPurchase, GooglePlayRtdnEvent
 from app.models.coupon import Coupon, CouponRedemption
 from app.models.chat import ChatMessage
 
@@ -17,6 +18,8 @@ __all__ = [
     "WeightLog",
     "StepLog",
     "PaymentOrder",
+    "GooglePlayPurchase",
+    "GooglePlayRtdnEvent",
     "Coupon",
     "CouponRedemption",
     "ChatMessage",

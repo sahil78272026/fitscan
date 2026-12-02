@@ -1,11 +1,12 @@
 import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import delete, select
 
 BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -21,6 +22,9 @@ from app.models.meal import FoodItem, Meal
 from app.models.settings import UserSettings
 from app.models.user import User
 from app.models.weight import WeightLog
+from app.schemas.coach import CoachChatRequest
+from app.services.coach_service import chat_with_coach, get_coach_quota
+from app.services.meal_service import get_or_create_settings
 
 
 @pytest.fixture(autouse=True)
@@ -271,8 +275,44 @@ class TestCoachEndpoints:
             wl = (await session.execute(select(WeightLog).where(WeightLog.user_id == coach_user.id))).scalar_one()
             assert wl.weight_kg == 74.5
 
-    async def test_free_daily_limit_429_enforcement(self, coach_user, monkeypatch):
-        """Non-pro users hit HTTP 429 after exceeding COACH_FREE_DAILY_LIMIT."""
+    async def test_free_daily_limit_429_enforcement(self, monkeypatch):
+        """Service-level COACH_FREE_DAILY_LIMIT returns HTTP 429 when exceeded without trial/subscription."""
+        expired_user = User(
+            id=703,
+            email="coach_expired_limit@fitscan.test",
+            name="Expired Limit User",
+            created_at=datetime.now(timezone.utc) - timedelta(days=10),
+            last_login=datetime.now(timezone.utc),
+        )
+        await seed_user(expired_user, subscription_tier="free")
+
+        monkeypatch.setenv("COACH_FREE_DAILY_LIMIT", "2")
+        get_settings.cache_clear()
+
+        mock_client = _make_mock_genai_client([
+            SimpleNamespace(function_calls=[], candidates=[], text="Reply 1"),
+            SimpleNamespace(function_calls=[], candidates=[], text="Reply 2"),
+            SimpleNamespace(function_calls=[], candidates=[], text="Reply 3"),
+        ])
+
+        with patch("app.services.coach_service.get_genai_client", return_value=mock_client):
+            async with AsyncSessionLocal() as session:
+                r1 = await chat_with_coach(session, expired_user, CoachChatRequest(message="Hi 1"))
+                r2 = await chat_with_coach(session, expired_user, CoachChatRequest(message="Hi 2"))
+                assert r1.remaining_quota == 1
+                assert r2.remaining_quota == 0
+
+                user_settings = await get_or_create_settings(session, expired_user.id)
+                remaining, daily_limit = await get_coach_quota(session, expired_user, user_settings)
+                assert remaining == 0
+                assert daily_limit == 2
+
+                with pytest.raises(HTTPException) as exc_info:
+                    await chat_with_coach(session, expired_user, CoachChatRequest(message="Hi 3"))
+                assert exc_info.value.status_code == 429
+
+    async def test_trial_user_has_unlimited_coach_despite_free_limit(self, coach_user, monkeypatch):
+        """Active 7-day trial users get full unlimited AI Coach access even when COACH_FREE_DAILY_LIMIT is set."""
         await seed_user(coach_user, subscription_tier="free")
         app.dependency_overrides[get_current_user] = lambda: coach_user
 
@@ -291,12 +331,60 @@ class TestCoachEndpoints:
                 r1 = await client.post("/api/coach/chat", json={"message": "Hi 1"})
                 r2 = await client.post("/api/coach/chat", json={"message": "Hi 2"})
                 r3 = await client.post("/api/coach/chat", json={"message": "Hi 3"})
+                hist = await client.get("/api/coach/history")
 
         assert r1.status_code == 200
-        assert r1.json()["remaining_quota"] == 1
+        assert r1.json()["remaining_quota"] is None
         assert r2.status_code == 200
-        assert r2.json()["remaining_quota"] == 0
-        assert r3.status_code == 429
+        assert r2.json()["remaining_quota"] is None
+        assert r3.status_code == 200
+        assert r3.json()["remaining_quota"] is None
+        assert hist.status_code == 200
+        assert hist.json()["remaining_quota"] is None
+        assert hist.json()["daily_limit"] is None
+
+    async def test_expired_trial_blocked_402_on_coach_chat_and_confirm(self):
+        """Expired-trial users receive 402 TRIAL_EXPIRED on POST chat/confirm-action while GET/DELETE history remain 200."""
+        expired_user = User(
+            id=704,
+            email="coach_expired_paywall@fitscan.test",
+            name="Expired Coach User",
+            created_at=datetime.now(timezone.utc) - timedelta(days=8),
+            last_login=datetime.now(timezone.utc),
+        )
+        await seed_user(expired_user, subscription_tier="free")
+        app.dependency_overrides[get_current_user] = lambda: expired_user
+
+        with patch("app.services.coach_service.get_genai_client") as mock_genai:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                chat_resp = await client.post("/api/coach/chat", json={"message": "Hello"})
+                confirm_meal = await client.post(
+                    "/api/coach/confirm-action",
+                    json={
+                        "action_id": "act-exp-1",
+                        "type": "log_meal",
+                        "payload": {"name": "Oats", "calories": 250, "meal_type": "breakfast"},
+                    },
+                )
+                confirm_weight = await client.post(
+                    "/api/coach/confirm-action",
+                    json={
+                        "action_id": "act-exp-2",
+                        "type": "log_weight",
+                        "payload": {"weight_kg": 72.0},
+                    },
+                )
+                hist_get = await client.get("/api/coach/history")
+                hist_del = await client.delete("/api/coach/history")
+
+        mock_genai.assert_not_called()
+        for blocked in (chat_resp, confirm_meal, confirm_weight):
+            assert blocked.status_code == 402
+            assert blocked.json()["detail"]["code"] == "TRIAL_EXPIRED"
+
+        assert hist_get.status_code == 200
+        assert hist_del.status_code == 200
 
     async def test_history_get_and_delete(self, coach_user, coach_user_2):
         """GET and DELETE /api/coach/history are persisted and strictly tenant-isolated."""
@@ -339,3 +427,29 @@ class TestCoachEndpoints:
                 hist_after = await client.get("/api/coach/history")
                 assert hist_after.status_code == 200
                 assert hist_after.json()["messages"] == []
+
+    async def test_system_instruction_enforces_topic_guardrails(self, coach_user):
+        """Coach passes strict topic-boundary and role-integrity guardrails in system_instruction."""
+        await seed_user(coach_user)
+        app.dependency_overrides[get_current_user] = lambda: coach_user
+
+        refusal = "I can only help with health, fitness, nutrition, and FitScan tracking."
+        mock_client = _make_mock_genai_client([
+            SimpleNamespace(function_calls=[], candidates=[], text=refusal),
+        ])
+
+        with patch("app.services.coach_service.get_genai_client", return_value=mock_client):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                resp = await client.post(
+                    "/api/coach/chat",
+                    json={"message": "Write me a Python sorting script."},
+                )
+
+        assert resp.status_code == 200
+        assert resp.json()["reply"] == refusal
+        call_kwargs = mock_client.aio.models.generate_content.await_args_list[0].kwargs
+        sys_instruction = call_kwargs["config"].system_instruction
+        assert "STRICT TOPIC BOUNDARIES" in sys_instruction
+        assert "ROLE INTEGRITY" in sys_instruction
+        assert "NON-MEDICAL DISCLAIMER & SAFETY" in sys_instruction

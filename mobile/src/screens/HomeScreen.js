@@ -43,7 +43,6 @@ import OnboardingModal from '../components/OnboardingModal';
 import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
 import MissedMealBanner from '../components/MissedMealBanner';
 import CalorieRing, { getCalorieTargetStatus } from '../components/CalorieRing';
-import ProUpgradeModal from '../components/ProUpgradeModal';
 import useSubscription from '../hooks/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -198,13 +197,10 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? 12 : 0);
 
   const {
-    isPro,
-    trialDaysRemaining,
     hasAccess,
     refreshSubscription,
-    openPaywall,
-    closePaywall,
-    isPaywallOpen,
+    requireAccess,
+    handleApiError,
   } = useSubscription(user);
 
   const { showToast } = useToast();
@@ -406,9 +402,8 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   );
 
   const handleLogPlannedMeal = async (plannedMeal) => {
-    if (!hasAccess) {
-      openPaywall('log_meal');
-      return;
+    if (!requireAccess('Upgrade to CoreControl Pro to log planned meals.')) {
+      return false;
     }
     if (!userSettings?.height_cm || !userSettings?.weight_kg) {
       Alert.alert(
@@ -419,7 +414,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           { text: 'Cancel', style: 'cancel' },
         ]
       );
-      return;
+      return false;
     }
     const mealTypeLower = (plannedMeal.meal_type || 'lunch').toLowerCase();
     try {
@@ -442,12 +437,13 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       if (selectedPlannedMealModal) {
         setSelectedPlannedMealModal(null);
       }
+      return true;
     } catch (err) {
-      if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-        openPaywall('log_meal');
-        return;
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
+        return false;
       }
       Alert.alert('Logging Failed', err.message || 'Failed to log planned meal.');
+      return false;
     } finally {
       setLoggingPlannedMeal(null);
     }
@@ -485,7 +481,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         // Until a user fixes their metrics, it reappears:
         if (!settings?.height_cm || !settings?.weight_kg) {
           setWizardOpen(true);
-        } else if (!settings?.selected_meal_plan && !hasCheckedOnboarding.current) {
+        } else if (!settings?.selected_meal_plan && !hasCheckedOnboarding.current && hasAccess) {
           hasCheckedOnboarding.current = true;
           setPlanSelectorOpen(true);
         }
@@ -503,7 +499,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         getWeightHistory(30).then(setWeightData).catch(() => null),
       ];
 
-      if (isToday) {
+      if (isToday && hasAccess) {
         secondaryPromises.push(
           (async () => {
             try {
@@ -518,7 +514,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 setMorningBriefing(briefingRes);
               }
             } catch (bErr) {
-              // fail silently
+              handleApiError(bErr);
             }
           })()
         );
@@ -526,6 +522,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
       await Promise.all(secondaryPromises);
     } catch (err) {
+      handleApiError(err);
       if (__DEV__) {
         console.warn('Dashboard load error:', err);
       }
@@ -535,12 +532,14 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       setRefreshing(false);
       isDataLoadingRef.current = false;
     }
-  }, [selectedDate, isToday]);
+  }, [selectedDate, isToday, hasAccess, handleApiError]);
 
   const handleWizardComplete = (updatedSettings) => {
     setUserSettings(updatedSettings);
     setWizardOpen(false);
-    setPlanSelectorOpen(true);
+    if (hasAccess) {
+      setPlanSelectorOpen(true);
+    }
   };
 
   const handlePlanSelected = (updatedSettings) => {
@@ -583,8 +582,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   );
 
   const handleLogMeal = async () => {
-    if (!hasAccess) {
-      openPaywall('log_meal');
+    if (!requireAccess('Upgrade to CoreControl Pro to log meals to your diary.')) {
       return;
     }
     if (!userSettings?.height_cm || !userSettings?.weight_kg) {
@@ -616,8 +614,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         badge: mealType,
       });
     } catch (err) {
-      if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-        openPaywall('log_meal');
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
         return;
       }
       Alert.alert('Error', err.message || 'Failed to log meal');
@@ -627,6 +624,9 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   };
 
   const handleDeleteMeal = async (mealId) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to modify or delete logged meals.')) {
+      return;
+    }
     Alert.alert('Delete Meal', 'Are you sure you want to remove this meal?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -637,6 +637,9 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             await deleteMeal(mealId);
             await loadData();
           } catch (err) {
+            if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to manage logged meals.')) {
+              return;
+            }
             Alert.alert('Error', 'Failed to delete meal');
           }
         },
@@ -645,6 +648,9 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   };
 
   const handleQuickLogWeight = async () => {
+    if (!requireAccess('Upgrade to CoreControl Pro to log weight entries.')) {
+      return;
+    }
     const w = parseFloat(newWeight);
     if (!w || w < 25 || w > 300) {
       Alert.alert('Invalid Weight', 'Please enter a valid weight between 25 and 300 kg');
@@ -661,6 +667,9 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       });
       await loadData();
     } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log weight entries.')) {
+        return;
+      }
       Alert.alert('Error', 'Failed to log weight');
     }
   };
@@ -1229,8 +1238,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 });
               }}
               onQuickLog={async (item) => {
-                if (!hasAccess) {
-                  openPaywall('log_meal');
+                if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) {
                   return;
                 }
                 if (!userSettings?.height_cm || !userSettings?.weight_kg) {
@@ -1257,8 +1265,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                     badge: itemMealType,
                   });
                 } catch (err) {
-                  if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-                    openPaywall('log_meal');
+                  if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
                     return;
                   }
                   Alert.alert('Logging Failed', err.message || 'Failed to log meal.');
@@ -1283,8 +1290,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
               <Button
                 title="Scan Photo"
                 onPress={() => {
-                  if (!hasAccess) {
-                    openPaywall('scan_meal');
+                  if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
                     return;
                   }
                   if (!userSettings?.height_cm || !userSettings?.weight_kg) {
@@ -1392,18 +1398,6 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         isLogging={loggingPlannedMeal === (selectedPlannedMealModal?.meal_type || '').toLowerCase()}
         onLogMeal={handleLogPlannedMeal}
         onClose={() => setSelectedPlannedMealModal(null)}
-      />
-
-      {/* Monetization Paywall Modal */}
-      <ProUpgradeModal
-        visible={isPaywallOpen}
-        onClose={closePaywall}
-        daysRemaining={trialDaysRemaining}
-        currentTier={isPro ? 'pro' : 'free'}
-        onSuccess={() => {
-          refreshSubscription();
-          loadData();
-        }}
       />
     </SafeAreaView>
   );

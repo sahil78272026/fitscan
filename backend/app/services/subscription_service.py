@@ -5,6 +5,14 @@ from app.models.settings import UserSettings
 
 TRIAL_PERIOD_DAYS = 7
 
+INACTIVE_SUBSCRIPTION_STATUSES = frozenset({
+    "expired",
+    "trial_expired",
+    "revoked",
+    "on_hold",
+    "paused",
+})
+
 
 def get_subscription_status(user: User, settings: Optional[UserSettings] = None) -> Dict[str, Any]:
     """Calculate subscription and 7-day trial status for a user.
@@ -34,13 +42,16 @@ def get_subscription_status(user: User, settings: Optional[UserSettings] = None)
         trial_hours_remaining = 0
 
     # 3. Active Paid or Coupon Subscription check
-    tier = (getattr(settings, "subscription_tier", "free") or "free").lower()
+    tier = (getattr(settings, "subscription_tier", "free") or "free").strip().lower()
+    raw_status = (getattr(settings, "subscription_status", None) or "").strip().lower()
     expires_at = getattr(settings, "subscription_expires_at", None)
     if expires_at is not None and expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
 
-    has_active_sub = tier in ("pro", "premium", "lifetime") and (
-        expires_at is None or expires_at > now
+    has_active_sub = (
+        tier in ("pro", "premium", "lifetime")
+        and raw_status not in INACTIVE_SUBSCRIPTION_STATUSES
+        and (expires_at is None or expires_at > now)
     )
 
     can_access = is_trial_active or has_active_sub

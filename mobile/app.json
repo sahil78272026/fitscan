@@ -3,7 +3,7 @@
     "name": "CoreControl",
     "slug": "fitscan-mobile",
     "scheme": "fitscan",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "portrait",
     "icon": "./assets/corecontrol_logo.png",
     "userInterfaceStyle": "dark",
@@ -29,7 +29,8 @@
         "WRITE_EXTERNAL_STORAGE",
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "com.android.vending.BILLING"
       ]
     },
     "web": {
@@ -38,6 +39,7 @@
     "plugins": [
       "expo-asset",
       "expo-web-browser",
+      "expo-iap",
       "@react-native-google-signin/google-signin",
       [
         "expo-splash-screen",

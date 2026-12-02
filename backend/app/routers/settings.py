@@ -1,6 +1,6 @@
 import logging
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, status
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -173,13 +173,14 @@ async def update_subscription_tier(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Update user subscription tier (free or pro)."""
-    settings = await get_or_create_settings(db, current_user.id)
-    settings.subscription_tier = payload.tier
-    await db.commit()
-    await db.refresh(settings)
-    logger.info(f"User #{current_user.id} subscription tier updated to '{payload.tier}'")
-    return parse_settings_response_dict(settings)
+    """Reject direct client-side subscription tier updates; upgrades must be verified server-side."""
+    logger.warning(
+        f"Rejected direct subscription tier update attempt by user #{current_user.id} (requested tier={payload.tier!r})"
+    )
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Subscription upgrades must be verified via Google Play Billing, Razorpay, or coupon redemption.",
+    )
 
 
 @router.post("/reset-data", response_model=ResetDataResponse)

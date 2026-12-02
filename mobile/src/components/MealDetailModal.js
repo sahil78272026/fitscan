@@ -16,6 +16,7 @@ import { colors, typography, radius, shadows, spacing } from '../theme';
 import { Card, Badge, Button } from './ui';
 import { estimateMealCost, parseDailyBudget } from '../utils/mealCostEstimator';
 import { logMeal } from '../services/api';
+import useSubscription from '../hooks/useSubscription';
 
 // --- Semantic Vector SVG Icons (Zero Raw Emojis) ---
 function SunriseIcon({ size = 14, color = colors.primary }) {
@@ -207,6 +208,7 @@ export default function MealDetailModal({
   onLogMeal,
 }) {
   const insets = useSafeAreaInsets();
+  const { requireAccess, handleApiError } = useSubscription();
   const [checkedIngredients, setCheckedIngredients] = useState({});
   const [isLoggingLocal, setIsLoggingLocal] = useState(false);
   const [hasLoggedLocal, setHasLoggedLocal] = useState(false);
@@ -350,16 +352,26 @@ export default function MealDetailModal({
   const handleLogMealAction = async () => {
     if (isLoggedToday || isCurrentlyLogging) return;
 
+    if (!onLogMeal && !requireAccess('Upgrade to CoreControl Pro to log meals to your diary.')) {
+      return;
+    }
+
     try {
       setIsLoggingLocal(true);
       if (onLogMeal) {
-        await onLogMeal(meal);
+        const loggedOk = await onLogMeal(meal);
+        if (loggedOk === false) {
+          return;
+        }
       } else {
         const todayStr = new Date().toISOString().split('T')[0];
         const rawInput = meal.dish_name;
         const type = (meal.meal_type || 'lunch').toLowerCase();
 
-        await logMeal(rawInput, type, todayStr);
+        const loggedRes = await logMeal(rawInput, type, todayStr);
+        if (loggedRes === false || loggedRes?.error) {
+          return;
+        }
         Alert.alert(
           'Meal Logged',
           `Successfully logged ${meal.dish_name} (${meal.calories} kcal) to today's diary.`,
@@ -372,6 +384,9 @@ export default function MealDetailModal({
         onMealLogged(meal);
       }
     } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
+        return;
+      }
       console.warn('Error logging meal from plan:', err);
       Alert.alert('Logging Failed', err.message || 'Unable to log meal to today.');
     } finally {

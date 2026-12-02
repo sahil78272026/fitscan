@@ -16,10 +16,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { ScreenHeader, Card, Button } from '../components/ui';
 import { getWeightHistory, logWeight, deleteWeightLog, getSettings, getAdherenceStats } from '../services/api';
+import useSubscription from '../hooks/useSubscription';
 import WeightTrendChart from '../components/WeightTrendChart';
 import AdherenceCard from '../components/AdherenceCard';
 
 export default function ProgressScreen() {
+  const { hasAccess, requireAccess, handleApiError, openUpgradeModal } = useSubscription();
   const [weightInput, setWeightInput] = useState('');
   const [weightError, setWeightError] = useState('');
   const [timeframe, setTimeframe] = useState(30);
@@ -34,20 +36,33 @@ export default function ProgressScreen() {
     try {
       setLoading(true);
       const [histData, settingsData, statsData] = await Promise.all([
-        getWeightHistory(days).catch((e) => { console.warn('Weight history error:', e); return null; }),
-        getSettings().catch((e) => { console.warn('Settings error:', e); return null; }),
-        getAdherenceStats().catch((e) => { console.warn('Adherence stats error:', e); return null; }),
+        getWeightHistory(days).catch((e) => {
+          handleApiError(e);
+          console.warn('Weight history error:', e);
+          return null;
+        }),
+        getSettings().catch((e) => {
+          handleApiError(e);
+          console.warn('Settings error:', e);
+          return null;
+        }),
+        getAdherenceStats().catch((e) => {
+          handleApiError(e);
+          console.warn('Adherence stats error:', e);
+          return null;
+        }),
       ]);
       if (histData) setHistory(histData);
       if (settingsData) setUserSettings(settingsData);
       if (statsData) setAdherenceStats(statsData);
     } catch (err) {
+      handleApiError(err);
       console.warn('ProgressScreen load error:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [timeframe]);
+  }, [timeframe, handleApiError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -61,6 +76,9 @@ export default function ProgressScreen() {
   };
 
   const handleSaveWeight = async () => {
+    if (!requireAccess('Upgrade to CoreControl Pro to log weight entries.')) {
+      return;
+    }
     const w = parseFloat(weightInput);
     if (isNaN(w) || w < 25 || w > 300) {
       setWeightError('Weight must be between 25 and 300 kg');
@@ -75,6 +93,9 @@ export default function ProgressScreen() {
       Alert.alert('Weight Saved', `Logged ${w} kg`);
       await loadData(timeframe);
     } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log weight entries.')) {
+        return;
+      }
       Alert.alert('Error', err.message || 'Failed to log weight');
     } finally {
       setSubmitting(false);
@@ -82,6 +103,9 @@ export default function ProgressScreen() {
   };
 
   const handleDeleteEntry = async (logId) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to manage weight logs.')) {
+      return;
+    }
     Alert.alert('Delete Entry', 'Are you sure you want to remove this weight entry?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -92,6 +116,9 @@ export default function ProgressScreen() {
             await deleteWeightLog(logId);
             await loadData(timeframe);
           } catch (err) {
+            if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to delete weight entries.')) {
+              return;
+            }
             Alert.alert('Error', 'Failed to delete weight entry');
           }
         },
@@ -149,6 +176,24 @@ export default function ProgressScreen() {
           />
         }
       >
+        {!hasAccess && (
+          <View style={styles.upgradeBanner}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.upgradeBannerTitle}>CoreControl Pro Required</Text>
+              <Text style={styles.upgradeBannerSub}>
+                Subscribe to log weight updates and manage progress history.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.upgradeBannerBtn}
+              onPress={() => openUpgradeModal('Upgrade to CoreControl Pro to log weight entries.')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.upgradeBannerBtnText}>Upgrade</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Streak & Adherence Stats Card */}
         <AdherenceCard stats={adherenceStats} />
 
@@ -431,5 +476,40 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     fontSize: 14,
+  },
+  upgradeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  upgradeBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  upgradeBannerSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  upgradeBannerBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  upgradeBannerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textOnPrimary,
   },
 });

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_active_subscription
 from app.models.user import User
 from app.schemas.coach import (
     CoachChatRequest,
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/coach", tags=["AI Coach"])
 @router.post("/chat", response_model=CoachChatResponse)
 async def coach_chat(
     req: CoachChatRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
 ):
     """Send a message to the AI Health Coach."""
@@ -54,7 +54,7 @@ async def delete_coach_history(
 @router.post("/confirm-action", response_model=CoachConfirmActionResponse)
 async def coach_confirm_action(
     req: CoachConfirmActionRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
 ):
     """Confirm and execute a 1-tap action proposed by the AI Health Coach."""

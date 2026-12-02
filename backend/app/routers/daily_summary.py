@@ -13,7 +13,7 @@ from app.services.meal_service import (
     get_or_create_settings
 )
 from app.services.gemini_service import generate_morning_briefing
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_active_subscription
 
 
 logger = logging.getLogger("corecontrol.routers.daily_summary")
@@ -35,7 +35,7 @@ async def daily_summary(
 @router.get("/morning-briefing")
 async def get_morning_briefing_endpoint(
     client_hour: Optional[int] = Query(None, description="Current local hour of user (0-23) to respect local timezone"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
 ):
     """

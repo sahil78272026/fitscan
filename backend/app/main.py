@@ -40,7 +40,7 @@ limiter = Limiter(key_func=get_rate_limit_key)
 from app.routers import auth, meals, daily_summary, settings, calendar, stats, weight, steps, health, subscription, coupons, payments, notifications, coach
 
 # Import models so they're registered with Base.metadata
-from app.models import User, Meal, FoodItem, UserSettings, WeightLog, StepLog, PaymentOrder, Coupon, CouponRedemption, UserDevice, ChatMessage  # noqa: F401
+from app.models import User, Meal, FoodItem, UserSettings, WeightLog, StepLog, PaymentOrder, GooglePlayPurchase, GooglePlayRtdnEvent, Coupon, CouponRedemption, UserDevice, ChatMessage  # noqa: F401
 from app.services.redis_service import close_redis_client
 
 app_settings = get_settings()
@@ -103,6 +103,9 @@ async def init_db_schema(conn):
         ("food_items", "fat", "FLOAT DEFAULT 0.0"),
         ("users", "email", "VARCHAR(255)"),
         ("users", "avatar_url", "VARCHAR(500)"),
+        ("google_play_purchases", "linked_purchase_token", "VARCHAR(512)"),
+        ("google_play_purchases", "last_event_time_ms", "BIGINT"),
+        ("google_play_purchases", "last_notification_type", "INTEGER"),
     ]
 
     is_pg = "postgresql" in str(conn.engine.url)
@@ -141,6 +144,16 @@ async def init_db_schema(conn):
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_food_items_meal_id ON food_items (meal_id);"))
     except Exception as e:
         logger.debug(f"ix_food_items_meal_id creation note: {e}")
+
+    try:
+        await conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_google_play_purchases_linked_purchase_token "
+                "ON google_play_purchases (linked_purchase_token);"
+            )
+        )
+    except Exception as e:
+        logger.debug(f"ix_google_play_purchases_linked_purchase_token creation note: {e}")
 
 
 @asynccontextmanager

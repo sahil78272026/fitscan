@@ -2,6 +2,8 @@ import os
 import sys
 import warnings
 
+import pytest
+
 warnings.filterwarnings("ignore", category=PendingDeprecationWarning, module="starlette.formparsers")
 
 # Ensure backend directory is in sys.path for test discovery and execution
@@ -16,6 +18,9 @@ os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 os.environ.setdefault("GEMINI_API_KEY", "test_dummy_gemini_key")
 os.environ.setdefault("RAZORPAY_KEY_ID", "mock_key_id")
 os.environ.setdefault("RAZORPAY_KEY_SECRET", "mock_secret")
+os.environ["GOOGLE_PLAY_MOCK_MODE"] = "false"
+os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"] = ""
+os.environ["GOOGLE_PLAY_RTDN_TOKEN"] = ""
 os.environ["UPSTASH_REDIS_REST_URL"] = ""
 os.environ["UPSTASH_REDIS_REST_TOKEN"] = ""
 os.environ["DEV_OTP"] = ""
@@ -31,3 +36,13 @@ try:
         )
 except ImportError:
     pass
+
+
+@pytest.fixture(autouse=True)
+def _enable_google_play_mock_for_cached_settings(monkeypatch):
+    """Keep cached get_settings() in Google Play mock mode during tests without polluting os.environ."""
+    try:
+        from app.config import get_settings
+        monkeypatch.setattr(get_settings(), "GOOGLE_PLAY_MOCK_MODE", True)
+    except ImportError:
+        pass

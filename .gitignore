@@ -109,3 +109,4 @@ scripts/telegram_agent_bridge.py
 scripts/
 docs/
 /tests/
+/backend/tests/

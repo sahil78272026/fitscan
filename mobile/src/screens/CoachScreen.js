@@ -16,6 +16,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { useToast } from '../context/ToastContext';
+import useSubscription from '../hooks/useSubscription';
 import {
   sendCoachMessage,
   getCoachHistory,
@@ -136,6 +137,7 @@ function normalizeMessage(raw, index) {
 export default function CoachScreen() {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
+  const { hasAccess, requireAccess, handleApiError, openUpgradeModal } = useSubscription();
   const listRef = useRef(null);
 
   const [messages, setMessages] = useState([]);
@@ -171,11 +173,12 @@ export default function CoachScreen() {
       const rawList = Array.isArray(data) ? data : data?.messages || data?.history || [];
       setMessages(rawList.map(normalizeMessage));
     } catch (err) {
+      handleApiError(err);
       console.warn('Failed to load coach history:', err?.message);
     } finally {
       setLoadingHistory(false);
     }
-  }, []);
+  }, [handleApiError]);
 
   useEffect(() => {
     loadHistory();
@@ -196,6 +199,10 @@ export default function CoachScreen() {
   const handleSend = async (overrideText = null) => {
     const text = (overrideText !== null ? overrideText : inputText).trim();
     if (!text || sending) return;
+
+    if (!requireAccess('Upgrade to CoreControl Pro to chat with your AI Health Coach.')) {
+      return;
+    }
 
     if (overrideText === null) {
       setInputText('');
@@ -226,6 +233,15 @@ export default function CoachScreen() {
       );
       setMessages((prev) => [...prev, assistantReply]);
     } catch (err) {
+      if (
+        handleApiError(
+          err,
+          'Your 7-day free trial has ended. Upgrade to continue using Health Coach.'
+        )
+      ) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+        return;
+      }
       showToast({
         type: 'warning',
         title: 'Coach Unavailable',
@@ -257,6 +273,7 @@ export default function CoachScreen() {
                 message: 'Your coach conversation has been reset.',
               });
             } catch (err) {
+              if (handleApiError(err)) return;
               showToast({
                 type: 'warning',
                 title: 'Clear Failed',
@@ -274,6 +291,10 @@ export default function CoachScreen() {
   const handleConfirmAction = async (messageId, action) => {
     const actionId = action.action_id || action.id;
     if (!actionId || action.confirmed || confirmingIds[actionId]) return;
+
+    if (!requireAccess('Upgrade to CoreControl Pro to confirm and log coach actions.')) {
+      return;
+    }
 
     setConfirmingIds((prev) => ({ ...prev, [actionId]: true }));
     try {
@@ -308,6 +329,14 @@ export default function CoachScreen() {
           : null,
       });
     } catch (err) {
+      if (
+        handleApiError(
+          err,
+          'Your 7-day free trial has ended. Upgrade to confirm actions.'
+        )
+      ) {
+        return;
+      }
       showToast({
         type: 'warning',
         title: 'Action Failed',
@@ -533,6 +562,24 @@ export default function CoachScreen() {
             Wellness & nutrition guidance only, not medical advice.
           </Text>
         </View>
+
+        {!hasAccess && (
+          <View style={styles.upgradeBanner}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.upgradeBannerTitle}>CoreControl Pro Required</Text>
+              <Text style={styles.upgradeBannerSub}>
+                Subscribe to chat with your AI Health Coach and confirm entries.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.upgradeBannerBtn}
+              onPress={() => openUpgradeModal('Upgrade to CoreControl Pro to chat with your AI Health Coach.')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.upgradeBannerBtnText}>Upgrade</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Chat Messages / Empty State */}
         <FlatList
@@ -915,5 +962,42 @@ const styles = StyleSheet.create({
   sendButtonDisabled: {
     backgroundColor: colors.textTertiary,
     opacity: 0.6,
+  },
+  upgradeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.screenPadding,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+  },
+  upgradeBannerTitle: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.bold,
+    color: colors.textPrimary,
+  },
+  upgradeBannerSub: {
+    fontSize: typography.sizes.xs,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  upgradeBannerBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  upgradeBannerBtnText: {
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.bold,
+    color: colors.textOnPrimary,
   },
 });

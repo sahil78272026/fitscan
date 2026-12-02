@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { getSuggestedMealPlans, selectMealPlan } from '../services/api';
+import useSubscription from '../hooks/useSubscription';
 import { colors } from '../theme';
 
 function CloseIcon({ size = 16, color = colors.textSecondary || '#667766' }) {
@@ -61,6 +62,7 @@ const AI_STEPS = [
 ];
 
 export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected, onBackToWizard }) {
+  const { requireAccess, handleApiError } = useSubscription();
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -88,12 +90,21 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
   }, [loading]);
 
   const loadMealPlans = async () => {
+    if (!requireAccess('Upgrade to CoreControl Pro to generate AI meal plans.')) {
+      setLoading(false);
+      setError('CoreControl Pro is required to generate AI meal plans.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const data = await getSuggestedMealPlans();
       setPlans(data?.plans || []);
     } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to generate AI meal plans.')) {
+        setError('Your 7-day free trial has ended. Upgrade to generate AI meal plans.');
+        return;
+      }
       setError(err.message || 'Failed to generate AI meal plans. Please try again.');
     } finally {
       setLoading(false);
@@ -101,6 +112,9 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
   };
 
   const handleChoosePlan = async (plan) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to activate a meal plan.')) {
+      return;
+    }
     const planKey = plan.plan_id || plan.title;
     setSelectingId(planKey);
     try {
@@ -109,6 +123,9 @@ export default function MealPlanSelectorModal({ visible, onClose, onPlanSelected
       Alert.alert('Meal Plan Activated', `Activated: ${planTitle}`);
       onPlanSelected(updated);
     } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to activate a meal plan.')) {
+        return;
+      }
       Alert.alert('Error', err.message || 'Failed to activate meal plan');
     } finally {
       setSelectingId(null);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,16 +11,33 @@ import {
   Platform,
   Alert,
   KeyboardAvoidingView,
+  BackHandler,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   validateCoupon,
   redeemCoupon,
-  createPaymentOrder,
+  getPricingPlans,
   verifyPaymentSignature,
+  verifyGooglePlayPurchase,
+  deleteAccount,
 } from '../services/api';
+import {
+  PLAY_SUBSCRIPTION_SKUS,
+  isGooglePlayBillingAvailable,
+  ensurePlayConnection,
+  fetchPlaySubscriptions,
+  purchasePlaySubscription,
+  subscribeToPurchaseEvents,
+  restorePlayPurchases,
+  openPlaySubscriptionManagement,
+  getFriendlyBillingError,
+} from '../services/googlePlayBilling';
+import { auth, deleteUser } from '../services/firebase';
 import RazorpayCheckoutModal from './RazorpayCheckoutModal';
+import SafeActionModal from './SafeActionModal';
 import { colors } from '../theme';
 
 // --- Clean Semantic SVG Icons (Zero Raw Emojis) ---
@@ -137,42 +154,224 @@ export default function ProUpgradeModal({
   onClose,
   currentTier = 'free',
   daysRemaining = 0,
+  hoursRemaining = 0,
+  paywallReason = null,
+  reason = null,
+  hardWall = false,
+  user = null,
   onSuccess,
+  onSignOut,
+  onDeleteAccount,
 }) {
+  const insets = useSafeAreaInsets();
   const [billingCycle, setBillingCycle] = useState('annual'); // 'annual' | 'monthly'
+  const [promoExpanded, setPromoExpanded] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState(null);
 
   const [loading, setLoading] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [error, setError] = useState(null);
+  const [playProducts, setPlayProducts] = useState({});
+  const [backendPlans, setBackendPlans] = useState({});
 
-  // Razorpay Checkout Modal State
+  // Razorpay Checkout Modal State (preserved for compatibility)
   const [checkoutVisible, setCheckoutVisible] = useState(false);
-  const [activeOrderData, setActiveOrderData] = useState(null);
+  const [activeOrderData] = useState(null);
+
+  // Account Deletion Compliance Modal State
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const hardWallRef = useRef(hardWall);
+  hardWallRef.current = hardWall;
+
+  const isPro = (currentTier || 'free').toLowerCase() === 'pro';
+  const canUsePlayBilling =
+    Platform.OS === 'android' && isGooglePlayBillingAvailable();
+  const effectiveReason = paywallReason || reason || null;
+  const effectiveEmail = (user?.email || auth?.currentUser?.email || '').trim();
+  const resolvedUserId = user?.id || auth?.currentUser?.uid || null;
+
+  // Block Android hardware back button while Hard Paywall is active
+  useEffect(() => {
+    if (!visible || !hardWall || deleteAccountModalOpen || checkoutVisible) {
+      return undefined;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => {
+      sub?.remove?.();
+    };
+  }, [visible, hardWall, deleteAccountModalOpen, checkoutVisible]);
+
+  // Fetch fallback pricing plans from backend whenever modal opens
+  useEffect(() => {
+    if (!visible || isPro) {
+      return undefined;
+    }
+    let isMounted = true;
+    (async () => {
+      try {
+        const res = await getPricingPlans();
+        if (!isMounted) return;
+        if (!Array.isArray(res?.plans)) return;
+        const mapped = {};
+        for (const p of res.plans) {
+          if (p?.id === 'pro_annual' || p?.id === 'annual') {
+            mapped.annual = p;
+          } else if (p?.id === 'pro_monthly' || p?.id === 'monthly') {
+            mapped.monthly = p;
+          }
+        }
+        setBackendPlans(mapped);
+      } catch (_err) {
+        // Fallback static PLAN_PRICES remain active
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [visible, isPro]);
+
+  // Setup Google Play Billing products and purchase event listeners
+  useEffect(() => {
+    if (!visible || isPro || !canUsePlayBilling) {
+      return undefined;
+    }
+
+    let isMounted = true;
+    let unsubscribe = null;
+
+    const setupBilling = async () => {
+      try {
+        await ensurePlayConnection();
+      } catch (err) {
+        if (isMounted && __DEV__) {
+          console.warn('[ProUpgradeModal] Play Billing connection failed:', err);
+        }
+      }
+      if (!isMounted) return;
+
+      const sub = subscribeToPurchaseEvents({
+        verifyPurchase: verifyGooglePlayPurchase,
+        onPurchased: async (_normalized, verifyRes) => {
+          if (!isMounted) return;
+          await syncLocalProTier();
+          if (!isMounted) return;
+          setLoading(false);
+          if (onSuccessRef.current) {
+            onSuccessRef.current(verifyRes);
+          }
+          Alert.alert(
+            'Subscription Active',
+            'Your CoreControl Pro subscription is now active.',
+            [
+              {
+                text: 'Continue',
+                onPress: () => {
+                  if (!hardWallRef.current && onCloseRef.current) {
+                    onCloseRef.current();
+                  }
+                },
+              },
+            ],
+            { cancelable: false }
+          );
+        },
+        onPending: () => {
+          if (!isMounted) return;
+          setLoading(false);
+          setError(
+            'Your Google Play purchase is pending confirmation. Tap Restore Google Play Purchases once complete.'
+          );
+        },
+        onCancelled: () => {
+          if (!isMounted) return;
+          setLoading(false);
+        },
+        onError: (err) => {
+          if (!isMounted) return;
+          setLoading(false);
+          const friendly = err?.message || getFriendlyBillingError(err);
+          if (friendly) {
+            setError(friendly);
+          }
+        },
+      });
+
+      if (!isMounted) {
+        if (typeof sub === 'function') {
+          sub();
+        }
+        return;
+      }
+      unsubscribe = sub;
+
+      try {
+        const products = await fetchPlaySubscriptions();
+        if (!isMounted) return;
+        if (products && typeof products === 'object' && !Array.isArray(products)) {
+          setPlayProducts(products);
+        }
+      } catch (err) {
+        if (isMounted && __DEV__) {
+          console.warn('[ProUpgradeModal] Play Billing SKU fetch failed:', err);
+        }
+      }
+    };
+
+    setupBilling();
+
+    return () => {
+      isMounted = false;
+      if (typeof unsubscribe === 'function') {
+        const unsub = unsubscribe;
+        unsubscribe = null;
+        unsub();
+      }
+    };
+  }, [visible, isPro, canUsePlayBilling]);
 
   if (!visible) return null;
 
-  const isPro = (currentTier || 'free').toLowerCase() === 'pro';
-
   // Base price for selected plan
-  const basePrice = PLAN_PRICES[billingCycle] || 999;
+  const basePrice =
+    backendPlans[billingCycle]?.amount_rupees ?? PLAN_PRICES[billingCycle] ?? 999;
+
+  const annualProduct = playProducts[PLAY_SUBSCRIPTION_SKUS.annual] || null;
+  const monthlyProduct = playProducts[PLAY_SUBSCRIPTION_SKUS.monthly] || null;
+
+  const annualFallbackAmount = backendPlans.annual?.amount_rupees ?? PLAN_PRICES.annual;
+  const monthlyFallbackAmount = backendPlans.monthly?.amount_rupees ?? PLAN_PRICES.monthly;
+
+  const annualPriceLabel =
+    annualProduct?.displayPrice || `Rs. ${annualFallbackAmount} / year`;
+  const monthlyPriceLabel =
+    monthlyProduct?.displayPrice || `Rs. ${monthlyFallbackAmount} / month`;
 
   // Compute final payable amount after coupon
   let finalAmount = basePrice;
-  let discountAmount = 0;
   if (appliedCoupon && (appliedCoupon.valid || appliedCoupon.is_valid)) {
     if (appliedCoupon.discount_percentage === 100) {
       finalAmount = 0;
-      discountAmount = basePrice;
     } else if (appliedCoupon.discount_percentage > 0) {
-      discountAmount = Math.round((basePrice * appliedCoupon.discount_percentage) / 100);
+      const discountAmount = Math.round(
+        (basePrice * appliedCoupon.discount_percentage) / 100
+      );
       finalAmount = Math.max(0, basePrice - discountAmount);
     }
   }
 
-  const is100PercentDiscount = appliedCoupon?.discount_percentage === 100 || finalAmount === 0;
+  const is100PercentDiscount =
+    appliedCoupon?.discount_percentage === 100 || finalAmount === 0;
 
   // Validate coupon handler
   const handleApplyCoupon = async (overrideCode = null) => {
@@ -233,20 +432,30 @@ export default function ProUpgradeModal({
   const handlePrimaryAction = async () => {
     setError(null);
 
-    // 100% Coupon Instant Unlock Branch (Bypasses Razorpay completely!)
+    // 100% Coupon Instant Unlock Branch
     if (is100PercentDiscount && appliedCoupon?.code) {
       setLoading(true);
       try {
         const redeemRes = await redeemCoupon(appliedCoupon.code, billingCycle);
         await syncLocalProTier();
+        if (onSuccessRef.current) {
+          onSuccessRef.current(redeemRes);
+        }
 
         Alert.alert(
           'Pro Access Unlocked',
-          'Congratulations! Your 100% promo code has been redeemed. CoreControl Pro is now active.',
-          [{ text: 'Start Using Pro', onPress: () => {
-            if (onSuccess) onSuccess(redeemRes);
-            onClose();
-          }}]
+          'Your promo code has been redeemed. CoreControl Pro is now active.',
+          [
+            {
+              text: 'Start Using Pro',
+              onPress: () => {
+                if (!hardWallRef.current && onCloseRef.current) {
+                  onCloseRef.current();
+                }
+              },
+            },
+          ],
+          { cancelable: false }
         );
         return;
       } catch (err) {
@@ -257,8 +466,146 @@ export default function ProUpgradeModal({
       return;
     }
 
-    // Direct gateway checkout disabled for store compliance
-    setError('Please enter a valid promo code to unlock Pro membership.');
+    // Google Play Billing Subscription Branch (Android)
+    if (canUsePlayBilling) {
+      const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle];
+      if (!sku) {
+        setError('Selected subscription plan is unavailable.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const selectedProduct = playProducts[sku] || null;
+        await purchasePlaySubscription({
+          productId: sku,
+          offerToken: selectedProduct?.offerToken || null,
+          obfuscatedAccountId: resolvedUserId ? String(resolvedUserId) : null,
+        });
+      } catch (err) {
+        setLoading(false);
+        const friendly = getFriendlyBillingError(err);
+        if (friendly) {
+          setError(friendly);
+        }
+      }
+      return;
+    }
+
+    // Fallback when Play Billing is unavailable (e.g., Expo Go or non-Android)
+    setError(
+      'Google Play Billing is available on Android builds installed via Google Play.'
+    );
+  };
+
+  const handleRestorePurchases = async () => {
+    if (restoring || loading) return;
+    if (!canUsePlayBilling) {
+      setError(
+        'Restore Google Play Purchases requires an Android build installed via Google Play.'
+      );
+      return;
+    }
+    setError(null);
+    setRestoring(true);
+    try {
+      const res = await restorePlayPurchases(verifyGooglePlayPurchase);
+      if (res?.restored) {
+        await syncLocalProTier();
+        if (onSuccessRef.current) {
+          onSuccessRef.current(res.result);
+        }
+        Alert.alert(
+          'Purchases Restored',
+          'Your CoreControl Pro subscription has been restored.',
+          [
+            {
+              text: 'Continue',
+              onPress: () => {
+                if (!hardWallRef.current && onCloseRef.current) {
+                  onCloseRef.current();
+                }
+              },
+            },
+          ],
+          { cancelable: false }
+        );
+      } else {
+        setError('No active Google Play subscriptions found to restore.');
+      }
+    } catch (err) {
+      setError(
+        err?.message ||
+          getFriendlyBillingError(err, 'Failed to restore purchases. Please try again.')
+      );
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    if (managing) return;
+    setManaging(true);
+    try {
+      const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle] || PLAY_SUBSCRIPTION_SKUS.monthly;
+      const opened = await openPlaySubscriptionManagement(sku);
+      if (!opened) {
+        setError(
+          'Unable to open Google Play Subscriptions. Manage your subscription directly in the Google Play Store app.'
+        );
+      }
+    } catch (err) {
+      setError('Unable to open Google Play subscription settings.');
+    } finally {
+      setManaging(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async ({ confirmation, email }) => {
+    if (confirmation !== 'DELETE') {
+      throw new Error('Confirmation string must be "DELETE" in capital letters.');
+    }
+    const expectedEmail = effectiveEmail.toLowerCase();
+    if (expectedEmail && (email || '').trim().toLowerCase() !== expectedEmail) {
+      throw new Error('Entered email does not match your account email.');
+    }
+
+    setDeletingAccount(true);
+    try {
+      if (typeof onDeleteAccount === 'function') {
+        await onDeleteAccount({ confirmation, email });
+      } else {
+        let freshToken = null;
+        if (auth && auth.currentUser) {
+          try {
+            freshToken = await auth.currentUser.getIdToken(true);
+          } catch (tokErr) {
+            if (__DEV__) {
+              console.warn('Could not refresh ID token:', tokErr);
+            }
+          }
+        }
+        await deleteAccount(freshToken);
+        if (auth && auth.currentUser) {
+          try {
+            await deleteUser(auth.currentUser);
+          } catch (fbErr) {
+            if (__DEV__) {
+              console.warn('Firebase user deletion warning:', fbErr);
+            }
+          }
+        }
+        Alert.alert(
+          'Account Deleted',
+          'Your account and personal data have been permanently removed.'
+        );
+        if (typeof onSignOut === 'function') {
+          await onSignOut();
+        }
+      }
+      setDeleteAccountModalOpen(false);
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   // Razorpay Checkout Success Bridge Handler
@@ -275,14 +622,24 @@ export default function ProUpgradeModal({
       });
 
       await syncLocalProTier();
+      if (onSuccessRef.current) {
+        onSuccessRef.current(verifyRes);
+      }
 
       Alert.alert(
         'Payment Successful',
         'Your CoreControl Pro membership has been activated successfully.',
-        [{ text: 'Continue', onPress: () => {
-          if (onSuccess) onSuccess(verifyRes);
-          onClose();
-        }}]
+        [
+          {
+            text: 'Continue',
+            onPress: () => {
+              if (!hardWallRef.current && onCloseRef.current) {
+                onCloseRef.current();
+              }
+            },
+          },
+        ],
+        { cancelable: false }
       );
     } catch (err) {
       setError(err.message || 'Payment verification failed. Please contact support.');
@@ -300,30 +657,83 @@ export default function ProUpgradeModal({
     setCheckoutVisible(false);
   };
 
+  const trialSubtitle = isPro
+    ? 'Your membership gives you full AI intelligence and unlimited operations.'
+    : hardWall
+      ? effectiveReason ||
+        'Your 7-day free trial has ended. Subscribe via Google Play to continue using CoreControl.'
+      : daysRemaining > 0
+        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining. Subscribe anytime for uninterrupted Pro access.`
+        : hoursRemaining > 0
+          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? '' : 's'} remaining. Subscribe anytime for uninterrupted Pro access.`
+          : effectiveReason ||
+            'Your 7-day free trial has ended. Subscribe via Google Play to continue using CoreControl.';
+
+  const renderOfferBadge = (product) => {
+    if (!product) return null;
+    if (product.hasFreeTrial) {
+      const label = product.freeTrialPeriod
+        ? `Free Trial (${product.freeTrialPeriod})`
+        : 'Free Trial Included';
+      return (
+        <View style={styles.offerBadge}>
+          <Text style={styles.offerBadgeText}>{label}</Text>
+        </View>
+      );
+    }
+    if (product.hasIntroOffer && product.introDisplayPrice) {
+      return (
+        <View style={styles.offerBadge}>
+          <Text style={styles.offerBadgeText}>
+            Intro Offer: {product.introDisplayPrice}
+          </Text>
+        </View>
+      );
+    }
+    return null;
+  };
+
   return (
     <>
       <Modal
-        visible={visible && !checkoutVisible}
-        transparent
+        visible={Boolean(visible) && !checkoutVisible && !deleteAccountModalOpen}
+        transparent={!hardWall}
         animationType="fade"
-        onRequestClose={onClose}
+        onRequestClose={() => {
+          if (!hardWall && onClose) {
+            onClose();
+          }
+        }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardAvoid}
         >
-          <View style={styles.overlay}>
-            <View style={styles.modalCard}>
-              {/* Close button */}
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={onClose}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close paywall modal"
-              >
-                <CloseIcon size={16} color={colors.textSecondary} />
-              </TouchableOpacity>
+          <View style={[styles.overlay, hardWall && styles.overlayHardWall]}>
+            <View
+              style={[
+                styles.modalCard,
+                hardWall && [
+                  styles.modalCardHardWall,
+                  {
+                    paddingTop: Math.max(insets?.top || 0, 20),
+                    paddingBottom: Math.max(insets?.bottom || 0, 20),
+                  },
+                ],
+              ]}
+            >
+              {/* Close button hidden in hardWall mode */}
+              {!hardWall && (
+                <TouchableOpacity
+                  style={styles.closeBtn}
+                  onPress={onClose}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close paywall modal"
+                >
+                  <CloseIcon size={16} color={colors.textSecondary} />
+                </TouchableOpacity>
+              )}
 
               <ScrollView
                 showsVerticalScrollIndicator={false}
@@ -335,18 +745,21 @@ export default function ProUpgradeModal({
                   <View style={styles.crownCircle}>
                     <CrownIcon size={28} color={colors.primary} />
                   </View>
+                  {hardWall && !isPro && (
+                    <View style={styles.trialEndedPill}>
+                      <Text style={styles.trialEndedPillText}>
+                        7-DAY FREE TRIAL ENDED
+                      </Text>
+                    </View>
+                  )}
                   <Text style={styles.title}>
-                    {isPro ? 'CoreControl Pro Active' : 'Unlock CoreControl Pro'}
+                    {isPro
+                      ? 'CoreControl Pro Active'
+                      : hardWall
+                        ? 'Continue with CoreControl Pro'
+                        : 'Unlock CoreControl Pro'}
                   </Text>
-                  <Text style={styles.subtitle}>
-                    {daysRemaining > 0 && !isPro ? (
-                      `Free trial active: ${daysRemaining} day${daysRemaining > 1 ? 's' : ''} remaining. Upgrade anytime for permanent Pro access.`
-                    ) : isPro ? (
-                      'Your membership gives you full AI intelligence and unlimited operations.'
-                    ) : (
-                      '7-day free trial expired. Enter your Early Bird promo code to unlock instant access.'
-                    )}
-                  </Text>
+                  <Text style={styles.subtitle}>{trialSubtitle}</Text>
                 </View>
 
                 {/* Error Message */}
@@ -407,136 +820,289 @@ export default function ProUpgradeModal({
                   </View>
                 </View>
 
-                {/* Early Bird Access & Promo Code Section */}
+                {/* Subscription Plan Selector Cards */}
                 {!isPro && (
-                  <View style={styles.earlyBirdSection}>
-                    <View style={styles.earlyBirdBanner}>
-                      <View style={styles.earlyBirdHeader}>
-                        <View style={styles.earlyBirdBadge}>
-                          <SparkleIcon size={12} color={colors.primary} />
-                          <Text style={styles.earlyBirdBadgeText}>EARLY BIRD SPECIAL ACCESS</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.earlyBirdTitle}>Complimentary Launch Access</Text>
-                      <Text style={styles.earlyBirdDesc}>
-                        Direct payment plans are upcoming soon. During our early bird launch period, full CoreControl Pro access is 100% free with access code TESTFREE.
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.quickFillBtn}
-                        onPress={() => {
-                          setCouponCode('TESTFREE');
-                          handleApplyCoupon('TESTFREE');
-                        }}
-                        disabled={couponLoading}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityLabel="Activate TESTFREE 100% Free"
-                      >
-                        <SparkleIcon size={14} color={colors.primary} />
-                        <Text style={styles.quickFillBtnText}>Activate TESTFREE (100% Free)</Text>
-                      </TouchableOpacity>
-                    </View>
+                  <View style={styles.plansSection}>
+                    <Text style={styles.plansSectionLabel}>Choose Your Plan</Text>
 
-                    {/* Promo Code Input Section */}
-                    <View style={styles.couponSection}>
-                      <View style={styles.couponHeader}>
-                        <TagIcon size={14} color={colors.primary} />
-                        <Text style={styles.couponLabel}>Enter Early Bird Promo Code</Text>
-                      </View>
-
-                      {appliedCoupon ? (
-                        <View style={styles.appliedCouponRow}>
-                          <View style={styles.appliedPill}>
-                            <CheckIcon size={14} color="#4ADE80" />
-                            <Text style={styles.appliedPillText}>
-                              {appliedCoupon.code} (
-                              {appliedCoupon.discount_percentage === 100
-                                ? '100% OFF • Free Pro Access'
-                                : `${appliedCoupon.discount_percentage}% OFF`}
-                              )
-                            </Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.planCard,
+                        billingCycle === 'annual' && styles.planCardSelected,
+                      ]}
+                      onPress={() => setBillingCycle('annual')}
+                      activeOpacity={0.85}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: billingCycle === 'annual' }}
+                      accessibilityLabel={`Annual plan ${annualPriceLabel}`}
+                    >
+                      <View style={styles.planCardTopRow}>
+                        <View style={styles.planTitleRow}>
+                          <Text style={styles.planName}>Annual Pro</Text>
+                          <View style={styles.bestValueBadge}>
+                            <Text style={styles.bestValueBadgeText}>BEST VALUE</Text>
                           </View>
-                          <TouchableOpacity
-                            style={styles.removeCouponBtn}
-                            onPress={handleRemoveCoupon}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <Text style={styles.removeCouponText}>Remove</Text>
-                          </TouchableOpacity>
                         </View>
-                      ) : (
-                        <View style={styles.couponInputRow}>
-                          <TextInput
-                            style={styles.couponInput}
-                            placeholder="e.g. TESTFREE"
-                            placeholderTextColor="#6B5E4E"
-                            value={couponCode}
-                            onChangeText={(text) => {
-                              setCouponCode(text.toUpperCase());
-                              setCouponError(null);
-                            }}
-                            autoCapitalize="characters"
-                            autoCorrect={false}
-                            editable={!couponLoading}
-                          />
-                          <TouchableOpacity
-                            style={[
-                              styles.applyCouponBtn,
-                              (!couponCode.trim() || couponLoading) && styles.applyCouponBtnDisabled,
-                            ]}
-                            onPress={handleApplyCoupon}
-                            disabled={!couponCode.trim() || couponLoading}
-                            activeOpacity={0.8}
-                          >
-                            {couponLoading ? (
-                              <ActivityIndicator size="small" color="#221803" />
-                            ) : (
-                              <Text style={styles.applyCouponBtnText}>Apply</Text>
-                            )}
-                          </TouchableOpacity>
+                        <View
+                          style={[
+                            styles.radioOuter,
+                            billingCycle === 'annual' && styles.radioOuterSelected,
+                          ]}
+                        >
+                          {billingCycle === 'annual' && (
+                            <View style={styles.radioInner} />
+                          )}
                         </View>
-                      )}
+                      </View>
+                      <Text style={styles.planPrice}>{annualPriceLabel}</Text>
+                      <Text style={styles.planSubtext}>
+                        Billed annually via Google Play. Cancel anytime.
+                      </Text>
+                      {renderOfferBadge(annualProduct)}
+                    </TouchableOpacity>
 
-                      {couponError && (
-                        <Text style={styles.couponErrorText}>{couponError}</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.planCard,
+                        billingCycle === 'monthly' && styles.planCardSelected,
+                      ]}
+                      onPress={() => setBillingCycle('monthly')}
+                      activeOpacity={0.85}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: billingCycle === 'monthly' }}
+                      accessibilityLabel={`Monthly plan ${monthlyPriceLabel}`}
+                    >
+                      <View style={styles.planCardTopRow}>
+                        <View style={styles.planTitleRow}>
+                          <Text style={styles.planName}>Monthly Pro</Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.radioOuter,
+                            billingCycle === 'monthly' && styles.radioOuterSelected,
+                          ]}
+                        >
+                          {billingCycle === 'monthly' && (
+                            <View style={styles.radioInner} />
+                          )}
+                        </View>
+                      </View>
+                      <Text style={styles.planPrice}>{monthlyPriceLabel}</Text>
+                      <Text style={styles.planSubtext}>
+                        Flexible monthly billing via Google Play.
+                      </Text>
+                      {renderOfferBadge(monthlyProduct)}
+                    </TouchableOpacity>
+
+                    {/* Optional Collapsed Promo Code Disclosure */}
+                    <View style={styles.promoWrapper}>
+                      <TouchableOpacity
+                        style={styles.promoToggleBtn}
+                        onPress={() => setPromoExpanded((prev) => !prev)}
+                        activeOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel="Toggle promo code entry"
+                      >
+                        <TagIcon size={14} color={colors.primary} />
+                        <Text style={styles.promoToggleText}>
+                          {promoExpanded ? 'Hide promo code' : 'Have a promo code?'}
+                        </Text>
+                      </TouchableOpacity>
+
+                      {promoExpanded && (
+                        <View style={styles.couponSection}>
+                          {appliedCoupon ? (
+                            <View style={styles.appliedCouponRow}>
+                              <View style={styles.appliedPill}>
+                                <CheckIcon size={14} color={colors.primary} />
+                                <Text style={styles.appliedPillText}>
+                                  {appliedCoupon.code} (
+                                  {appliedCoupon.discount_percentage === 100
+                                    ? '100% OFF - Pro Access'
+                                    : `${appliedCoupon.discount_percentage}% OFF`}
+                                  )
+                                </Text>
+                              </View>
+                              <TouchableOpacity
+                                style={styles.removeCouponBtn}
+                                onPress={handleRemoveCoupon}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              >
+                                <Text style={styles.removeCouponText}>Remove</Text>
+                              </TouchableOpacity>
+                            </View>
+                          ) : (
+                            <View style={styles.couponInputRow}>
+                              <TextInput
+                                style={styles.couponInput}
+                                placeholder="Enter promo code"
+                                placeholderTextColor={colors.textSecondary}
+                                value={couponCode}
+                                onChangeText={(text) => {
+                                  setCouponCode(text.toUpperCase());
+                                  setCouponError(null);
+                                }}
+                                autoCapitalize="characters"
+                                autoCorrect={false}
+                                editable={!couponLoading}
+                              />
+                              <TouchableOpacity
+                                style={[
+                                  styles.applyCouponBtn,
+                                  (!couponCode.trim() || couponLoading) &&
+                                    styles.applyCouponBtnDisabled,
+                                ]}
+                                onPress={() => handleApplyCoupon()}
+                                disabled={!couponCode.trim() || couponLoading}
+                                activeOpacity={0.8}
+                              >
+                                {couponLoading ? (
+                                  <ActivityIndicator
+                                    size="small"
+                                    color={colors.textOnPrimary}
+                                  />
+                                ) : (
+                                  <Text style={styles.applyCouponBtnText}>Apply</Text>
+                                )}
+                              </TouchableOpacity>
+                            </View>
+                          )}
+
+                          {couponError && (
+                            <Text style={styles.couponErrorText}>{couponError}</Text>
+                          )}
+                        </View>
                       )}
                     </View>
                   </View>
                 )}
 
-                {/* Action Section */}
+                {/* Primary & Recovery Action Section */}
                 <View style={styles.actionSection}>
                   {!isPro ? (
-                    is100PercentDiscount ? (
-                      <TouchableOpacity
-                        style={[
-                          styles.upgradeBtn,
-                          styles.freeClaimBtn,
-                          loading && styles.upgradeBtnDisabled,
-                        ]}
-                        onPress={handlePrimaryAction}
-                        disabled={loading}
-                        activeOpacity={0.85}
-                      >
-                        {loading ? (
-                          <ActivityIndicator color="#221803" size="small" />
-                        ) : (
-                          <Text style={styles.upgradeBtnText}>
-                            Claim 100% Free Access Instantly
+                    <>
+                      {is100PercentDiscount ? (
+                        <TouchableOpacity
+                          style={[
+                            styles.upgradeBtn,
+                            styles.freeClaimBtn,
+                            loading && styles.upgradeBtnDisabled,
+                          ]}
+                          onPress={handlePrimaryAction}
+                          disabled={loading}
+                          activeOpacity={0.85}
+                          accessibilityRole="button"
+                        >
+                          {loading ? (
+                            <ActivityIndicator color={colors.textOnPrimary} size="small" />
+                          ) : (
+                            <Text style={styles.upgradeBtnText}>
+                              Activate Promo Access
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+                      ) : canUsePlayBilling ? (
+                        <TouchableOpacity
+                          style={[
+                            styles.upgradeBtn,
+                            (loading || restoring) && styles.upgradeBtnDisabled,
+                          ]}
+                          onPress={handlePrimaryAction}
+                          disabled={loading || restoring}
+                          activeOpacity={0.85}
+                          accessibilityRole="button"
+                        >
+                          {loading ? (
+                            <ActivityIndicator color={colors.textOnPrimary} size="small" />
+                          ) : (
+                            <Text style={styles.upgradeBtnText}>
+                              Subscribe via Google Play
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+                      ) : (
+                        <View style={styles.playUnavailableBox}>
+                          <Text style={styles.playUnavailableTitle}>
+                            Google Play Billing Required
                           </Text>
-                        )}
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.couponOnlyNoticeBox}>
-                        <Text style={styles.couponOnlyNoticeText}>
-                          Enter code TESTFREE or your early bird promo code above to activate Pro membership.
-                        </Text>
+                          <Text style={styles.playUnavailableText}>
+                            Subscriptions are processed securely through Google Play on Android Play builds. Install from Google Play or restore an existing purchase on your Play device.
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Recovery & Subscription Management Actions */}
+                      <View style={styles.secondaryActionsBlock}>
+                        <TouchableOpacity
+                          style={styles.secondaryActionBtn}
+                          onPress={handleRestorePurchases}
+                          disabled={loading || restoring}
+                          activeOpacity={0.75}
+                          accessibilityRole="button"
+                        >
+                          {restoring ? (
+                            <ActivityIndicator color={colors.primary} size="small" />
+                          ) : (
+                            <Text style={styles.secondaryActionBtnText}>
+                              Restore Google Play Purchases
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={styles.secondaryActionBtn}
+                          onPress={handleManageSubscription}
+                          disabled={managing}
+                          activeOpacity={0.75}
+                          accessibilityRole="button"
+                        >
+                          {managing ? (
+                            <ActivityIndicator color={colors.primary} size="small" />
+                          ) : (
+                            <Text style={styles.secondaryActionBtnText}>
+                              Manage Subscription
+                            </Text>
+                          )}
+                        </TouchableOpacity>
                       </View>
-                    )
+                    </>
                   ) : (
                     <View style={styles.proActiveBox}>
-                      <CheckIcon size={20} color="#4ADE80" />
+                      <CheckIcon size={20} color={colors.primary} />
                       <Text style={styles.proActiveText}>Pro Membership Active</Text>
+                    </View>
+                  )}
+
+                  {/* Account Compliance Actions (Sign Out & Delete Account) */}
+                  {(hardWall || typeof onSignOut === 'function' || typeof onDeleteAccount === 'function') && (
+                    <View style={styles.accountComplianceSection}>
+                      {typeof onSignOut === 'function' && (
+                        <TouchableOpacity
+                          style={styles.signOutBtn}
+                          onPress={onSignOut}
+                          disabled={loading || restoring || deletingAccount}
+                          activeOpacity={0.75}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.signOutBtnText}>
+                            Sign Out / Switch Account
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {(hardWall || typeof onDeleteAccount === 'function' || typeof onSignOut === 'function') && (
+                        <TouchableOpacity
+                          style={styles.deleteAccountBtn}
+                          onPress={() => setDeleteAccountModalOpen(true)}
+                          disabled={loading || restoring || deletingAccount}
+                          activeOpacity={0.75}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.deleteAccountBtnText}>
+                            Delete Account
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </View>
@@ -546,7 +1112,27 @@ export default function ProUpgradeModal({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* In-App Razorpay Checkout WebView Modal */}
+      {/* Account Deletion Two-Factor Confirmation Modal */}
+      <SafeActionModal
+        visible={deleteAccountModalOpen}
+        onClose={() => setDeleteAccountModalOpen(false)}
+        onConfirm={handleConfirmDeleteAccount}
+        title="Delete CoreControl Account"
+        description="This permanently erases your account, profile, meal logs, weight history, and subscription records."
+        itemizedWarnings={[
+          'All logged meals, photos, and nutrition history',
+          'All weight logs, streak records, and AI meal plans',
+          'Your CoreControl account authentication identity',
+        ]}
+        requiredKeyword="DELETE"
+        confirmButtonText="Delete Account Permanently"
+        requiresEmail={Boolean(effectiveEmail)}
+        requiresPassword={false}
+        userEmail={effectiveEmail}
+        loading={deletingAccount}
+      />
+
+      {/* In-App Razorpay Checkout WebView Modal (preserved for compatibility) */}
       <RazorpayCheckoutModal
         visible={checkoutVisible}
         orderData={activeOrderData}
@@ -570,10 +1156,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
   },
+  overlayHardWall: {
+    padding: 0,
+    backgroundColor: colors.background || '#FAF7F2',
+  },
   modalCard: {
     width: '100%',
     maxWidth: 420,
-    maxHeight: '90%',
+    maxHeight: '92%',
     backgroundColor: colors.surface || '#FFFFFF',
     borderRadius: 20,
     padding: 20,
@@ -592,14 +1182,31 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  modalCardHardWall: {
+    flex: 1,
+    width: '100%',
+    maxWidth: '100%',
+    maxHeight: '100%',
+    borderRadius: 0,
+    borderWidth: 0,
+    backgroundColor: colors.background || '#FAF7F2',
+    ...Platform.select({
+      ios: {
+        shadowOpacity: 0,
+      },
+      android: {
+        elevation: 0,
+      },
+    }),
+  },
   closeBtn: {
     position: 'absolute',
     top: 14,
     right: 14,
     zIndex: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.surfaceElevated || '#F4EFEA',
     justifyContent: 'center',
     alignItems: 'center',
@@ -607,11 +1214,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border || '#E8E2D8',
   },
   scrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 24,
   },
   header: {
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 16,
   },
   crownCircle: {
@@ -625,25 +1232,40 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.primary || '#2E6B34',
   },
+  trialEndedPill: {
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderWidth: 1,
+    borderColor: colors.danger || '#D95D4E',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  trialEndedPillText: {
+    color: colors.dangerText || '#C04537',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
   title: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     color: colors.textPrimary || '#1A241A',
     textAlign: 'center',
     marginBottom: 6,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.textSecondary || '#667766',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     paddingHorizontal: 8,
   },
   errorBanner: {
     backgroundColor: colors.dangerSubtle || '#FCEBE8',
-    borderRadius: 10,
-    padding: 10,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(217, 93, 78, 0.35)',
@@ -652,13 +1274,14 @@ const styles = StyleSheet.create({
     color: colors.dangerText || '#C04537',
     fontSize: 12,
     textAlign: 'center',
+    lineHeight: 17,
   },
   featuresList: {
     gap: 12,
     marginBottom: 18,
-    backgroundColor: colors.surfaceElevated || '#F4EFEA',
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: colors.border || '#E8E2D8',
   },
@@ -668,9 +1291,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   featureIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: colors.primaryLight || '#EDF4E8',
     justifyContent: 'center',
     alignItems: 'center',
@@ -686,72 +1309,120 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   featureDesc: {
-    fontSize: 11,
-    color: colors.textSecondary || '#667766',
-    lineHeight: 15,
-  },
-  earlyBirdSection: {
-    gap: 12,
-    marginBottom: 18,
-  },
-  earlyBirdBanner: {
-    backgroundColor: colors.surfaceElevated || '#F4EFEA',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border || '#E8E2D8',
-  },
-  earlyBirdHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  earlyBirdBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primaryLight || '#EDF4E8',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
-  },
-  earlyBirdBadgeText: {
-    color: colors.primary || '#2E6B34',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  earlyBirdTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary || '#1A241A',
-    marginBottom: 4,
-  },
-  earlyBirdDesc: {
     fontSize: 12,
     color: colors.textSecondary || '#667766',
     lineHeight: 17,
   },
-  quickFillBtn: {
+  plansSection: {
+    gap: 10,
+    marginBottom: 18,
+  },
+  plansSectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary || '#1A241A',
+    marginBottom: 2,
+  },
+  planCard: {
+    minHeight: 76,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border || '#E8E2D8',
+  },
+  planCardSelected: {
+    borderColor: colors.primary || '#2E6B34',
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+  },
+  planCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  planTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  planName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary || '#1A241A',
+  },
+  bestValueBadge: {
+    backgroundColor: colors.primary || '#2E6B34',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  bestValueBadgeText: {
+    color: colors.textOnPrimary || '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  radioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: colors.borderHover || '#D2C9BB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface || '#FFFFFF',
+  },
+  radioOuterSelected: {
+    borderColor: colors.primary || '#2E6B34',
+  },
+  radioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.primary || '#2E6B34',
+  },
+  planPrice: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.primary || '#2E6B34',
+    marginBottom: 2,
+  },
+  planSubtext: {
+    fontSize: 12,
+    color: colors.textSecondary || '#667766',
+  },
+  offerBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  offerBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary || '#2E6B34',
+  },
+  promoWrapper: {
+    marginTop: 4,
+  },
+  promoToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.surface || '#FFFFFF',
-    borderWidth: 1,
-    borderColor: colors.primary || '#2E6B34',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginTop: 12,
+    gap: 6,
+    minHeight: 48,
+    paddingVertical: 8,
   },
-  quickFillBtnText: {
-    color: colors.primary || '#2E6B34',
+  promoToggleText: {
     fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    fontWeight: '600',
+    color: colors.primary || '#2E6B34',
   },
   couponSection: {
     backgroundColor: colors.surfaceElevated || '#F4EFEA',
@@ -761,23 +1432,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border || '#E8E2D8',
     gap: 8,
   },
-  couponHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  couponLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary || '#667766',
-  },
   couponInputRow: {
     flexDirection: 'row',
     gap: 8,
   },
   couponInput: {
     flex: 1,
-    height: 44,
+    minHeight: 48,
     backgroundColor: colors.surface || '#FFFFFF',
     borderWidth: 1,
     borderColor: colors.border || '#E8E2D8',
@@ -791,7 +1452,7 @@ const styles = StyleSheet.create({
   applyCouponBtn: {
     backgroundColor: colors.primary || '#2E6B34',
     paddingHorizontal: 16,
-    height: 44,
+    minHeight: 48,
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
@@ -832,21 +1493,23 @@ const styles = StyleSheet.create({
   },
   removeCouponText: {
     color: colors.dangerText || '#C04537',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   couponErrorText: {
     color: colors.dangerText || '#C04537',
-    fontSize: 11,
+    fontSize: 12,
   },
   actionSection: {
-    gap: 8,
+    gap: 10,
   },
   upgradeBtn: {
+    minHeight: 52,
     backgroundColor: colors.primary || '#2E6B34',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: colors.primary || '#2E6B34',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
@@ -855,12 +1518,10 @@ const styles = StyleSheet.create({
   },
   freeClaimBtn: {
     backgroundColor: colors.primary || '#2E6B34',
-    shadowColor: colors.primary || '#2E6B34',
-    elevation: 4,
   },
-  couponOnlyNoticeBox: {
+  playUnavailableBox: {
     backgroundColor: colors.surfaceElevated || '#F4EFEA',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border || '#E8E2D8',
     paddingVertical: 14,
@@ -868,7 +1529,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  couponOnlyNoticeText: {
+  playUnavailableTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary || '#1A241A',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  playUnavailableText: {
     fontSize: 12,
     color: colors.textSecondary || '#667766',
     textAlign: 'center',
@@ -880,9 +1548,65 @@ const styles = StyleSheet.create({
   },
   upgradeBtnText: {
     color: colors.textOnPrimary || '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  secondaryActionsBlock: {
+    gap: 8,
+    marginTop: 4,
+  },
+  secondaryActionBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    backgroundColor: colors.surface || '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  secondaryActionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary || '#2E6B34',
+  },
+  accountComplianceSection: {
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border || '#E8E2D8',
+    gap: 8,
+  },
+  signOutBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  signOutBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary || '#1A241A',
+  },
+  deleteAccountBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(217, 93, 78, 0.35)',
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  deleteAccountBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.dangerText || '#C04537',
   },
   proActiveBox: {
     flexDirection: 'row',

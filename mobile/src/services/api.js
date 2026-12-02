@@ -88,6 +88,66 @@ async function getToken() {
   }
 }
 
+const trialExpiredListeners = new Set();
+
+export function setOnTrialExpiredHandler(fn) {
+  if (fn === null) {
+    trialExpiredListeners.clear();
+    return () => {};
+  }
+  if (typeof fn !== 'function') {
+    return () => {};
+  }
+  trialExpiredListeners.add(fn);
+  return () => {
+    trialExpiredListeners.delete(fn);
+  };
+}
+
+async function handleNonOkResponse(res, { requireAuth = true, endpoint = '' } = {}) {
+  if (res.status === 401) {
+    await AsyncStorage.removeItem('fitscan_token');
+    await AsyncStorage.removeItem('fitscan_user');
+    const authErr = new Error('Session expired. Please log in again.');
+    authErr.status = 401;
+    throw authErr;
+  }
+
+  const errorData = await res.json().catch(() => ({ detail: 'Something went wrong' }));
+  const message =
+    typeof errorData.detail === 'string'
+      ? errorData.detail
+      : errorData.detail?.message || `HTTP ${res.status}`;
+  const err = new Error(message);
+  err.status = res.status;
+  err.data = errorData;
+  err.code = (typeof errorData.detail === 'object' && errorData.detail?.code) || errorData.code || null;
+
+  if (
+    requireAuth &&
+    endpoint !== '/subscription/status' &&
+    (res.status === 402 || err.code === 'TRIAL_EXPIRED')
+  ) {
+    for (const listener of trialExpiredListeners) {
+      try {
+        listener({
+          status: res.status,
+          code: err.code || 'TRIAL_EXPIRED',
+          endpoint,
+          error: err,
+          detail: errorData?.detail,
+        });
+      } catch (handlerErr) {
+        if (ENABLE_API_LOGGING) {
+          console.warn('[Mobile API] Trial expired handler error:', handlerErr);
+        }
+      }
+    }
+  }
+
+  throw err;
+}
+
 async function request(endpoint, options = {}, requireAuth = true) {
   const url = `${API_BASE_URL}${endpoint}`;
   const headers = {
@@ -105,23 +165,8 @@ async function request(endpoint, options = {}, requireAuth = true) {
   const timeoutMs = options.timeoutMs || REQUEST_TIMEOUT_MS;
   const res = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
 
-  if (res.status === 401) {
-    await AsyncStorage.removeItem('fitscan_token');
-    await AsyncStorage.removeItem('fitscan_user');
-    throw new Error('Session expired. Please log in again.');
-  }
-
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({ detail: 'Something went wrong' }));
-    const message =
-      typeof errorData.detail === 'string'
-        ? errorData.detail
-        : errorData.detail?.message || `HTTP ${res.status}`;
-    const err = new Error(message);
-    err.status = res.status;
-    err.data = errorData;
-    err.code = (typeof errorData.detail === 'object' && errorData.detail?.code) || errorData.code || null;
-    throw err;
+    await handleNonOkResponse(res, { requireAuth, endpoint });
   }
 
   if (res.status === 204) return null;
@@ -263,23 +308,11 @@ export async function scanMealImage(imageUri, rawInput = '', mealType = 'lunch',
     body: formData,
   }, SCAN_REQUEST_TIMEOUT_MS);
 
-  if (res.status === 401) {
-    await AsyncStorage.removeItem('fitscan_token');
-    await AsyncStorage.removeItem('fitscan_user');
-    throw new Error('Session expired. Please log in again.');
-  }
-
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({ detail: 'Something went wrong' }));
-    const message =
-      typeof errorData.detail === 'string'
-        ? errorData.detail
-        : errorData.detail?.message || `HTTP ${res.status}`;
-    const err = new Error(message);
-    err.status = res.status;
-    err.data = errorData;
-    err.code = (typeof errorData.detail === 'object' && errorData.detail?.code) || errorData.code || null;
-    throw err;
+    await handleNonOkResponse(res, {
+      requireAuth: true,
+      endpoint: '/meals/scan-image',
+    });
   }
 
   return res.json();
@@ -466,6 +499,34 @@ export async function verifyPaymentSignature(payload) {
   return request('/payments/razorpay/verify-payment', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+// --- Google Play Billing ---
+export async function verifyGooglePlayPurchase(payload = {}) {
+  const productId = payload?.product_id ?? payload?.productId ?? null;
+  const purchaseToken = payload?.purchase_token ?? payload?.purchaseToken ?? null;
+  const basePlanId = payload?.base_plan_id ?? payload?.basePlanId ?? null;
+  const orderId = payload?.order_id ?? payload?.orderId ?? null;
+  const packageName = payload?.package_name ?? payload?.packageName ?? null;
+
+  const body = {
+    product_id: productId,
+    purchase_token: purchaseToken,
+  };
+  if (basePlanId) {
+    body.base_plan_id = basePlanId;
+  }
+  if (orderId) {
+    body.order_id = orderId;
+  }
+  if (packageName) {
+    body.package_name = packageName;
+  }
+
+  return request('/payments/google-play/verify', {
+    method: 'POST',
+    body: JSON.stringify(body),
   });
 }
 

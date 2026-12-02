@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -53,6 +53,18 @@ export function ToastProvider({ children }) {
   const translateY = useRef(new Animated.Value(-120)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timerRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   const hideToast = useCallback(() => {
     if (timerRef.current) {
@@ -71,7 +83,9 @@ export function ToastProvider({ children }) {
         useNativeDriver: true,
       }),
     ]).start(() => {
-      setToastConfig(null);
+      if (isMountedRef.current) {
+        setToastConfig(null);
+      }
     });
   }, [translateY, opacity]);
 
@@ -118,7 +132,10 @@ export function ToastProvider({ children }) {
       ]).start();
 
       timerRef.current = setTimeout(() => {
-        hideToast();
+        timerRef.current = null;
+        if (isMountedRef.current) {
+          hideToast();
+        }
       }, duration);
     },
     [translateY, opacity, hideToast]

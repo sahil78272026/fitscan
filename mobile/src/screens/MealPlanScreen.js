@@ -19,7 +19,6 @@ import MealDetailModal from '../components/MealDetailModal';
 import { getSettings, getDailySummary, logMeal, selectMealPlan, swapMealPlan } from '../services/api';
 import { estimateMealCost } from '../utils/mealCostEstimator';
 import { exportMealPlanPdf } from '../utils/mealPlanPdfGenerator';
-import ProUpgradeModal from '../components/ProUpgradeModal';
 import useSubscription from '../hooks/useSubscription';
 import { useToast } from '../context/ToastContext';
 import Svg, { Path } from 'react-native-svg';
@@ -70,13 +69,9 @@ const MEAL_TYPE_ICONS = {
 export default function MealPlanScreen({ navigation }) {
   const { showToast } = useToast();
   const {
-    isPro,
-    trialDaysRemaining,
-    hasAccess,
     refreshSubscription,
-    openPaywall,
-    closePaywall,
-    isPaywallOpen,
+    requireAccess,
+    handleApiError,
   } = useSubscription();
 
   const [userSettings, setUserSettings] = useState(null);
@@ -115,6 +110,7 @@ export default function MealPlanScreen({ navigation }) {
         setTodayMeals(summary.meals);
       }
     } catch (err) {
+      handleApiError(err);
       if (__DEV__) {
         console.warn('Error fetching meal plan:', err);
       }
@@ -122,7 +118,7 @@ export default function MealPlanScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
-  }, [todayStr]);
+  }, [todayStr, handleApiError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -172,9 +168,8 @@ export default function MealPlanScreen({ navigation }) {
 
   // 1-Tap Log Meal Action
   const handleLogMeal = async (meal) => {
-    if (!hasAccess) {
-      openPaywall('log_meal');
-      return;
+    if (!requireAccess('Upgrade to CoreControl Pro to log meals to your diary.')) {
+      return false;
     }
     if (!userSettings?.height_cm || !userSettings?.weight_kg) {
       Alert.alert(
@@ -185,7 +180,7 @@ export default function MealPlanScreen({ navigation }) {
           { text: 'Cancel', style: 'cancel' },
         ]
       );
-      return;
+      return false;
     }
     const mealTypeLower = (meal.meal_type || 'lunch').toLowerCase();
     try {
@@ -213,18 +208,22 @@ export default function MealPlanScreen({ navigation }) {
       if (activeMeal) {
         setActiveMeal(null);
       }
+      return true;
     } catch (err) {
-      if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-        openPaywall('log_meal');
-        return;
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
+        return false;
       }
       Alert.alert('Logging Failed', err.message || 'Unable to log meal to diary.');
+      return false;
     } finally {
       setLoggingMealType(null);
     }
   };
 
   const handleDownloadMealPlan = async () => {
+    if (!requireAccess('Upgrade to CoreControl Pro to export meal plans as PDF.')) {
+      return;
+    }
     if (!selectedPlan) {
       Alert.alert('No Plan', 'No active meal plan found to export.');
       return;
@@ -261,8 +260,7 @@ export default function MealPlanScreen({ navigation }) {
 
   const handleSwapMeals = useCallback(
     async (sourceIdx, targetIdx, { isDrag = false } = {}) => {
-      if (!hasAccess) {
-        openPaywall('swap_meals');
+      if (!requireAccess('Upgrade to CoreControl Pro to customize and swap meal slots.')) {
         return;
       }
       if (isSwapping || sourceIdx === targetIdx || !selectedPlan?.meals) return;
@@ -313,8 +311,7 @@ export default function MealPlanScreen({ navigation }) {
       } catch (err) {
         console.warn('Meal swap API error:', err);
         setUserSettings(prevSettings);
-        if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-          openPaywall('swap_meals');
+        if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to swap meal slots.')) {
           return;
         }
         Alert.alert('Swap Error', err.message || 'Failed to persist swapped meal plan.');
@@ -322,7 +319,7 @@ export default function MealPlanScreen({ navigation }) {
         setIsSwapping(false);
       }
     },
-    [hasAccess, isSwapping, openPaywall, selectedPlan, userSettings]
+    [requireAccess, handleApiError, isSwapping, selectedPlan, userSettings]
   );
 
   const updateHoverTarget = useCallback(
@@ -677,6 +674,9 @@ export default function MealPlanScreen({ navigation }) {
                           style={styles.swapAffordanceBtn}
                           onPress={(e) => {
                             e.stopPropagation?.();
+                            if (!requireAccess('Upgrade to CoreControl Pro to customize and swap meal slots.')) {
+                              return;
+                            }
                             setSwapSourceIndex(idx);
                           }}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -831,15 +831,6 @@ export default function MealPlanScreen({ navigation }) {
           </View>
         </View>
       </Modal>
-
-      {/* Monetization Paywall Modal */}
-      <ProUpgradeModal
-        visible={isPaywallOpen}
-        onClose={closePaywall}
-        daysRemaining={trialDaysRemaining}
-        currentTier={isPro ? 'pro' : 'free'}
-        onSuccess={refreshSubscription}
-      />
     </SafeAreaView>
   );
 }

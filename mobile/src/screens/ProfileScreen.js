@@ -26,14 +26,21 @@ import {
   getNotificationPreferences,
   updateNotificationPreferences,
   testDispatchNotification,
+  verifyGooglePlayPurchase,
 } from '../services/api';
+import {
+  isGooglePlayBillingAvailable,
+  restorePlayPurchases,
+  openPlaySubscriptionManagement,
+  PLAY_SUBSCRIPTION_SKUS,
+  getFriendlyBillingError,
+} from '../services/googlePlayBilling';
 import { scheduleLocalNotification } from '../services/notifications';
 import { auth, EmailAuthProvider, reauthenticateWithCredential, deleteUser } from '../services/firebase';
 import OnboardingModal from '../components/OnboardingModal';
 import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
 import ConfirmPlanChangeModal from '../components/ConfirmPlanChangeModal';
 import SafeActionModal from '../components/SafeActionModal';
-import ProUpgradeModal from '../components/ProUpgradeModal';
 import useSubscription from '../hooks/useSubscription';
 
 // Zero-Emoji Vector SVG Icons for Notifications & Settings
@@ -118,13 +125,20 @@ function CloseIcon({ size = 16, color = colors.textSecondary || '#667766' }) {
 export default function ProfileScreen({ navigation, user, onLogout }) {
   const {
     isPro,
-    trialDaysRemaining,
     isTrialActive,
+    isExpired,
     hasAccess,
+    daysRemaining,
+    hoursRemaining,
+    trialDaysRemaining,
+    subscriptionTier,
+    subscriptionStatus,
+    subscriptionExpiresAt,
+    trialEndsAt,
     refreshSubscription,
+    requireAccess,
+    handleApiError,
     openPaywall,
-    closePaywall,
-    isPaywallOpen,
   } = useSubscription(user);
 
   const [userSettings, setUserSettings] = useState(null);
@@ -134,6 +148,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [restoringPurchases, setRestoringPurchases] = useState(false);
+  const [managingSub, setManagingSub] = useState(false);
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
   const [resetDataModalOpen, setResetDataModalOpen] = useState(false);
   const [resetScope, setResetScope] = useState('all_logs');
@@ -310,8 +326,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   };
 
   const handleOpenPlanSelector = () => {
-    if (!hasAccess) {
-      openPaywall('meal_plan_rotation');
+    if (!requireAccess('Upgrade to CoreControl Pro to change your meal plan.')) {
       return;
     }
     if (userSettings && userSettings.can_change_plan === false && !isPro) {
@@ -332,8 +347,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   };
 
   const handleOpenWizard = () => {
-    if (!hasAccess) {
-      openPaywall('meal_plan_wizard');
+    if (!requireAccess('Upgrade to CoreControl Pro to customize your nutrition goals.')) {
       return;
     }
     setWizardOpen(true);
@@ -342,7 +356,72 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const handleWizardComplete = async (updatedSettings) => {
     setUserSettings(updatedSettings);
     setWizardOpen(false);
-    setPlanSelectorOpen(true);
+    if (hasAccess) {
+      setPlanSelectorOpen(true);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    if (managingSub) return;
+    setManagingSub(true);
+    try {
+      const sku =
+        subscriptionTier === 'annual' || subscriptionTier === 'pro_annual'
+          ? PLAY_SUBSCRIPTION_SKUS.annual
+          : PLAY_SUBSCRIPTION_SKUS.monthly;
+      const opened = await openPlaySubscriptionManagement(sku);
+      if (!opened) {
+        Alert.alert(
+          'Subscription Management',
+          'Unable to open Google Play Subscriptions automatically. Please open the Google Play Store app and select Payments & subscriptions.'
+        );
+      }
+    } catch (err) {
+      Alert.alert(
+        'Subscription Management',
+        'Unable to open Google Play subscription settings right now.'
+      );
+    } finally {
+      setManagingSub(false);
+    }
+  };
+
+  const handleRestorePurchases = async () => {
+    if (restoringPurchases) return;
+    if (!isGooglePlayBillingAvailable()) {
+      Alert.alert(
+        'Google Play Unavailable',
+        'Restoring Google Play purchases is only available on Android builds installed via Google Play.'
+      );
+      return;
+    }
+    setRestoringPurchases(true);
+    try {
+      const res = await restorePlayPurchases(verifyGooglePlayPurchase);
+      await refreshSubscription({ force: true });
+      if (res?.restored) {
+        Alert.alert(
+          'Purchases Restored',
+          'Your CoreControl Pro subscription has been restored.'
+        );
+      } else {
+        Alert.alert(
+          'No Active Subscription Found',
+          'No active Google Play subscription was found for this Google account.'
+        );
+      }
+    } catch (err) {
+      if (handleApiError(err)) return;
+      Alert.alert(
+        'Restore Failed',
+        getFriendlyBillingError(
+          err,
+          err?.message || 'Could not restore Google Play purchases.'
+        )
+      );
+    } finally {
+      setRestoringPurchases(false);
+    }
   };
 
   const handlePlanSelected = (updatedSettings) => {
@@ -455,6 +534,54 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const selectedPlanTitle =
     selectedPlan?.title || selectedPlan?.plan_name || selectedPlan?.name || (selectedPlan ? 'Active Meal Plan' : null);
 
+  const effectiveDays = Number(daysRemaining ?? trialDaysRemaining ?? 0);
+  const effectiveHours = Number(hoursRemaining ?? 0);
+  const shortTrialBadgeText =
+    effectiveDays > 0
+      ? `Free Trial: ${effectiveDays} day${effectiveDays === 1 ? '' : 's'} remaining`
+      : effectiveHours > 0
+        ? `Free Trial: ${effectiveHours} hour${effectiveHours === 1 ? '' : 's'} remaining`
+        : 'Free Trial: <1h remaining';
+
+  const trialCountdownDetail =
+    effectiveDays > 0
+      ? `${effectiveDays} day${effectiveDays === 1 ? '' : 's'} remaining (${effectiveHours}h left)`
+      : effectiveHours > 0
+        ? `${effectiveHours} hour${effectiveHours === 1 ? '' : 's'} remaining`
+        : 'Less than 1 hour remaining';
+
+  const formattedTierLabel = isPro
+    ? (subscriptionTier || 'PRO').toUpperCase()
+    : isTrialActive
+      ? 'FREE TRIAL'
+      : 'EXPIRED';
+
+  const formattedStatusLabel = isPro
+    ? subscriptionStatus === 'canceled_grace'
+      ? 'Canceled (Grace Period)'
+      : subscriptionStatus === 'active_coupon'
+        ? 'Promo Access Active'
+        : 'Google Play Active'
+    : isTrialActive
+      ? '7-Day Free Trial Active'
+      : isExpired
+        ? '7-Day Free Trial Expired'
+        : 'Membership Pending';
+
+  const formatMembershipDate = (isoStr) => {
+    if (!isoStr) return null;
+    const parsed = new Date(isoStr);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+  const formattedExpiryDate = formatMembershipDate(
+    isPro ? subscriptionExpiresAt : trialEndsAt
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       {/* Onboarding Wizard Modal */}
@@ -482,15 +609,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           setPlanSelectorOpen(false);
           setWizardOpen(true);
         }}
-      />
-
-      {/* Monetization Paywall Modal */}
-      <ProUpgradeModal
-        visible={isPaywallOpen}
-        onClose={closePaywall}
-        daysRemaining={trialDaysRemaining}
-        currentTier={isPro ? 'pro' : 'free'}
-        onSuccess={refreshSubscription}
       />
 
       {/* Navigation Header */}
@@ -552,7 +670,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                   {isPro
                     ? 'Pro Member'
                     : isTrialActive
-                    ? `Free Trial: ${trialDaysRemaining} day${trialDaysRemaining === 1 ? '' : 's'} remaining`
+                    ? shortTrialBadgeText
                     : 'Trial Expired'}
                 </Text>
               </View>
@@ -560,12 +678,119 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
               {!isPro && (
                 <TouchableOpacity
                   style={styles.upgradeBtnTrigger}
-                  onPress={() => openPaywall('profile_badge')}
+                  onPress={() =>
+                    openPaywall(
+                      'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
+                    )
+                  }
                   activeOpacity={0.8}
                 >
                   <Text style={styles.upgradeBtnTriggerText} maxFontSizeMultiplier={1.15}>Upgrade →</Text>
                 </TouchableOpacity>
               )}
+            </View>
+          </View>
+        </Card>
+
+        {/* Subscription & Billing Management Card */}
+        <Card variant="default" style={styles.billingCard}>
+          <View style={styles.billingHeaderRow}>
+            <View>
+              <Text style={styles.billingTitle}>Subscription & Billing</Text>
+              <Text style={styles.billingStatusLine}>{formattedStatusLabel}</Text>
+            </View>
+            <View
+              style={[
+                styles.billingTierPill,
+                isPro
+                  ? styles.billingTierPillPro
+                  : isTrialActive
+                    ? styles.billingTierPillTrial
+                    : styles.billingTierPillExpired,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.billingTierPillText,
+                  isPro
+                    ? styles.billingTierPillTextPro
+                    : isTrialActive
+                      ? styles.billingTierPillTextTrial
+                      : styles.billingTierPillTextExpired,
+                ]}
+              >
+                {formattedTierLabel}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.billingMetaBox}>
+            <View style={styles.billingMetaRow}>
+              <Text style={styles.billingMetaLabel}>Plan Status</Text>
+              <Text style={styles.billingMetaValue}>
+                {subscriptionStatus || (isPro ? 'active_paid' : isTrialActive ? 'trial_active' : 'trial_expired')}
+              </Text>
+            </View>
+            {isTrialActive && !isPro && (
+              <View style={styles.billingMetaRow}>
+                <Text style={styles.billingMetaLabel}>Trial Remaining</Text>
+                <Text style={styles.billingMetaValue}>{trialCountdownDetail}</Text>
+              </View>
+            )}
+            {formattedExpiryDate && (
+              <View style={styles.billingMetaRow}>
+                <Text style={styles.billingMetaLabel}>
+                  {isPro ? 'Renews / Expires' : 'Trial Ends'}
+                </Text>
+                <Text style={styles.billingMetaValue}>{formattedExpiryDate}</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.billingActionsColumn}>
+            {!isPro && (
+              <TouchableOpacity
+                style={styles.billingPrimaryBtn}
+                onPress={() =>
+                  openPaywall(
+                    'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
+                  )
+                }
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <Text style={styles.billingPrimaryBtnText}>Upgrade to Pro</Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.billingSecondaryRow}>
+              <TouchableOpacity
+                style={styles.billingSecondaryBtn}
+                onPress={handleManageSubscription}
+                disabled={managingSub}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+              >
+                {managingSub ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={styles.billingSecondaryBtnText}>Manage Subscription</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.billingSecondaryBtn}
+                onPress={handleRestorePurchases}
+                disabled={restoringPurchases}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+              >
+                {restoringPurchases ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={styles.billingSecondaryBtnText}>Restore Purchases</Text>
+                )}
+              </TouchableOpacity>
             </View>
           </View>
         </Card>
@@ -1950,6 +2175,124 @@ const styles = StyleSheet.create({
   },
   modalSaveBtn: {
     flex: 1,
+  },
+  billingCard: {
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+  },
+  billingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 12,
+  },
+  billingTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary || '#1A241A',
+  },
+  billingStatusLine: {
+    fontSize: 12,
+    color: colors.textSecondary || '#667766',
+    marginTop: 2,
+  },
+  billingTierPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  billingTierPillPro: {
+    backgroundColor: colors.primaryLight || '#EDF4E8',
+    borderColor: colors.primaryBorder || 'rgba(46, 107, 52, 0.22)',
+  },
+  billingTierPillTrial: {
+    backgroundColor: colors.infoSubtle || '#EBF3FA',
+    borderColor: colors.info || '#3B82C4',
+  },
+  billingTierPillExpired: {
+    backgroundColor: colors.dangerSubtle || '#FCEBE8',
+    borderColor: colors.danger || '#D95D4E',
+  },
+  billingTierPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  billingTierPillTextPro: {
+    color: colors.primary || '#2E6B34',
+  },
+  billingTierPillTextTrial: {
+    color: colors.info || '#3B82C4',
+  },
+  billingTierPillTextExpired: {
+    color: colors.dangerText || '#C04537',
+  },
+  billingMetaBox: {
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    gap: 8,
+    marginBottom: 12,
+  },
+  billingMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  billingMetaLabel: {
+    fontSize: 12,
+    color: colors.textSecondary || '#667766',
+    fontWeight: '500',
+  },
+  billingMetaValue: {
+    fontSize: 12,
+    color: colors.textPrimary || '#1A241A',
+    fontWeight: '700',
+  },
+  billingActionsColumn: {
+    gap: 8,
+  },
+  billingPrimaryBtn: {
+    minHeight: 48,
+    backgroundColor: colors.primary || '#2E6B34',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  billingPrimaryBtnText: {
+    color: colors.textOnPrimary || '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  billingSecondaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  billingSecondaryBtn: {
+    flex: 1,
+    minHeight: 48,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  billingSecondaryBtnText: {
+    color: colors.primary || '#2E6B34',
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });
 

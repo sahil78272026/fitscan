@@ -19,7 +19,6 @@ import { logMeal, scanMealImage, scanMealImageBase64, getSettings } from '../ser
 import { uploadMealImageToFirebase, auth } from '../services/firebase';
 import { ScreenHeader, Button } from '../components/ui';
 import { colors, spacing, typography, radius } from '../theme';
-import ProUpgradeModal from '../components/ProUpgradeModal';
 import OnboardingModal from '../components/OnboardingModal';
 import useSubscription from '../hooks/useSubscription';
 import { useToast } from '../context/ToastContext';
@@ -28,13 +27,8 @@ export default function ScanMealScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
   const {
-    isPro,
-    trialDaysRemaining,
-    hasAccess,
-    refreshSubscription,
-    openPaywall,
-    closePaywall,
-    isPaywallOpen,
+    requireAccess,
+    handleApiError,
   } = useSubscription();
 
   const [userSettings, setUserSettings] = useState(null);
@@ -101,8 +95,7 @@ export default function ScanMealScreen({ navigation, route }) {
   };
 
   const pickImage = async () => {
-    if (!hasAccess) {
-      openPaywall('scan_meal');
+    if (!requireAccess('Upgrade to CoreControl Pro to scan and log meals.')) {
       return;
     }
     if (!hasGoals) {
@@ -146,8 +139,7 @@ export default function ScanMealScreen({ navigation, route }) {
   };
 
   const takePhoto = async () => {
-    if (!hasAccess) {
-      openPaywall('scan_meal');
+    if (!requireAccess('Upgrade to CoreControl Pro to scan and log meals.')) {
       return;
     }
     if (!hasGoals) {
@@ -190,8 +182,7 @@ export default function ScanMealScreen({ navigation, route }) {
   };
 
   const handleLogMeal = async () => {
-    if (!hasAccess) {
-      openPaywall('scan_meal');
+    if (!requireAccess('Upgrade to CoreControl Pro to scan and log meals.')) {
       return;
     }
     if (!hasGoals) {
@@ -281,8 +272,7 @@ export default function ScanMealScreen({ navigation, route }) {
       });
       navigation.goBack();
     } catch (err) {
-      if (err.status === 402 || err.code === 'TRIAL_EXPIRED') {
-        openPaywall('scan_meal');
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to scan and log meals.')) {
         return;
       }
       if (Platform.OS === 'web') {
@@ -405,15 +395,6 @@ export default function ScanMealScreen({ navigation, route }) {
           setUserSettings(updated);
           setGoalModalOpen(false);
         }}
-      />
-
-      {/* Monetization Paywall Modal */}
-      <ProUpgradeModal
-        visible={isPaywallOpen}
-        onClose={closePaywall}
-        daysRemaining={trialDaysRemaining}
-        currentTier={isPro ? 'pro' : 'free'}
-        onSuccess={refreshSubscription}
       />
     </View>
   );

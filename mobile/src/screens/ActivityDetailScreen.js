@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import CalendarGrid from '../components/CalendarGrid';
 import { getDailySummary, getCalendarMonth } from '../services/api';
+import useSubscription from '../hooks/useSubscription';
 import { colors } from '../theme';
 import {
   formatDateKey,
@@ -46,6 +47,7 @@ function formatYValue(num) {
 }
 
 export default function ActivityDetailScreen({ navigation, route }) {
+  const { hasAccess, handleApiError, openUpgradeModal } = useSubscription();
   const initialDateStr = route.params?.selectedDate;
   const initialSummary = route.params?.summary;
   const initialCalendarData = route.params?.calendarData;
@@ -171,12 +173,14 @@ export default function ActivityDetailScreen({ navigation, route }) {
       .then((data) => {
         if (isMounted) setSummary(data);
       })
-      .catch(() => {});
+      .catch((err) => {
+        handleApiError(err);
+      });
 
     return () => {
       isMounted = false;
     };
-  }, [currentDate, dateStr]);
+  }, [currentDate, dateStr, handleApiError]);
 
   // Dynamically fetch calendar month whenever month changes
   useEffect(() => {
@@ -192,11 +196,13 @@ export default function ActivityDetailScreen({ navigation, route }) {
       .then((data) => {
         if (isMounted && data) setCalendarData(data);
       })
-      .catch(() => {});
+      .catch((err) => {
+        handleApiError(err);
+      });
     return () => {
       isMounted = false;
     };
-  }, [curYear, curMonth]);
+  }, [curYear, curMonth, handleApiError]);
 
 
   // Period navigation
@@ -926,6 +932,27 @@ export default function ActivityDetailScreen({ navigation, route }) {
 
       {/* Locked Header: Tab Switcher + Date Navigation */}
       <View style={styles.lockedHeaderContainer}>
+        {!hasAccess && (
+          <View style={styles.upgradeBanner}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.upgradeBannerTitle}>CoreControl Pro</Text>
+              <Text style={styles.upgradeBannerSub}>
+                Upgrade to unlock full meal logging and nutrition insights.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.upgradeBannerBtn}
+              onPress={() =>
+                openUpgradeModal(
+                  'Upgrade to CoreControl Pro to unlock full meal logging and nutrition insights.'
+                )
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.upgradeBannerBtnText}>Upgrade to Pro</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {/* Day / Week / Month Tab Switcher */}
         <View style={styles.tabBar}>
           {periodOrder.map((p, idx) => {
@@ -1830,5 +1857,39 @@ const styles = StyleSheet.create({
   macroBarFill: {
     height: '100%',
     borderRadius: 3,
+  },
+  upgradeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.primaryLight,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.primaryBorder,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  upgradeBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  upgradeBannerSub: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  upgradeBannerBtn: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  upgradeBannerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textOnPrimary,
   },
 });

@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     RAZORPAY_MOCK_MODE: bool = False
     RAZORPAY_CURRENCY: str = "INR"
 
+    # Google Play Billing (Direct Androidpublisher v3 + Cloud Pub/Sub RTDN)
+    GOOGLE_PLAY_PACKAGE_NAME: str = "com.fitscan.wellness"
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: str = ""
+    GOOGLE_PLAY_MOCK_MODE: bool = False
+    GOOGLE_PLAY_RTDN_TOKEN: str = ""
+
     # Misc
     LOG_LEVEL: str = "INFO"
 
@@ -71,7 +77,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
-        if self.APP_ENV == "production":
+        if (self.APP_ENV or "").strip().lower() == "production":
             normalized_level = (self.LOG_LEVEL or "").upper()
             if normalized_level not in ("INFO", "WARNING"):
                 raise ValueError(
@@ -96,6 +102,9 @@ class Settings(BaseSettings):
 
             if self.RAZORPAY_MOCK_MODE:
                 raise ValueError("In production (APP_ENV='production'), RAZORPAY_MOCK_MODE cannot be True.")
+
+            if self.GOOGLE_PLAY_MOCK_MODE:
+                raise ValueError("In production (APP_ENV='production'), GOOGLE_PLAY_MOCK_MODE cannot be True.")
 
             clean_rp_key = (self.RAZORPAY_KEY_ID or "").strip()
             if not clean_rp_key or clean_rp_key.startswith("rzp_test_replace"):

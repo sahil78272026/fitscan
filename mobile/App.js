@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useMemo, createContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, View, StyleSheet, Text, Image, Platform } from 'react-native';
+import { ActivityIndicator, Alert, View, StyleSheet, Text, Image, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -34,6 +34,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Circle, Line } from 'react-native-svg';
 import { ToastProvider } from './src/context/ToastContext';
+import { SubscriptionProvider } from './src/context/SubscriptionContext';
+import { useSubscription } from './src/hooks/useSubscription';
 import { auth } from './src/services/firebase';
 import { getMe, updateUserGoals, getSuggestedMealPlans, selectMealPlan } from './src/services/api';
 import { colors, typography, shadows } from './src/theme';
@@ -57,6 +59,7 @@ import ScanMealScreen from './src/screens/ScanMealScreen';
 import ActivityDetailScreen from './src/screens/ActivityDetailScreen';
 import StreakScreen from './src/screens/StreakScreen';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import ProUpgradeModal from './src/components/ProUpgradeModal';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -531,29 +534,9 @@ export default function App() {
       <SafeAreaProvider>
         <ToastProvider>
           <AuthContext.Provider value={authContextValue}>
-            <NavigationContainer ref={navigationRef}>
-              <StatusBar style="dark" />
-              <Stack.Navigator
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              >
-                {!user ? (
-                  <>
-                    <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
-                    <Stack.Screen name="Login" component={LoginScreenWrapper} />
-                  </>
-                ) : (
-                  <>
-                    <Stack.Screen name="MainApp" component={MainTabsWrapper} />
-                    <Stack.Screen name="Scan" component={ScanMealScreen} />
-                    <Stack.Screen name="ActivityDetail" component={ActivityDetailScreen} />
-                    <Stack.Screen name="Streak" component={StreakScreen} />
-                  </>
-                )}
-              </Stack.Navigator>
-            </NavigationContainer>
+            <SubscriptionProvider user={user}>
+              <AppContent user={user} />
+            </SubscriptionProvider>
           </AuthContext.Provider>
         </ToastProvider>
       </SafeAreaProvider>
@@ -561,7 +544,143 @@ export default function App() {
   );
 }
 
+function SubscriptionLoadingGate() {
+  return (
+    <View style={styles.subscriptionGateContainer}>
+      <StatusBar style="dark" />
+      <View style={styles.subscriptionGateCard}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.subscriptionGateTitle}>Verifying Membership</Text>
+        <Text style={styles.subscriptionGateSubtitle}>
+          Checking your CoreControl trial and subscription status...
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function AppContent({ user }) {
+  const { onLogout } = useContext(AuthContext);
+  const {
+    subResolved,
+    hasAccess,
+    isPro,
+    trialDaysRemaining,
+    trialHoursRemaining,
+    paywallReason,
+    isPaywallOpen,
+    closePaywall,
+    refreshSubscription,
+  } = useSubscription();
+
+  if (user && !subResolved) {
+    return <SubscriptionLoadingGate />;
+  }
+
+  if (user && subResolved && !hasAccess) {
+    return (
+      <View style={styles.hardPaywallRoot}>
+        <StatusBar style="dark" />
+        <ProUpgradeModal
+          visible={true}
+          hardWall={true}
+          onClose={() => {}}
+          currentTier={isPro ? 'pro' : 'free'}
+          daysRemaining={trialDaysRemaining}
+          hoursRemaining={trialHoursRemaining}
+          paywallReason={paywallReason}
+          user={user}
+          onSuccess={() => refreshSubscription({ force: true })}
+          onSignOut={onLogout}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <NavigationContainer ref={navigationRef}>
+        <StatusBar style="dark" />
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          {!user ? (
+            <>
+              <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
+              <Stack.Screen name="Login" component={LoginScreenWrapper} />
+            </>
+          ) : (
+            <>
+              <Stack.Screen name="MainApp" component={MainTabsWrapper} />
+              <Stack.Screen name="Scan" component={ScanMealScreen} />
+              <Stack.Screen name="ActivityDetail" component={ActivityDetailScreen} />
+              <Stack.Screen name="Streak" component={StreakScreen} />
+            </>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+
+      {user && subResolved && hasAccess && (
+        <ProUpgradeModal
+          visible={isPaywallOpen}
+          hardWall={false}
+          onClose={closePaywall}
+          currentTier={isPro ? 'pro' : 'free'}
+          daysRemaining={trialDaysRemaining}
+          hoursRemaining={trialHoursRemaining}
+          paywallReason={paywallReason}
+          user={user}
+          onSuccess={() => refreshSubscription({ force: true })}
+          onSignOut={onLogout}
+        />
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  hardPaywallRoot: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  subscriptionGateContainer: {
+    flex: 1,
+    backgroundColor: colors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  subscriptionGateCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    ...shadows.md,
+  },
+  subscriptionGateTitle: {
+    marginTop: 18,
+    fontSize: typography?.sizes?.lg || 20,
+    fontWeight: '700',
+    fontFamily: typography?.fontFamilyDisplay,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  subscriptionGateSubtitle: {
+    marginTop: 8,
+    fontSize: typography?.sizes?.sm || 13,
+    fontFamily: typography?.fontFamily,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
   tabIconCapsule: {
     width: 40,
     height: 28,
