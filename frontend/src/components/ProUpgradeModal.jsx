@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
   validateCoupon,
@@ -116,12 +116,29 @@ function ClockIcon({ size = 14 }) {
   );
 }
 
+function generateIdempotencyKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `fs_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`.slice(0, 128);
+}
+
+function getOrCreateAttemptKey(keyRef, scope) {
+  if (keyRef.current && keyRef.current.scope === scope) {
+    return keyRef.current.key;
+  }
+  const key = generateIdempotencyKey();
+  keyRef.current = { scope, key };
+  return key;
+}
+
 export default function ProUpgradeModal({
   isOpen,
   onClose,
   currentTier = "free",
   daysRemaining = 0,
   onSuccess,
+  showDirectCheckout = false,
 }) {
   const { user, token, login } = useAuth();
   const [billingCycle, setBillingCycle] = useState("annual"); // "annual" | "monthly"
@@ -132,6 +149,17 @@ export default function ProUpgradeModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successNotice, setSuccessNotice] = useState(null);
+
+  const applyCouponInFlightRef = useRef(false);
+  const redeemInFlightRef = useRef(false);
+  const paymentInFlightRef = useRef(false);
+  const verifyInFlightRef = useRef(false);
+  const completedRef = useRef(false);
+  const closeTimerRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const redeemAttemptRef = useRef(null);
+  const orderAttemptRef = useRef(null);
+  const verifyAttemptRef = useRef(null);
 
   const isPro = (currentTier || "free").toLowerCase() === "pro";
 
@@ -145,16 +173,73 @@ export default function ProUpgradeModal({
   const discountAmount = Math.round(basePrice * (discountPercent / 100));
   const payableAmount = isHundredPercent ? 0 : Math.max(0, basePrice - discountAmount);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    redeemAttemptRef.current = null;
+    orderAttemptRef.current = null;
+    if (!isOpen) {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      verifyAttemptRef.current = null;
+      applyCouponInFlightRef.current = false;
+      redeemInFlightRef.current = false;
+      paymentInFlightRef.current = false;
+      verifyInFlightRef.current = false;
+      completedRef.current = false;
+    }
+  }, [isOpen, planId, appliedCoupon?.code]);
+
+  const handleClose = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    redeemAttemptRef.current = null;
+    orderAttemptRef.current = null;
+    verifyAttemptRef.current = null;
+    applyCouponInFlightRef.current = false;
+    redeemInFlightRef.current = false;
+    paymentInFlightRef.current = false;
+    verifyInFlightRef.current = false;
+    completedRef.current = false;
+    onClose();
+  }, [onClose]);
+
   // Apply Coupon
   const handleApplyCoupon = useCallback(async (overrideCode = null) => {
+    if (
+      applyCouponInFlightRef.current ||
+      redeemInFlightRef.current ||
+      paymentInFlightRef.current ||
+      verifyInFlightRef.current ||
+      completedRef.current
+    ) {
+      return;
+    }
     const cleanCode = (typeof overrideCode === "string" ? overrideCode : couponCode).trim().toUpperCase();
     if (!cleanCode) return;
 
+    applyCouponInFlightRef.current = true;
     setValidatingCoupon(true);
     setCouponError(null);
     try {
       const result = await validateCoupon(cleanCode, billingCycle);
+      if (!isMountedRef.current) return;
       if (result.valid) {
+        redeemAttemptRef.current = null;
+        orderAttemptRef.current = null;
         setAppliedCoupon(result);
         setCouponCode(cleanCode);
         setError(null);
@@ -163,15 +248,24 @@ export default function ProUpgradeModal({
         setCouponError("This coupon code is not valid for this plan.");
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       setAppliedCoupon(null);
       setCouponError(err.message || "Invalid or expired coupon code.");
     } finally {
-      setValidatingCoupon(false);
+      applyCouponInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setValidatingCoupon(false);
+      }
     }
   }, [couponCode, billingCycle]);
 
   // Remove Applied Coupon
   const handleRemoveCoupon = useCallback(() => {
+    if (redeemInFlightRef.current || paymentInFlightRef.current || verifyInFlightRef.current) {
+      return;
+    }
+    redeemAttemptRef.current = null;
+    orderAttemptRef.current = null;
     setAppliedCoupon(null);
     setCouponCode("");
     setCouponError(null);
@@ -180,29 +274,64 @@ export default function ProUpgradeModal({
   // Instant 100% Coupon Redemption (Zero payment gateway involved!)
   const handleRedeemFreeAccess = useCallback(async () => {
     if (!appliedCoupon || !isHundredPercent) return;
+    if (redeemInFlightRef.current || paymentInFlightRef.current || completedRef.current) return;
+
+    redeemInFlightRef.current = true;
     setLoading(true);
     setError(null);
+    const idempotencyKey = getOrCreateAttemptKey(
+      redeemAttemptRef,
+      `${planId}:${appliedCoupon.code}`
+    );
     try {
-      const redeemResult = await redeemCoupon(appliedCoupon.code, billingCycle);
+      const redeemResult = await redeemCoupon(appliedCoupon.code, billingCycle, idempotencyKey);
+      if (!isMountedRef.current) return;
+      completedRef.current = true;
+      redeemAttemptRef.current = null;
       if (token && user) {
         login({ token, user: { ...user, subscription_tier: "pro" } });
       }
       setSuccessNotice("100% Free Pro Access Activated!");
       if (onSuccess) onSuccess(redeemResult);
-      setTimeout(() => {
-        onClose();
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        if (isMountedRef.current) {
+          handleClose();
+        }
       }, 1000);
     } catch (err) {
-      setError(err.message || "Failed to redeem free access coupon.");
+      if (err?.status === 409) {
+        redeemAttemptRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setError(err.message || "Failed to redeem free access coupon.");
+      }
     } finally {
-      setLoading(false);
+      redeemInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
-  }, [appliedCoupon, isHundredPercent, billingCycle, token, user, login, onSuccess, onClose]);
+  }, [appliedCoupon, isHundredPercent, planId, billingCycle, token, user, login, onSuccess, handleClose]);
 
   // Standard Razorpay Checkout Flow
   const handleRazorpayPayment = useCallback(async () => {
+    if (
+      paymentInFlightRef.current ||
+      verifyInFlightRef.current ||
+      redeemInFlightRef.current ||
+      completedRef.current
+    ) {
+      return;
+    }
+
+    paymentInFlightRef.current = true;
     setLoading(true);
     setError(null);
+    const orderScope = `${planId}:${appliedCoupon?.code || ""}`;
+    const orderIdempotencyKey = getOrCreateAttemptKey(orderAttemptRef, orderScope);
+
     try {
       // 1. Ensure dynamic Razorpay script is loaded safely
       const scriptLoaded = await loadRazorpayScript();
@@ -211,7 +340,11 @@ export default function ProUpgradeModal({
       }
 
       // 2. Create order on backend
-      const order = await createPaymentOrder(planId, appliedCoupon?.code || null);
+      const order = await createPaymentOrder(
+        planId,
+        appliedCoupon?.code || null,
+        orderIdempotencyKey
+      );
 
       // 3. Launch Razorpay modal
       const keyId = order.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
@@ -231,60 +364,110 @@ export default function ProUpgradeModal({
           color: "#E8A020",
         },
         handler: async function (response) {
+          if (verifyInFlightRef.current || completedRef.current) return;
+          verifyInFlightRef.current = true;
+          const verifyScope = `${response.razorpay_order_id || ""}:${response.razorpay_payment_id || ""}`;
+          const verifyIdempotencyKey = getOrCreateAttemptKey(verifyAttemptRef, verifyScope);
           try {
-            setLoading(true);
-            const verifyRes = await verifyPaymentSignature({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
+            if (isMountedRef.current) {
+              setLoading(true);
+            }
+            const verifyRes = await verifyPaymentSignature(
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              },
+              verifyIdempotencyKey
+            );
+            if (!isMountedRef.current) return;
 
             if (verifyRes.success) {
+              completedRef.current = true;
+              orderAttemptRef.current = null;
+              verifyAttemptRef.current = null;
               if (token && user) {
                 login({ token, user: { ...user, subscription_tier: "pro" } });
               }
               setSuccessNotice("Payment verified! Pro subscription activated.");
               if (onSuccess) onSuccess(verifyRes);
-              setTimeout(() => {
-                onClose();
+              if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+              closeTimerRef.current = setTimeout(() => {
+                closeTimerRef.current = null;
+                if (isMountedRef.current) {
+                  handleClose();
+                }
               }, 1200);
             } else {
               setError("Payment verification failed. Please contact support.");
             }
           } catch (verifyErr) {
-            setError(verifyErr.message || "Payment verification failed.");
+            if (verifyErr?.status === 409) {
+              verifyAttemptRef.current = null;
+            }
+            if (isMountedRef.current) {
+              setError(verifyErr.message || "Payment verification failed.");
+            }
           } finally {
-            setLoading(false);
+            verifyInFlightRef.current = false;
+            paymentInFlightRef.current = false;
+            if (isMountedRef.current) {
+              setLoading(false);
+            }
           }
         },
         modal: {
           ondismiss: function () {
-            setLoading(false);
+            if (verifyInFlightRef.current) {
+              return;
+            }
+            paymentInFlightRef.current = false;
+            if (!completedRef.current) {
+              orderAttemptRef.current = null;
+              verifyAttemptRef.current = null;
+            }
+            if (isMountedRef.current) {
+              setLoading(false);
+            }
           },
         },
       };
 
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", function (failResponse) {
-        setError(failResponse.error?.description || "Payment failed. Please try again.");
-        setLoading(false);
+        if (verifyInFlightRef.current) return;
+        paymentInFlightRef.current = false;
+        orderAttemptRef.current = null;
+        verifyAttemptRef.current = null;
+        if (isMountedRef.current) {
+          setError(failResponse.error?.description || "Payment failed. Please try again.");
+          setLoading(false);
+        }
       });
       rzp.open();
     } catch (err) {
-      setError(err.message || "Failed to initialize payment.");
-      setLoading(false);
+      if (err?.status === 409) {
+        orderAttemptRef.current = null;
+      }
+      paymentInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setError(err.message || "Failed to initialize payment.");
+        setLoading(false);
+      }
     }
-  }, [planId, appliedCoupon, billingCycle, user, token, login, onSuccess, onClose]);
+  }, [planId, appliedCoupon, billingCycle, user, token, login, onSuccess, handleClose]);
 
   if (!isOpen) return null;
 
+  const showPaidCheckout = !isHundredPercent && ((appliedCoupon && !isHundredPercent) || showDirectCheckout);
+
   return (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
+    <div className={styles.overlay} onClick={handleClose} role="dialog" aria-modal="true">
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           className={styles.closeBtn}
-          onClick={onClose}
+          onClick={handleClose}
           aria-label="Close modal"
         >
           ✕

@@ -80,6 +80,31 @@ export const setApiBaseUrl = (url) => {
 
 export const getApiBaseUrl = () => API_BASE_URL;
 
+export function createIdempotencyKey(prefix = 'fitscan') {
+  const safePrefix =
+    String(prefix || 'fitscan')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 32) || 'fitscan';
+  const uuid =
+    typeof globalThis?.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+  return `${safePrefix}_${uuid}`.slice(0, 128);
+}
+
+function resolveIdempotencyKey(optionsOrKey, prefix) {
+  let candidate = null;
+  if (typeof optionsOrKey === 'string') {
+    candidate = optionsOrKey;
+  } else if (optionsOrKey && typeof optionsOrKey === 'object') {
+    candidate = optionsOrKey.idempotencyKey ?? optionsOrKey.idempotency_key ?? null;
+  }
+  if (typeof candidate === 'string' && candidate.trim().length > 0) {
+    return candidate.trim().slice(0, 128);
+  }
+  return createIdempotencyKey(prefix);
+}
+
 async function getToken() {
   try {
     return await AsyncStorage.getItem('fitscan_token');
@@ -322,6 +347,13 @@ export async function deleteMeal(mealId) {
   return request(`/meals/${mealId}`, { method: 'DELETE' });
 }
 
+export async function updateFoodItemPortion(mealId, itemId, quantity) {
+  return request(`/meals/${mealId}/items/${itemId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ quantity }),
+  });
+}
+
 export async function getMealRecommendations() {
   return request('/meals/recommendations');
 }
@@ -472,9 +504,13 @@ export async function validateCoupon(code, planType = 'annual') {
   });
 }
 
-export async function redeemCoupon(code, planType = 'annual') {
+export async function redeemCoupon(code, planType = 'annual', optionsOrKey = null) {
+  const idempotencyKey = resolveIdempotencyKey(optionsOrKey, 'coupon');
   return request('/coupons/redeem', {
     method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
     body: JSON.stringify({ code, plan_type: planType }),
   });
 }
@@ -484,26 +520,46 @@ export async function getPricingPlans() {
   return request('/payments/plans');
 }
 
-export async function createPaymentOrder(planId, couponCode = null) {
+export async function createPaymentOrder(planId, couponCode = null, optionsOrKey = null) {
+  const idempotencyKey = resolveIdempotencyKey(optionsOrKey, 'order');
   const body = { plan_id: planId };
   if (couponCode) {
     body.coupon_code = couponCode;
   }
   return request('/payments/razorpay/create-order', {
     method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
     body: JSON.stringify(body),
   });
 }
 
-export async function verifyPaymentSignature(payload) {
+export async function verifyPaymentSignature(payload, optionsOrKey = null) {
+  const idempotencyKey = resolveIdempotencyKey(
+    optionsOrKey ?? payload?.idempotencyKey ?? payload?.idempotency_key,
+    'rzp_verify'
+  );
+  let bodyPayload = payload;
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const { idempotencyKey: _ik1, idempotency_key: _ik2, ...rest } = payload;
+    bodyPayload = rest;
+  }
   return request('/payments/razorpay/verify-payment', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(bodyPayload),
   });
 }
 
 // --- Google Play Billing ---
-export async function verifyGooglePlayPurchase(payload = {}) {
+export async function verifyGooglePlayPurchase(payload = {}, optionsOrKey = null) {
+  const idempotencyKey = resolveIdempotencyKey(
+    optionsOrKey ?? payload?.idempotencyKey ?? payload?.idempotency_key,
+    'gp_verify'
+  );
   const productId = payload?.product_id ?? payload?.productId ?? null;
   const purchaseToken = payload?.purchase_token ?? payload?.purchaseToken ?? null;
   const basePlanId = payload?.base_plan_id ?? payload?.basePlanId ?? null;
@@ -526,6 +582,9 @@ export async function verifyGooglePlayPurchase(payload = {}) {
 
   return request('/payments/google-play/verify', {
     method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
     body: JSON.stringify(body),
   });
 }

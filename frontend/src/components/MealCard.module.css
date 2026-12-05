@@ -216,11 +216,129 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+  margin-right: 0.75rem;
+}
+
+.foodNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
 }
 
 .foodName {
   font-size: 0.88rem;
   color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foodPortion {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.14);
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: none;
+}
+
+.foodPortionEditable {
+  cursor: pointer;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--color-accent-primary, #10b981);
+  transition: background 0.15s ease;
+}
+
+.foodPortionEditable:hover {
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.foodItemWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.portionEditor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: rgba(16, 185, 129, 0.07);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  border-radius: 0.5rem;
+}
+
+.portionQuickBtns {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.portionQuickBtn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.portionQuickBtn:hover {
+  border-color: rgba(16, 185, 129, 0.5);
+  color: var(--color-text-primary);
+}
+
+.portionInputRow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.portionInput {
+  width: 4rem;
+  padding: 0.22rem 0.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.portionUnit {
+  font-size: 0.74rem;
+  color: var(--color-text-secondary);
+}
+
+.portionSaveBtn {
+  background: var(--color-accent-primary, #10b981);
+  color: #0b0f17;
+  border: none;
+  border-radius: 0.35rem;
+  padding: 0.24rem 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.portionCancelBtn {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.35rem;
+  padding: 0.22rem 0.5rem;
+  font-size: 0.74rem;
+  cursor: pointer;
 }
 
 .foodMacros {

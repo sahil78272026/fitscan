@@ -6,14 +6,33 @@ import React, {
   useRef,
   useMemo,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  createIdempotencyKey,
   getSubscriptionStatus,
   setOnTrialExpiredHandler,
+  verifyGooglePlayPurchase,
 } from '../services/api';
+import {
+  ensurePlayConnection,
+  isGooglePlayBillingAvailable,
+  restorePlayPurchases,
+  subscribeToBillingIssues,
+  subscribeToPurchaseEvents,
+} from '../services/googlePlayBilling';
 
 const PAID_TIERS = new Set(['pro', 'premium', 'lifetime']);
+const INACTIVE_SUBSCRIPTION_STATUSES = new Set([
+  'expired',
+  'trial_expired',
+  'revoked',
+  'on_hold',
+  'paused',
+  'suspended',
+  'account_hold',
+]);
+const AUTO_RESTORE_THROTTLE_MS = 60_000;
 
 export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   subStatus: null,
@@ -23,6 +42,10 @@ export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   isTrialActive: false,
   isPro: false,
   isExpired: false,
+  isSuspended: false,
+  billingIssue: null,
+  canUsePlayBilling: false,
+  ownsPlayListeners: false,
   daysRemaining: 0,
   trialDaysRemaining: 0,
   hoursRemaining: 0,
@@ -32,6 +55,8 @@ export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   subscriptionExpiresAt: null,
   trialEndsAt: null,
   refreshSubscription: async () => null,
+  recoverPlayPurchases: async () => ({ restored: false, count: 0 }),
+  subscribePlayFeedback: () => () => {},
   requireAccess: () => false,
   showUpgradeModal: false,
   isPaywallOpen: false,
@@ -50,10 +75,19 @@ function isPaidStatus(status) {
   if (!status || typeof status !== 'object') {
     return false;
   }
+  const subStatusLower = status.subscription_status
+    ? String(status.subscription_status).toLowerCase()
+    : '';
+  if (subStatusLower && INACTIVE_SUBSCRIPTION_STATUSES.has(subStatusLower)) {
+    return false;
+  }
+  if (typeof status.has_active_subscription === 'boolean') {
+    return status.has_active_subscription;
+  }
   const tier = status.subscription_tier
     ? String(status.subscription_tier).toLowerCase()
     : '';
-  return Boolean(status.has_active_subscription || PAID_TIERS.has(tier));
+  return PAID_TIERS.has(tier);
 }
 
 async function reconcileCachedUserSubscription(data) {
@@ -91,12 +125,41 @@ export function SubscriptionProvider({ user = null, children }) {
   const [loading, setLoading] = useState(hasUser);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [paywallReason, setPaywallReason] = useState(null);
+  const [billingIssue, setBillingIssue] = useState(null);
+
+  const canUsePlayBilling =
+    Platform.OS === 'android' && isGooglePlayBillingAvailable();
 
   const activeUserIdRef = useRef(userId);
   activeUserIdRef.current = userId;
 
   const requestSeqRef = useRef(0);
   const inFlightRef = useRef(null);
+  const playFeedbackListenersRef = useRef(new Set());
+  const lastAutoRestoreAtRef = useRef(0);
+  const autoRestoreInFlightRef = useRef(null);
+  const appStateRef = useRef(AppState.currentState || 'active');
+  const isProRef = useRef(false);
+
+  const subscribePlayFeedback = useCallback((listener) => {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    playFeedbackListenersRef.current.add(listener);
+    return () => {
+      playFeedbackListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const emitPlayFeedback = useCallback((event) => {
+    for (const listener of playFeedbackListenersRef.current) {
+      try {
+        listener(event);
+      } catch (_err) {
+        // Ignore subscriber errors
+      }
+    }
+  }, []);
 
   const subResolved = Boolean(hasUser && resolvedUserId === userId);
 
@@ -168,14 +231,101 @@ export function SubscriptionProvider({ user = null, children }) {
     return task;
   }, []);
 
+  const recoverPlayPurchases = useCallback(
+    async ({ force = false, onlyUnacknowledged = undefined } = {}) => {
+      const targetUserId = activeUserIdRef.current;
+      if (
+        !canUsePlayBilling ||
+        targetUserId === null ||
+        targetUserId === undefined
+      ) {
+        return { restored: false, count: 0 };
+      }
+
+      if (autoRestoreInFlightRef.current) {
+        return autoRestoreInFlightRef.current;
+      }
+
+      const now = Date.now();
+      if (!force && now - lastAutoRestoreAtRef.current < AUTO_RESTORE_THROTTLE_MS) {
+        return { restored: false, count: 0, throttled: true };
+      }
+
+      lastAutoRestoreAtRef.current = now;
+      const useOnlyUnack =
+        typeof onlyUnacknowledged === 'boolean'
+          ? onlyUnacknowledged
+          : isProRef.current;
+
+      const task = (async () => {
+        try {
+          const res = await restorePlayPurchases(
+            (purchase) =>
+              verifyGooglePlayPurchase(
+                purchase,
+                createIdempotencyKey('gp_restore')
+              ),
+            { onlyUnacknowledged: useOnlyUnack }
+          );
+
+          if (activeUserIdRef.current !== targetUserId) {
+            return { restored: false, count: 0 };
+          }
+
+          if (res?.isSuspended) {
+            const suspendedIssue = res.suspendedPurchases?.[0] || {
+              isSuspended: true,
+              isSuspendedAndroid: true,
+            };
+            setBillingIssue(suspendedIssue);
+            await refreshSubscription({ force: true });
+            if (activeUserIdRef.current === targetUserId) {
+              emitPlayFeedback({
+                type: 'billing-issue',
+                purchase: suspendedIssue,
+              });
+            }
+          }
+
+          if (res?.restored) {
+            setBillingIssue(null);
+            await reconcileCachedUserSubscription({
+              has_active_subscription: true,
+              subscription_tier: res?.result?.subscription_tier || 'pro',
+            });
+            await refreshSubscription({ force: true });
+            if (activeUserIdRef.current === targetUserId) {
+              emitPlayFeedback({ type: 'restored', result: res });
+            }
+          }
+
+          return res || { restored: false, count: 0 };
+        } catch (_err) {
+          return { restored: false, count: 0 };
+        } finally {
+          if (autoRestoreInFlightRef.current === task) {
+            autoRestoreInFlightRef.current = null;
+          }
+        }
+      })();
+
+      autoRestoreInFlightRef.current = task;
+      return task;
+    },
+    [canUsePlayBilling, refreshSubscription, emitPlayFeedback]
+  );
+
   // Reset and fetch whenever authenticated user identity changes
   useEffect(() => {
     requestSeqRef.current += 1;
     inFlightRef.current = null;
+    lastAutoRestoreAtRef.current = 0;
+    autoRestoreInFlightRef.current = null;
     setSubStatus(null);
     setResolvedUserId(null);
     setShowUpgradeModal(false);
     setPaywallReason(null);
+    setBillingIssue(null);
 
     if (!hasUser) {
       setLoading(false);
@@ -184,7 +334,95 @@ export function SubscriptionProvider({ user = null, children }) {
 
     setLoading(true);
     void refreshSubscription({ force: true });
-  }, [hasUser, userId, refreshSubscription]);
+    if (canUsePlayBilling) {
+      void recoverPlayPurchases({ force: true, onlyUnacknowledged: false });
+    }
+  }, [hasUser, userId, canUsePlayBilling, refreshSubscription, recoverPlayPurchases]);
+
+  // App-root Google Play Billing purchase & billing-issue listeners
+  useEffect(() => {
+    if (!hasUser || !canUsePlayBilling) {
+      return undefined;
+    }
+
+    const mountedUserId = userId;
+    void ensurePlayConnection().catch(() => {});
+
+    const unsubPurchase = subscribeToPurchaseEvents({
+      verifyPurchase: (purchase) =>
+        verifyGooglePlayPurchase(purchase, createIdempotencyKey('gp_verify')),
+      onPurchased: async (normalized, verifyRes) => {
+        if (activeUserIdRef.current !== mountedUserId) {
+          return;
+        }
+        setBillingIssue(null);
+        await reconcileCachedUserSubscription({
+          has_active_subscription: true,
+          subscription_tier: verifyRes?.subscription_tier || 'pro',
+        });
+        await refreshSubscription({ force: true });
+        if (activeUserIdRef.current !== mountedUserId) {
+          return;
+        }
+        emitPlayFeedback({
+          type: 'purchased',
+          purchase: normalized,
+          verifyRes,
+        });
+      },
+      onPending: (pending) => {
+        if (activeUserIdRef.current !== mountedUserId) {
+          return;
+        }
+        if (pending?.isSuspended) {
+          setBillingIssue(pending);
+          void refreshSubscription({ force: true });
+          emitPlayFeedback({ type: 'billing-issue', purchase: pending });
+        } else {
+          emitPlayFeedback({ type: 'pending', purchase: pending });
+        }
+      },
+      onCancelled: (payload) => {
+        if (activeUserIdRef.current !== mountedUserId) {
+          return;
+        }
+        emitPlayFeedback({ type: 'cancelled', payload });
+      },
+      onError: (err) => {
+        if (activeUserIdRef.current !== mountedUserId) {
+          return;
+        }
+        emitPlayFeedback({ type: 'error', error: err });
+      },
+    });
+
+    const unsubBillingIssue = subscribeToBillingIssues((issue) => {
+      if (activeUserIdRef.current !== mountedUserId) {
+        return;
+      }
+      const normalizedIssue = issue || {
+        isSuspended: true,
+        isSuspendedAndroid: true,
+      };
+      setBillingIssue(normalizedIssue);
+      void refreshSubscription({ force: true });
+      emitPlayFeedback({
+        type: 'billing-issue',
+        purchase: normalizedIssue,
+      });
+    });
+
+    return () => {
+      unsubPurchase?.();
+      unsubBillingIssue?.();
+    };
+  }, [
+    hasUser,
+    userId,
+    canUsePlayBilling,
+    refreshSubscription,
+    emitPlayFeedback,
+  ]);
 
   // Global 402 TRIAL_EXPIRED listener from api.js
   useEffect(() => {
@@ -232,20 +470,25 @@ export function SubscriptionProvider({ user = null, children }) {
 
   // Refresh subscription state when returning to foreground
   useEffect(() => {
+    appStateRef.current = AppState.currentState || 'active';
     const subscription = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
       if (
         nextState === 'active' &&
+        prevState !== 'active' &&
         activeUserIdRef.current !== null &&
         activeUserIdRef.current !== undefined
       ) {
         void refreshSubscription({ force: true });
+        void recoverPlayPurchases({ force: false });
       }
     });
 
     return () => {
       subscription?.remove?.();
     };
-  }, [refreshSubscription]);
+  }, [refreshSubscription, recoverPlayPurchases]);
 
   const openUpgradeModal = useCallback((reason = null) => {
     setPaywallReason(reason);
@@ -258,6 +501,21 @@ export function SubscriptionProvider({ user = null, children }) {
   }, []);
 
   const isPro = Boolean(subResolved && isPaidStatus(subStatus));
+  isProRef.current = isPro;
+  const subStateLower = String(subStatus?.subscription_status || '').toLowerCase();
+  const isBackendSuspended =
+    Boolean(subStatus?.is_suspended) ||
+    subStateLower === 'on_hold' ||
+    subStateLower === 'account_hold' ||
+    subStateLower === 'suspended';
+  const isSuspended = Boolean(!isPro && (isBackendSuspended || billingIssue));
+
+  useEffect(() => {
+    if (isPro && billingIssue) {
+      setBillingIssue(null);
+    }
+  }, [isPro, billingIssue]);
+
   const isTrialActive = Boolean(
     subResolved && subStatus && !isPro && subStatus.is_trial_active
   );
@@ -319,6 +577,10 @@ export function SubscriptionProvider({ user = null, children }) {
       isTrialActive,
       isPro,
       isExpired,
+      isSuspended,
+      billingIssue,
+      canUsePlayBilling,
+      ownsPlayListeners: true,
       daysRemaining,
       trialDaysRemaining: daysRemaining,
       hoursRemaining,
@@ -328,6 +590,8 @@ export function SubscriptionProvider({ user = null, children }) {
       subscriptionExpiresAt,
       trialEndsAt,
       refreshSubscription,
+      recoverPlayPurchases,
+      subscribePlayFeedback,
       requireAccess,
       showUpgradeModal,
       isPaywallOpen: showUpgradeModal,
@@ -347,6 +611,9 @@ export function SubscriptionProvider({ user = null, children }) {
       isTrialActive,
       isPro,
       isExpired,
+      isSuspended,
+      billingIssue,
+      canUsePlayBilling,
       daysRemaining,
       hoursRemaining,
       subscriptionTier,
@@ -354,6 +621,8 @@ export function SubscriptionProvider({ user = null, children }) {
       subscriptionExpiresAt,
       trialEndsAt,
       refreshSubscription,
+      recoverPlayPurchases,
+      subscribePlayFeedback,
       requireAccess,
       showUpgradeModal,
       openUpgradeModal,

@@ -13,6 +13,7 @@ from app.models.user import User
 from app.schemas.meal import (
     MealCreate,
     MealUpdate,
+    FoodItemPortionUpdate,
     MealResponse,
     MealRecommendationResponse,
     ScanImageBase64Request,
@@ -20,6 +21,7 @@ from app.schemas.meal import (
 from app.services.meal_service import (
     create_meal,
     update_meal,
+    update_food_item_portion,
     get_meals_by_date,
     delete_meal,
     get_or_create_settings,
@@ -298,5 +300,32 @@ async def update_meal_endpoint(
         raise HTTPException(status_code=422, detail=str(e))
     if not updated_meal:
         raise HTTPException(status_code=404, detail="Meal not found")
+    return updated_meal
+
+
+@router.patch("/{meal_id}/items/{item_id}", response_model=MealResponse)
+async def update_meal_item_portion_endpoint(
+    meal_id: int,
+    item_id: int,
+    payload: FoodItemPortionUpdate,
+    current_user: User = Depends(require_active_subscription),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Update a food item's portion quantity and proportionally recalculate its
+    macros and the parent meal totals.
+    """
+    try:
+        updated_meal = await update_food_item_portion(
+            db=db,
+            user_id=current_user.id,
+            meal_id=meal_id,
+            item_id=item_id,
+            quantity=payload.quantity,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    if not updated_meal:
+        raise HTTPException(status_code=404, detail="Meal or food item not found")
     return updated_meal
 

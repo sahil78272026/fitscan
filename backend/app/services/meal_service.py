@@ -82,6 +82,63 @@ async def create_meal(
     return meal
 
 
+async def update_food_item_portion(
+    db: AsyncSession,
+    user_id: int,
+    meal_id: int,
+    item_id: int,
+    quantity: float,
+) -> Meal | None:
+    """
+    Update a single FoodItem's portion quantity and proportionally scale its
+    calories and macronutrients, then recompute the parent Meal totals.
+    """
+    if quantity <= 0:
+        raise ValueError("quantity must be greater than 0")
+
+    result = await db.execute(
+        select(Meal)
+        .where(Meal.id == meal_id, Meal.user_id == user_id)
+        .options(selectinload(Meal.food_items))
+    )
+    meal = result.scalar_one_or_none()
+    if not meal:
+        return None
+
+    target_item = next((item for item in meal.food_items if item.id == item_id), None)
+    if not target_item:
+        return None
+
+    old_qty = target_item.quantity if target_item.quantity and target_item.quantity > 0 else 1.0
+    ratio = quantity / old_qty
+
+    target_item.quantity = round(float(quantity), 2)
+    target_item.calories = max(0, int(round((target_item.calories or 0) * ratio)))
+    target_item.protein = round(max(0.0, float(target_item.protein or 0.0) * ratio), 1)
+    target_item.carbs = round(max(0.0, float(target_item.carbs or 0.0) * ratio), 1)
+    target_item.fat = round(max(0.0, float(target_item.fat or 0.0) * ratio), 1)
+
+    meal.total_calories = sum(int(i.calories or 0) for i in meal.food_items)
+    meal.total_protein = round(sum(float(i.protein or 0.0) for i in meal.food_items), 1)
+    meal.total_carbs = round(sum(float(i.carbs or 0.0) for i in meal.food_items), 1)
+    meal.total_fat = round(sum(float(i.fat or 0.0) for i in meal.food_items), 1)
+
+    await db.commit()
+    await db.refresh(meal, attribute_names=["food_items"])
+
+    try:
+        await cache_delete(
+            f"user:{user_id}:daily_summary:{meal.meal_date.isoformat()}",
+            f"user:{user_id}:recent_items",
+            f"user:{user_id}:calendar:{meal.meal_date.year}:{meal.meal_date.month}",
+            f"user:{user_id}:stats:adherence",
+        )
+    except Exception as exc:
+        logger.warning(f"Cache invalidation on update_food_item_portion failed: {exc}")
+
+    return meal
+
+
 async def get_meals_by_date(db: AsyncSession, user_id: int, target_date: date) -> list[Meal]:
     """Get all meals for a specific date with food items eagerly loaded."""
     result = await db.execute(

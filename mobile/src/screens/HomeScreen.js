@@ -22,6 +22,7 @@ import { useToast } from '../context/ToastContext';
 import { Card, Button, Badge } from '../components/ui';
 import MealDetailModal from '../components/MealDetailModal';
 import MealCard from '../components/MealCard';
+import { applyUpdatedMealToSummary } from '../utils/formatPortion';
 import DynamicGreetingHeader from '../components/DynamicGreetingHeader';
 import ContextualMilestoneCard from '../components/ContextualMilestoneCard';
 import { estimateMealCost } from '../utils/mealCostEstimator';
@@ -32,6 +33,7 @@ import {
   getMorningBriefing,
   logMeal,
   deleteMeal,
+  updateFoodItemPortion,
   getSettings,
   logWeight,
   getWeightHistory,
@@ -645,6 +647,22 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         },
       },
     ]);
+  };
+
+  const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to adjust meal portions.')) {
+      return;
+    }
+    try {
+      const updatedMeal = await updateFoodItemPortion(mealId, itemId, newQuantity);
+      setSummary((prev) => applyUpdatedMealToSummary(prev, updatedMeal));
+    } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to adjust meal portions.')) {
+        return;
+      }
+      Alert.alert('Update Failed', err.message || 'Could not update meal portion.');
+      throw err;
+    }
   };
 
   const handleQuickLogWeight = async () => {
@@ -1335,6 +1353,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 isToday={isToday}
                 onDelete={handleDeleteMeal}
                 onPreviewImage={setPreviewImage}
+                onUpdateItemPortion={handleUpdateItemPortion}
               />
             ))
           )}

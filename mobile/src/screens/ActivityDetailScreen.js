@@ -14,8 +14,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import CalendarGrid from '../components/CalendarGrid';
-import { getDailySummary, getCalendarMonth } from '../services/api';
+import PortionEditModal from '../components/PortionEditModal';
+import { getDailySummary, getCalendarMonth, updateFoodItemPortion } from '../services/api';
 import useSubscription from '../hooks/useSubscription';
 import { colors } from '../theme';
 import {
@@ -27,6 +29,7 @@ import {
   calculateMonthAggregates,
   safeNavigateDate,
 } from '../utils/stepMetrics';
+import { formatPortion, applyUpdatedMealToSummary } from '../utils/formatPortion';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -108,6 +111,53 @@ export default function ActivityDetailScreen({ navigation, route }) {
     }
     return list; // Preserves default order
   }, [summary?.meals, mealSortFilter]);
+
+  const [localMealImages, setLocalMealImages] = useState({});
+  const [editingPortion, setEditingPortion] = useState(null);
+
+  const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to adjust meal portions.')) {
+      return;
+    }
+    try {
+      const updatedMeal = await updateFoodItemPortion(mealId, itemId, newQuantity);
+      setSummary((prev) => applyUpdatedMealToSummary(prev, updatedMeal));
+    } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to adjust meal portions.')) {
+        return;
+      }
+      Alert.alert('Update Failed', err.message || 'Could not update meal portion.');
+      throw err;
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    const meals = Array.isArray(summary?.meals) ? summary.meals : [];
+    const missingIds = meals.filter((m) => !m?.image_url && m?.id).map((m) => m.id);
+    if (missingIds.length === 0) return;
+
+    const keys = missingIds.map((id) => `fitscan_local_meal_img_${id}`);
+    AsyncStorage.multiGet(keys)
+      .then((entries) => {
+        if (!isMounted) return;
+        const resolved = {};
+        entries.forEach(([key, val]) => {
+          if (val) {
+            const mealId = key.replace('fitscan_local_meal_img_', '');
+            resolved[mealId] = val;
+          }
+        });
+        if (Object.keys(resolved).length > 0) {
+          setLocalMealImages((prev) => ({ ...prev, ...resolved }));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [summary?.meals]);
 
   // Tab order & Horizontal Paging for buttery-smooth sliding
   const { width: windowWidth } = useWindowDimensions();
@@ -718,6 +768,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
               }
               const isExpanded = !!expandedMealIds[m.id];
               const hasItems = Array.isArray(m.food_items) && m.food_items.length > 0;
+              const activeImageUrl = m.image_url || localMealImages[m.id];
 
               return (
                 <TouchableOpacity
@@ -733,16 +784,16 @@ export default function ActivityDetailScreen({ navigation, route }) {
                   accessibilityLabel={`${m.raw_input || m.meal_type}, ${m.total_calories} kcal. Tap to ${isExpanded ? 'collapse' : 'expand'} details.`}
                 >
                   <View style={styles.activityCardHeaderRow}>
-                    {m.image_url ? (
+                    {activeImageUrl ? (
                       <TouchableOpacity
                         onPress={(e) => {
                           e.stopPropagation();
-                          setPreviewImage(m.image_url);
+                          setPreviewImage(activeImageUrl);
                         }}
                         activeOpacity={0.8}
                         style={styles.activityMealThumbContainer}
                       >
-                        <Image source={{ uri: m.image_url }} style={styles.activityMealThumb} resizeMode="cover" />
+                        <Image source={{ uri: activeImageUrl }} style={styles.activityMealThumb} resizeMode="cover" />
                         <View style={styles.activityMealThumbBadge}>
                           <Text style={styles.activityMealThumbBadgeText}>VIEW</Text>
                         </View>
@@ -768,13 +819,13 @@ export default function ActivityDetailScreen({ navigation, route }) {
                   {isExpanded && (
                     <View style={styles.expandedDetailsContainer}>
                       {/* Photo banner if meal image exists */}
-                      {m.image_url ? (
+                      {activeImageUrl ? (
                         <TouchableOpacity
-                          onPress={() => setPreviewImage(m.image_url)}
+                          onPress={() => setPreviewImage(activeImageUrl)}
                           activeOpacity={0.88}
                           style={styles.expandedImageBannerContainer}
                         >
-                          <Image source={{ uri: m.image_url }} style={styles.expandedImageBanner} resizeMode="cover" />
+                          <Image source={{ uri: activeImageUrl }} style={styles.expandedImageBanner} resizeMode="cover" />
                           <View style={styles.expandedImageOverlay}>
                             <Text style={styles.expandedImageOverlayText}>Tap to enlarge photo</Text>
                           </View>
@@ -812,20 +863,43 @@ export default function ActivityDetailScreen({ navigation, route }) {
                               {m.food_items.length} {m.food_items.length === 1 ? 'item' : 'items'}
                             </Text>
                           </View>
-                          {m.food_items.map((item, idx) => (
-                            <View key={item.id || idx} style={styles.expandedFoodItemRow}>
-                              <View style={styles.expandedFoodItemLeft}>
-                                <Text style={styles.expandedFoodItemName} numberOfLines={1}>
-                                  {item.quantity && item.quantity > 1 ? `${item.quantity}× ` : ''}
-                                  {item.name}
-                                </Text>
-                                <Text style={styles.expandedFoodItemMacros}>
-                                  P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
-                                </Text>
+                          {m.food_items.map((item, idx) => {
+                            const portionLabel = formatPortion(item.quantity, item.unit);
+                            return (
+                              <View key={item.id || idx} style={styles.expandedFoodItemRow}>
+                                <View style={styles.expandedFoodItemLeft}>
+                                  <View style={styles.expandedFoodItemNameRow}>
+                                    <Text style={styles.expandedFoodItemName} numberOfLines={1}>
+                                      {item.name}
+                                    </Text>
+                                    {portionLabel ? (
+                                      item.id ? (
+                                        <TouchableOpacity
+                                          onPress={() => setEditingPortion({ mealId: m.id, item })}
+                                          activeOpacity={0.7}
+                                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                          accessibilityRole="button"
+                                          accessibilityLabel={`Edit portion for ${item.name}`}
+                                        >
+                                          <Text style={[styles.expandedFoodItemPortion, styles.expandedFoodItemPortionEditable]} numberOfLines={1}>
+                                            {portionLabel} ✎
+                                          </Text>
+                                        </TouchableOpacity>
+                                      ) : (
+                                        <Text style={styles.expandedFoodItemPortion} numberOfLines={1}>
+                                          {portionLabel}
+                                        </Text>
+                                      )
+                                    ) : null}
+                                  </View>
+                                  <Text style={styles.expandedFoodItemMacros}>
+                                    P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
+                                  </Text>
+                                </View>
+                                <Text style={styles.expandedFoodItemCals}>{item.calories} kcal</Text>
                               </View>
-                              <Text style={styles.expandedFoodItemCals}>{item.calories} kcal</Text>
-                            </View>
-                          ))}
+                            );
+                          })}
                         </View>
                       ) : (
                         <View style={styles.singleItemNote}>
@@ -1079,6 +1153,13 @@ export default function ActivityDetailScreen({ navigation, route }) {
           )}
         </View>
       </Modal>
+      <PortionEditModal
+        visible={!!editingPortion}
+        mealId={editingPortion?.mealId}
+        item={editingPortion?.item}
+        onClose={() => setEditingPortion(null)}
+        onSave={handleUpdateItemPortion}
+      />
     </SafeAreaView>
   );
 }
@@ -1655,10 +1736,32 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
+  expandedFoodItemNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   expandedFoodItemName: {
+    flexShrink: 1,
     color: colors.textPrimary,
     fontSize: 12.5,
     fontWeight: '600',
+  },
+  expandedFoodItemPortion: {
+    flexShrink: 0,
+    color: colors.textSecondary,
+    fontSize: 10.5,
+    fontWeight: '600',
+    backgroundColor: 'rgba(148, 163, 184, 0.14)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  expandedFoodItemPortionEditable: {
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    color: colors.primary || '#10B981',
   },
   expandedFoodItemMacros: {
     color: colors.textSecondary,

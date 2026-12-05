@@ -24,6 +24,7 @@ import {
   logMeal,
   scanMealImage,
   deleteMeal,
+  updateFoodItemPortion,
   getCalendarMonth,
   getSettings,
   getAdherenceStats,
@@ -456,6 +457,21 @@ export default function Home() {
     }
   };
 
+  const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
+    try {
+      await updateFoodItemPortion(mealId, itemId, newQuantity);
+      await Promise.all([
+        fetchSummary(selectedDate),
+        fetchStats(),
+        fetchCalendar(calendarYear, calendarMonth),
+      ]);
+      showToast("Portion & macros updated");
+    } catch (err) {
+      showToast(err.message || "Failed to update portion", "error");
+      throw err;
+    }
+  };
+
   const handleTriggerMealLog = (mealType) => {
     if (!hasAccess) {
       openPaywall("log_meal");
@@ -715,7 +731,12 @@ export default function Home() {
               ) : (
                 <div className={styles.mealsList}>
                   {summary?.meals?.map((meal) => (
-                    <MealCard key={meal.id} meal={meal} onDelete={isToday ? handleDeleteMeal : null} />
+                    <MealCard
+                      key={meal.id}
+                      meal={meal}
+                      onDelete={isToday ? handleDeleteMeal : null}
+                      onUpdateItemPortion={isToday ? handleUpdateItemPortion : null}
+                    />
                   ))}
                 </div>
               )}

@@ -22,10 +22,43 @@ const RECOVERABLE_DISCONNECT_CODES = new Set([
   'init-connection',
 ]);
 
+const RECENT_PURCHASE_TTL_MS = 60_000;
+const MAX_RECENT_PURCHASE_TOKENS = 200;
+
 let expoIapCache = null;
 let expoIapLoadFailed = false;
 let isConnected = false;
 let connectPromise = null;
+const inFlightPurchaseTokens = new Map();
+const recentlyProcessedTokens = new Map();
+
+function pruneRecentlyProcessedTokens(now = Date.now()) {
+  for (const [token, ts] of recentlyProcessedTokens.entries()) {
+    if (now - ts >= RECENT_PURCHASE_TTL_MS) {
+      recentlyProcessedTokens.delete(token);
+    }
+  }
+  while (recentlyProcessedTokens.size > MAX_RECENT_PURCHASE_TOKENS) {
+    const oldestKey = recentlyProcessedTokens.keys().next().value;
+    if (oldestKey === undefined) break;
+    recentlyProcessedTokens.delete(oldestKey);
+  }
+}
+
+function recordRecentlyProcessedToken(token, now = Date.now()) {
+  if (!token) return;
+  pruneRecentlyProcessedTokens(now);
+  recentlyProcessedTokens.set(token, now);
+}
+
+export function __resetPlayBillingStateForTests() {
+  expoIapCache = null;
+  expoIapLoadFailed = false;
+  isConnected = false;
+  connectPromise = null;
+  inFlightPurchaseTokens.clear();
+  recentlyProcessedTokens.clear();
+}
 
 function getExpoConstants() {
   try {
@@ -93,9 +126,6 @@ export function isGooglePlayBillingAvailable() {
     return false;
   }
   try {
-    if (typeof iap.isNitroReady === 'function' && !iap.isNitroReady()) {
-      return false;
-    }
     return (
       typeof iap.initConnection === 'function' &&
       typeof iap.fetchProducts === 'function' &&
@@ -108,6 +138,28 @@ export function isGooglePlayBillingAvailable() {
   } catch (err) {
     return false;
   }
+}
+
+export function isAlreadyOwnedBillingError(err) {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  if (err.alreadyOwned === true || err.responseCode === 7) {
+    return true;
+  }
+  const iap = getIapModule();
+  const alreadyOwnedCode = iap?.ErrorCode?.AlreadyOwned || 'already-owned';
+  const code = typeof err.code === 'string' ? err.code : '';
+  if (
+    code === alreadyOwnedCode ||
+    code === 'already-owned' ||
+    code === 'E_ALREADY_OWNED' ||
+    code === 'AlreadyOwned'
+  ) {
+    return true;
+  }
+  const msg = typeof err.message === 'string' ? err.message : '';
+  return /already\s*own/i.test(msg);
 }
 
 function getDisconnectCodeSet(iap) {
@@ -570,6 +622,10 @@ export async function purchasePlaySubscription({
   productId,
   offerToken = null,
   obfuscatedAccountId = null,
+  oldPurchaseToken = null,
+  oldProductId = null,
+  replacementMode = 'with-time-proration',
+  subscriptionProductReplacementParams = null,
 }) {
   if (!productId || typeof productId !== 'string') {
     throw new Error('A valid Google Play subscription productId is required.');
@@ -584,27 +640,72 @@ export async function purchasePlaySubscription({
       : null;
 
   if (!resolvedOfferToken) {
-    try {
-      const products = await fetchPlaySubscriptions([productId]);
-      resolvedOfferToken = products?.[productId]?.offerToken || null;
-    } catch (err) {
-      if (__DEV__) {
-        console.warn('[GooglePlayBilling] Could not resolve offerToken before purchase:', err);
-      }
+    const products = await fetchPlaySubscriptions([productId]);
+    const fetchedProduct = products?.[productId] || null;
+    if (!fetchedProduct || fetchedProduct.productStatusAndroid === 'not-found') {
+      const skuErr = new Error(
+        'This subscription plan is currently unavailable on Google Play.'
+      );
+      skuErr.code = 'sku-not-found';
+      throw skuErr;
     }
+    if (fetchedProduct.productStatusAndroid === 'no-offers-available') {
+      const offerErr = new Error(
+        'No eligible Google Play subscription offers are available for this account.'
+      );
+      offerErr.code = 'sku-offer-mismatch';
+      throw offerErr;
+    }
+    resolvedOfferToken = fetchedProduct.offerToken || null;
+  }
+
+  if (!resolvedOfferToken) {
+    const missingOfferErr = new Error(
+      'Unable to resolve a Google Play subscription offer token for checkout.'
+    );
+    missingOfferErr.code = 'sku-offer-mismatch';
+    throw missingOfferErr;
   }
 
   const googleRequest = {
     skus: [productId],
-  };
-
-  if (resolvedOfferToken) {
-    googleRequest.subscriptionOffers = [
+    subscriptionOffers: [
       {
         sku: productId,
         offerToken: resolvedOfferToken,
       },
-    ];
+    ],
+  };
+
+  const trimmedOldToken =
+    typeof oldPurchaseToken === 'string' && oldPurchaseToken.trim().length > 0
+      ? oldPurchaseToken.trim()
+      : null;
+  if (trimmedOldToken) {
+    googleRequest.purchaseToken = trimmedOldToken;
+  }
+
+  if (
+    subscriptionProductReplacementParams &&
+    typeof subscriptionProductReplacementParams === 'object' &&
+    typeof subscriptionProductReplacementParams.oldProductId === 'string' &&
+    subscriptionProductReplacementParams.oldProductId.trim().length > 0
+  ) {
+    googleRequest.subscriptionProductReplacementParams = {
+      oldProductId: subscriptionProductReplacementParams.oldProductId.trim(),
+      replacementMode:
+        subscriptionProductReplacementParams.replacementMode || replacementMode,
+    };
+  } else if (
+    trimmedOldToken &&
+    typeof oldProductId === 'string' &&
+    oldProductId.trim().length > 0 &&
+    oldProductId.trim() !== productId
+  ) {
+    googleRequest.subscriptionProductReplacementParams = {
+      oldProductId: oldProductId.trim(),
+      replacementMode,
+    };
   }
 
   const safeAccountId = sanitizeObfuscatedAccountId(obfuscatedAccountId);
@@ -612,14 +713,23 @@ export async function purchasePlaySubscription({
     googleRequest.obfuscatedAccountId = safeAccountId;
   }
 
-  return withDisconnectRecovery((iap) =>
-    iap.requestPurchase({
-      request: {
-        google: googleRequest,
-      },
-      type: 'subs',
-    })
-  );
+  try {
+    return await withDisconnectRecovery((iap) =>
+      iap.requestPurchase({
+        request: {
+          google: googleRequest,
+        },
+        type: 'subs',
+      })
+    );
+  } catch (err) {
+    const iap = getIapModule();
+    if (isAlreadyOwnedBillingError(err) && err && typeof err === 'object') {
+      err.code = iap?.ErrorCode?.AlreadyOwned || 'already-owned';
+      err.alreadyOwned = true;
+    }
+    throw err;
+  }
 }
 
 export function normalizePlayPurchase(purchase, basePlanId = null) {
@@ -684,8 +794,20 @@ export function subscribeToPurchaseEvents({
       }
 
       if (purchase.purchaseState === 'purchased' && purchase.purchaseToken) {
+        const token =
+          typeof purchase.purchaseToken === 'string'
+            ? purchase.purchaseToken.trim()
+            : String(purchase.purchaseToken).trim();
+        if (!token) {
+          return;
+        }
+        pruneRecentlyProcessedTokens();
+        if (inFlightPurchaseTokens.has(token) || recentlyProcessedTokens.has(token)) {
+          return;
+        }
+
         if (typeof verifyPurchase === 'function') {
-          void (async () => {
+          const task = (async () => {
             try {
               const verified = await verifyPurchase(normalized);
               if (
@@ -701,20 +823,28 @@ export function subscribeToPurchaseEvents({
                 throw verificationErr;
               }
               await finishPlayTransaction(purchase);
-              purchasedCallback?.(normalized, verified);
+              recordRecentlyProcessedToken(token);
+              await purchasedCallback?.(normalized, verified);
             } catch (verifyErr) {
               onError?.({
                 cancelled: false,
                 verificationError: true,
+                purchaseToken: token,
                 code: verifyErr?.code || 'purchase-verification-failed',
                 message:
                   verifyErr?.message ||
                   'Unable to verify Google Play purchase. Please try Restore Google Play Purchases.',
                 rawError: verifyErr,
               });
+            } finally {
+              if (inFlightPurchaseTokens.get(token) === task) {
+                inFlightPurchaseTokens.delete(token);
+              }
             }
           })();
+          inFlightPurchaseTokens.set(token, task);
         } else {
+          recordRecentlyProcessedToken(token);
           purchasedCallback?.(normalized);
         }
       }
@@ -742,6 +872,22 @@ export function subscribeToPurchaseEvents({
         } else {
           onError?.(cancelledPayload);
         }
+        return;
+      }
+
+      if (isAlreadyOwnedBillingError(err)) {
+        const alreadyOwnedCode = iap.ErrorCode?.AlreadyOwned || 'already-owned';
+        onError?.({
+          cancelled: false,
+          alreadyOwned: true,
+          code: alreadyOwnedCode,
+          message: getFriendlyPlayError(
+            iap,
+            err,
+            'You already own this subscription. Restoring your Google Play purchase now.'
+          ),
+          rawError: err,
+        });
         return;
       }
 
@@ -814,6 +960,55 @@ export function subscribeToPurchaseEvents({
   };
 }
 
+export function subscribeToBillingIssues(handlerOrOptions) {
+  const onBillingIssue =
+    typeof handlerOrOptions === 'function'
+      ? handlerOrOptions
+      : handlerOrOptions?.onBillingIssue;
+
+  if (!isGooglePlayBillingAvailable() || typeof onBillingIssue !== 'function') {
+    return () => {};
+  }
+  const iap = getIapModule();
+  if (!iap || typeof iap.subscriptionBillingIssueListener !== 'function') {
+    return () => {};
+  }
+
+  void ensurePlayConnection().catch(() => {});
+
+  let issueSub = null;
+  try {
+    issueSub = iap.subscriptionBillingIssueListener((purchase) => {
+      const normalized = normalizePlayPurchase(purchase);
+      const issuePayload = {
+        ...normalized,
+        isSuspendedAndroid: true,
+        isSuspended: true,
+      };
+      try {
+        onBillingIssue(issuePayload);
+      } catch (callbackErr) {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) {
+          console.warn('[GooglePlayBilling] Billing issue callback error:', callbackErr);
+        }
+      }
+    });
+  } catch (err) {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.warn('[GooglePlayBilling] Failed to attach billing issue listener:', err);
+    }
+    return () => {};
+  }
+
+  return () => {
+    try {
+      issueSub?.remove?.();
+    } catch (e) {
+      // Ignore cleanup errors
+    }
+  };
+}
+
 export async function finishPlayTransaction(purchase) {
   const raw = purchase?.rawPurchase || purchase;
   if (!raw || !raw.purchaseToken) {
@@ -842,7 +1037,7 @@ export async function finishPlayTransaction(purchase) {
   }
 }
 
-export async function restorePlayPurchases(verifyFn) {
+export async function restorePlayPurchases(verifyFn, options = {}) {
   const verifier =
     verifyFn === undefined || verifyFn === null
       ? verifyGooglePlayPurchase
@@ -852,27 +1047,47 @@ export async function restorePlayPurchases(verifyFn) {
     throw new Error('restorePlayPurchases requires a verification callback.');
   }
   if (!isGooglePlayBillingAvailable()) {
-    return { restored: false, count: 0, result: null };
+    return {
+      restored: false,
+      count: 0,
+      result: null,
+      failures: [],
+      isSuspended: false,
+      suspendedPurchases: [],
+    };
   }
 
   const available = await withDisconnectRecovery((iap) =>
     iap.getAvailablePurchases({
-      includeSuspendedAndroid: false,
+      includeSuspendedAndroid: true,
     })
   );
 
   if (!Array.isArray(available) || available.length === 0) {
-    return { restored: false, count: 0, result: null };
+    return {
+      restored: false,
+      count: 0,
+      result: null,
+      failures: [],
+      isSuspended: false,
+      suspendedPurchases: [],
+    };
   }
 
+  const onlyUnacknowledged = Boolean(options?.onlyUnacknowledged);
   const seenTokens = new Set();
   const eligiblePurchases = [];
+  const suspendedPurchases = [];
 
   for (const purchase of available) {
     if (!purchase) continue;
     if (!GOOGLE_PLAY_SKU_LIST.includes(purchase.productId)) continue;
+    if (purchase.isSuspendedAndroid === true) {
+      suspendedPurchases.push(normalizePlayPurchase(purchase));
+      continue;
+    }
     if (purchase.purchaseState !== 'purchased') continue;
-    if (purchase.isSuspendedAndroid === true) continue;
+    if (onlyUnacknowledged && purchase.isAcknowledgedAndroid === true) continue;
     const token =
       typeof purchase.purchaseToken === 'string' ? purchase.purchaseToken.trim() : '';
     if (!token || seenTokens.has(token)) continue;
@@ -881,36 +1096,80 @@ export async function restorePlayPurchases(verifyFn) {
   }
 
   if (eligiblePurchases.length === 0) {
-    return { restored: false, count: 0, result: null };
+    return {
+      restored: false,
+      count: 0,
+      result: null,
+      failures: [],
+      isSuspended: suspendedPurchases.length > 0,
+      suspendedPurchases,
+    };
   }
 
   let primaryResult = null;
   let restoredCount = 0;
+  const failures = [];
 
   for (const raw of eligiblePurchases) {
-    const normalized = normalizePlayPurchase(raw);
-    const verifyResult = await verifier(normalized);
-    if (
-      !verifyResult ||
-      verifyResult === false ||
-      verifyResult.success === false ||
-      verifyResult.verified === false
-    ) {
-      const verificationErr = new Error(
-        verifyResult?.message || 'Unable to verify restored Google Play purchase'
-      );
-      verificationErr.verificationError = true;
-      throw verificationErr;
+    const token =
+      typeof raw.purchaseToken === 'string' ? raw.purchaseToken.trim() : '';
+    try {
+      const pendingTask = token ? inFlightPurchaseTokens.get(token) : null;
+      if (pendingTask) {
+        await pendingTask.catch(() => {});
+      }
+
+      const normalized = normalizePlayPurchase(raw);
+      const verifyResult = await verifier(normalized);
+      if (
+        !verifyResult ||
+        verifyResult === false ||
+        verifyResult.success === false ||
+        verifyResult.verified === false
+      ) {
+        const verificationErr = new Error(
+          verifyResult?.message || 'Unable to verify restored Google Play purchase'
+        );
+        verificationErr.verificationError = true;
+        throw verificationErr;
+      }
+      await finishPlayTransaction(raw);
+      if (token) {
+        recordRecentlyProcessedToken(token);
+      }
+      primaryResult = verifyResult;
+      restoredCount += 1;
+    } catch (err) {
+      failures.push({
+        productId: raw.productId || null,
+        purchaseToken: token || null,
+        error: err,
+      });
     }
-    await finishPlayTransaction(raw);
-    primaryResult = verifyResult;
-    restoredCount += 1;
+  }
+
+  if (restoredCount > 0) {
+    return {
+      restored: true,
+      count: restoredCount,
+      result: primaryResult,
+      failures,
+      isSuspended: suspendedPurchases.length > 0,
+      suspendedPurchases,
+    };
+  }
+
+  if (failures.length > 0) {
+    throw failures[0].error;
   }
 
   return {
-    restored: restoredCount > 0,
-    count: restoredCount,
-    result: primaryResult,
+    restored: false,
+    count: 0,
+    result: null,
+    failures: [],
+    isSuspended: suspendedPurchases.length > 0,
+    suspendedPurchases,
   };
 }
 

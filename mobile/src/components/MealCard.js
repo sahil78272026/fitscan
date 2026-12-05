@@ -13,6 +13,8 @@ import Svg, { Path } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { Badge } from './ui/Badge';
+import { formatPortion } from '../utils/formatPortion';
+import PortionEditModal from './PortionEditModal';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -58,10 +60,12 @@ function MealCard({
   isToday = true,
   onDelete,
   onPreviewImage,
+  onUpdateItemPortion,
   defaultExpanded = false,
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [localUri, setLocalUri] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -243,24 +247,55 @@ function MealCard({
                 </Text>
               </View>
 
-              {foodItems.map((item, idx) => (
-                <View key={item.id || idx} style={styles.foodItemRow}>
-                  <View style={styles.foodItemLeft}>
-                    <Text style={styles.foodItemName} numberOfLines={1}>
-                      {item.quantity && item.quantity > 1 ? `${item.quantity}× ` : ''}
-                      {item.name}
-                    </Text>
-                    <Text style={styles.foodItemMacros}>
-                      P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
-                    </Text>
+              {foodItems.map((item, idx) => {
+                const portionLabel = formatPortion(item.quantity, item.unit);
+                return (
+                  <View key={item.id || idx} style={styles.foodItemRow}>
+                    <View style={styles.foodItemLeft}>
+                      <View style={styles.foodItemNameRow}>
+                        <Text style={styles.foodItemName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        {portionLabel ? (
+                          onUpdateItemPortion && item.id ? (
+                            <TouchableOpacity
+                              onPress={() => setEditingItem(item)}
+                              activeOpacity={0.7}
+                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit portion for ${item.name}`}
+                            >
+                              <Text style={[styles.foodItemPortion, styles.foodItemPortionEditable]} numberOfLines={1}>
+                                {portionLabel} ✎
+                              </Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <Text style={styles.foodItemPortion} numberOfLines={1}>
+                              {portionLabel}
+                            </Text>
+                          )
+                        ) : null}
+                      </View>
+                      <Text style={styles.foodItemMacros}>
+                        P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
+                      </Text>
+                    </View>
+                    <Text style={styles.foodItemCals}>{item.calories} kcal</Text>
                   </View>
-                  <Text style={styles.foodItemCals}>{item.calories} kcal</Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>
       )}
+
+      <PortionEditModal
+        visible={!!editingItem}
+        mealId={meal.id}
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={onUpdateItemPortion}
+      />
     </View>
   );
 }
@@ -478,10 +513,32 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
+  foodItemNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   foodItemName: {
+    flexShrink: 1,
     fontSize: 12,
     color: colors.textPrimary,
     fontWeight: '500',
+  },
+  foodItemPortion: {
+    flexShrink: 0,
+    fontSize: 10.5,
+    color: colors.textSecondary,
+    fontWeight: '600',
+    backgroundColor: 'rgba(148, 163, 184, 0.14)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  foodItemPortionEditable: {
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    color: colors.primary || '#10B981',
   },
   foodItemMacros: {
     fontSize: 10,

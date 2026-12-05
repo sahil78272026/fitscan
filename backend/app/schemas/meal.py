@@ -37,6 +37,11 @@ class MealUpdate(BaseModel):
     image_url: Optional[str] = Field(None, max_length=500, description="Updated image URL")
 
 
+class FoodItemPortionUpdate(BaseModel):
+    """Schema for PATCH /api/meals/{meal_id}/items/{item_id} portion scaling."""
+    quantity: float = Field(..., gt=0, le=10000, description="Updated portion quantity (must be > 0)")
+
+
 class ScanImageBase64Request(BaseModel):
     """Schema for POST /api/meals/scan-image-base64."""
     photo_base64: str = Field(..., min_length=1, description="Base64-encoded image data or data URI")

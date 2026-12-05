@@ -62,12 +62,36 @@ function getToken() {
   return localStorage.getItem("fitscan_token");
 }
 
+export function resolveIdempotencyKey(keyOrOptions) {
+  const raw =
+    typeof keyOrOptions === "string"
+      ? keyOrOptions
+      : keyOrOptions && typeof keyOrOptions === "object"
+        ? keyOrOptions.idempotencyKey
+        : null;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 128) : null;
+}
+
 async function request(endpoint, options = {}, requireAuth = true) {
   const url = `${API_BASE}${endpoint}`;
+  const {
+    timeoutMs: customTimeoutMs,
+    idempotencyKey,
+    headers: customHeaders,
+    ...fetchOptions
+  } = options;
+
   const headers = {
     "Content-Type": "application/json",
-    ...options.headers,
+    ...customHeaders,
   };
+
+  const resolvedIdempotencyKey = resolveIdempotencyKey(idempotencyKey);
+  if (resolvedIdempotencyKey && !headers["Idempotency-Key"] && !headers["idempotency-key"]) {
+    headers["Idempotency-Key"] = resolvedIdempotencyKey;
+  }
 
   // Add auth header if token exists
   if (requireAuth) {
@@ -77,8 +101,8 @@ async function request(endpoint, options = {}, requireAuth = true) {
     }
   }
 
-  const timeoutMs = options.timeoutMs || REQUEST_TIMEOUT_MS;
-  const res = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
+  const timeoutMs = customTimeoutMs || REQUEST_TIMEOUT_MS;
+  const res = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeoutMs);
 
   // Handle 401 — redirect to login
   if (res.status === 401) {
@@ -243,6 +267,13 @@ export async function deleteMeal(mealId) {
   return request(`/meals/${mealId}`, { method: "DELETE" });
 }
 
+export async function updateFoodItemPortion(mealId, itemId, quantity) {
+  return request(`/meals/${mealId}/items/${itemId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ quantity }),
+  });
+}
+
 // --- Settings ---
 
 export async function getSettings() {
@@ -356,10 +387,12 @@ export async function validateCoupon(code, planType = "annual") {
   });
 }
 
-export async function redeemCoupon(code, planType = "annual") {
+export async function redeemCoupon(code, planType = "annual", idempotencyKey = null) {
+  const key = resolveIdempotencyKey(idempotencyKey);
   return request("/coupons/redeem", {
     method: "POST",
     body: JSON.stringify({ code, plan_type: planType }),
+    ...(key ? { idempotencyKey: key } : {}),
   });
 }
 
@@ -369,21 +402,25 @@ export async function getPricingPlans() {
   return request("/payments/plans");
 }
 
-export async function createPaymentOrder(planId, couponCode = null) {
+export async function createPaymentOrder(planId, couponCode = null, idempotencyKey = null) {
   const body = { plan_id: planId };
   if (couponCode) {
     body.coupon_code = couponCode;
   }
+  const key = resolveIdempotencyKey(idempotencyKey);
   return request("/payments/razorpay/create-order", {
     method: "POST",
     body: JSON.stringify(body),
+    ...(key ? { idempotencyKey: key } : {}),
   });
 }
 
-export async function verifyPaymentSignature(payload) {
+export async function verifyPaymentSignature(payload, idempotencyKey = null) {
+  const key = resolveIdempotencyKey(idempotencyKey);
   return request("/payments/razorpay/verify-payment", {
     method: "POST",
     body: JSON.stringify(payload),
+    ...(key ? { idempotencyKey: key } : {}),
   });
 }
 

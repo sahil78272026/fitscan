@@ -4,6 +4,31 @@ import { useState } from "react";
 import ConfirmDeleteMealModal from "./ConfirmDeleteMealModal";
 import styles from "./MealCard.module.css";
 
+function formatPortion(quantity, unit) {
+  const num = typeof quantity === "number" ? quantity : parseFloat(quantity);
+  const hasQty = Number.isFinite(num) && num > 0;
+  const qtyStr = hasQty
+    ? Number.isInteger(num)
+      ? String(num)
+      : String(Number(num.toFixed(2)))
+    : "";
+  const rawUnit = typeof unit === "string" ? unit.trim() : "";
+  const lowerUnit = rawUnit.toLowerCase();
+
+  if (hasQty && rawUnit) {
+    if (lowerUnit === "grams" || lowerUnit === "gram" || lowerUnit === "gms" || lowerUnit === "gm" || lowerUnit === "g") {
+      return `${qtyStr}g`;
+    }
+    if (lowerUnit === "ml" || lowerUnit === "kg" || lowerUnit === "l") {
+      return `${qtyStr}${lowerUnit}`;
+    }
+    return `${qtyStr} ${rawUnit}`;
+  }
+  if (rawUnit) return rawUnit;
+  if (hasQty) return `${qtyStr}×`;
+  return "";
+}
+
 function renderMealIcon(mealType) {
   const type = (mealType || "").toLowerCase();
   if (type === "breakfast") {
@@ -58,10 +83,34 @@ function renderMealIcon(mealType) {
   );
 }
 
-export default function MealCard({ meal, onDelete }) {
+export default function MealCard({ meal, onDelete, onUpdateItemPortion }) {
   const [expanded, setExpanded] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [editingItemId, setEditingItemId] = useState(null);
+  const [editQty, setEditQty] = useState("");
+  const [savingPortion, setSavingPortion] = useState(false);
+
+  const startEditPortion = (e, item) => {
+    e.stopPropagation();
+    if (!onUpdateItemPortion || !item?.id) return;
+    const q = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+    setEditingItemId(item.id);
+    setEditQty(Number.isInteger(q) ? String(q) : String(Number(q.toFixed(2))));
+  };
+
+  const handleSavePortion = async (e, item) => {
+    e.stopPropagation();
+    const parsed = parseFloat(editQty);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 10000 || savingPortion) return;
+    setSavingPortion(true);
+    try {
+      await onUpdateItemPortion(meal.id, item.id, Number(parsed.toFixed(2)));
+      setEditingItemId(null);
+    } finally {
+      setSavingPortion(false);
+    }
+  };
 
   const handleDeleteClick = (e) => {
     e.stopPropagation();
@@ -176,19 +225,92 @@ export default function MealCard({ meal, onDelete }) {
             <span style={{ color: "#F59E0B" }}>F: {meal.total_fat || 0}g</span>
           </div>
 
-          {(meal.food_items || []).map((item) => (
-            <div key={item.id} className={styles.foodItem}>
-              <div className={styles.foodItemLeft}>
-                <span className={styles.foodName}>
-                  {item.quantity > 1 ? `${item.quantity}× ` : ""}{item.name}
-                </span>
-                <span className={styles.foodMacros}>
-                  P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
-                </span>
+          {(meal.food_items || []).map((item) => {
+            const portionLabel = formatPortion(item.quantity, item.unit);
+            const isEditing = editingItemId === item.id;
+            const baseQty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+            const parsedQty = parseFloat(editQty);
+            const ratio = isEditing && Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty / baseQty : 1;
+            const displayCalories = isEditing ? Math.max(0, Math.round((item.calories || 0) * ratio)) : item.calories;
+            const displayProtein = isEditing ? Number(((item.protein || 0) * ratio).toFixed(1)) : (item.protein || 0);
+            const displayCarbs = isEditing ? Number(((item.carbs || 0) * ratio).toFixed(1)) : (item.carbs || 0);
+            const displayFat = isEditing ? Number(((item.fat || 0) * ratio).toFixed(1)) : (item.fat || 0);
+
+            return (
+              <div key={item.id} className={styles.foodItemWrapper} onClick={(e) => e.stopPropagation()}>
+                <div className={styles.foodItem}>
+                  <div className={styles.foodItemLeft}>
+                    <div className={styles.foodNameRow}>
+                      <span className={styles.foodName}>{item.name}</span>
+                      {portionLabel && (
+                        onUpdateItemPortion && item.id ? (
+                          <button
+                            type="button"
+                            className={`${styles.foodPortion} ${styles.foodPortionEditable}`}
+                            onClick={(e) => startEditPortion(e, item)}
+                            title="Adjust portion"
+                          >
+                            {portionLabel} ✎
+                          </button>
+                        ) : (
+                          <span className={styles.foodPortion}>{portionLabel}</span>
+                        )
+                      )}
+                    </div>
+                    <span className={styles.foodMacros}>
+                      P: {displayProtein}g · C: {displayCarbs}g · F: {displayFat}g
+                    </span>
+                  </div>
+                  <span className={styles.foodCalories}>{displayCalories} kcal</span>
+                </div>
+
+                {isEditing && (
+                  <div className={styles.portionEditor}>
+                    <div className={styles.portionQuickBtns}>
+                      {[0.5, 1, 1.5, 2].map((mult) => (
+                        <button
+                          key={mult}
+                          type="button"
+                          className={styles.portionQuickBtn}
+                          onClick={() => setEditQty(String(Number((baseQty * mult).toFixed(2))))}
+                        >
+                          {mult}×
+                        </button>
+                      ))}
+                    </div>
+                    <div className={styles.portionInputRow}>
+                      <input
+                        type="number"
+                        step="0.25"
+                        min="0.1"
+                        max="10000"
+                        className={styles.portionInput}
+                        value={editQty}
+                        onChange={(e) => setEditQty(e.target.value)}
+                      />
+                      <span className={styles.portionUnit}>{item.unit || "serving"}</span>
+                      <button
+                        type="button"
+                        className={styles.portionSaveBtn}
+                        onClick={(e) => handleSavePortion(e, item)}
+                        disabled={savingPortion || !Number.isFinite(parsedQty) || parsedQty <= 0}
+                      >
+                        {savingPortion ? "..." : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.portionCancelBtn}
+                        onClick={() => setEditingItemId(null)}
+                        disabled={savingPortion}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-              <span className={styles.foodCalories}>{item.calories} kcal</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

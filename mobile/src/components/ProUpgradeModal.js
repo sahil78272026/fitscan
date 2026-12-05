@@ -20,13 +20,15 @@ import {
   validateCoupon,
   redeemCoupon,
   getPricingPlans,
-  verifyPaymentSignature,
   verifyGooglePlayPurchase,
   deleteAccount,
+  createIdempotencyKey,
 } from '../services/api';
 import {
   PLAY_SUBSCRIPTION_SKUS,
+  isExpoGoEnvironment,
   isGooglePlayBillingAvailable,
+  isAlreadyOwnedBillingError,
   ensurePlayConnection,
   fetchPlaySubscriptions,
   purchasePlaySubscription,
@@ -36,8 +38,8 @@ import {
   getFriendlyBillingError,
 } from '../services/googlePlayBilling';
 import { auth, deleteUser } from '../services/firebase';
-import RazorpayCheckoutModal from './RazorpayCheckoutModal';
 import SafeActionModal from './SafeActionModal';
+import useSubscription from '../hooks/useSubscription';
 import { colors } from '../theme';
 
 // --- Clean Semantic SVG Icons (Zero Raw Emojis) ---
@@ -153,6 +155,8 @@ export default function ProUpgradeModal({
   visible,
   onClose,
   currentTier = 'free',
+  subscriptionStatus = null,
+  isSuspended: isSuspendedProp = false,
   daysRemaining = 0,
   hoursRemaining = 0,
   paywallReason = null,
@@ -164,6 +168,14 @@ export default function ProUpgradeModal({
   onDeleteAccount,
 }) {
   const insets = useSafeAreaInsets();
+  const {
+    ownsPlayListeners,
+    subscribePlayFeedback,
+    refreshSubscription,
+    isSuspended: contextIsSuspended,
+    billingIssue: contextBillingIssue,
+  } = useSubscription();
+
   const [billingCycle, setBillingCycle] = useState('annual'); // 'annual' | 'monthly'
   const [promoExpanded, setPromoExpanded] = useState(false);
   const [couponCode, setCouponCode] = useState('');
@@ -175,16 +187,29 @@ export default function ProUpgradeModal({
   const [restoring, setRestoring] = useState(false);
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState(null);
+  const [suspendedBilling, setSuspendedBilling] = useState(false);
   const [playProducts, setPlayProducts] = useState({});
   const [backendPlans, setBackendPlans] = useState({});
-
-  // Razorpay Checkout Modal State (preserved for compatibility)
-  const [checkoutVisible, setCheckoutVisible] = useState(false);
-  const [activeOrderData] = useState(null);
 
   // Account Deletion Compliance Modal State
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const primaryActionInFlightRef = useRef(false);
+  const restoreInFlightRef = useRef(false);
+  const manageInFlightRef = useRef(false);
+  const couponApplyInFlightRef = useRef(false);
+  const deleteAccountInFlightRef = useRef(false);
+  const redeemAttemptKeyRef = useRef(null);
+  const playHandlersRef = useRef({});
 
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
@@ -193,23 +218,42 @@ export default function ProUpgradeModal({
   const hardWallRef = useRef(hardWall);
   hardWallRef.current = hardWall;
 
-  const isPro = (currentTier || 'free').toLowerCase() === 'pro';
+  const isPro = ['pro', 'premium', 'lifetime'].includes(
+    (currentTier || 'free').toLowerCase()
+  );
+  const normalizedSubStatus = String(subscriptionStatus || '').toLowerCase();
+  const isSuspended = Boolean(
+    !isPro &&
+      (isSuspendedProp ||
+        contextIsSuspended ||
+        contextBillingIssue ||
+        suspendedBilling ||
+        normalizedSubStatus === 'on_hold' ||
+        normalizedSubStatus === 'account_hold' ||
+        normalizedSubStatus === 'suspended')
+  );
   const canUsePlayBilling =
     Platform.OS === 'android' && isGooglePlayBillingAvailable();
   const effectiveReason = paywallReason || reason || null;
   const effectiveEmail = (user?.email || auth?.currentUser?.email || '').trim();
   const resolvedUserId = user?.id || auth?.currentUser?.uid || null;
 
+  useEffect(() => {
+    if (!visible) {
+      primaryActionInFlightRef.current = false;
+    }
+  }, [visible]);
+
   // Block Android hardware back button while Hard Paywall is active
   useEffect(() => {
-    if (!visible || !hardWall || deleteAccountModalOpen || checkoutVisible) {
+    if (!visible || !hardWall || deleteAccountModalOpen) {
       return undefined;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => {
       sub?.remove?.();
     };
-  }, [visible, hardWall, deleteAccountModalOpen, checkoutVisible]);
+  }, [visible, hardWall, deleteAccountModalOpen]);
 
   // Fetch fallback pricing plans from backend whenever modal opens
   useEffect(() => {
@@ -241,88 +285,81 @@ export default function ProUpgradeModal({
     };
   }, [visible, isPro]);
 
-  // Setup Google Play Billing products and purchase event listeners
+  // Setup Google Play Billing products and react to app-root (or fallback) purchase events
   useEffect(() => {
     if (!visible || isPro || !canUsePlayBilling) {
       return undefined;
     }
 
-    let isMounted = true;
+    let effectActive = true;
     let unsubscribe = null;
 
     const setupBilling = async () => {
       try {
         await ensurePlayConnection();
       } catch (err) {
-        if (isMounted && __DEV__) {
+        if (effectActive && __DEV__) {
           console.warn('[ProUpgradeModal] Play Billing connection failed:', err);
         }
       }
-      if (!isMounted) return;
+      if (!effectActive) return;
 
-      const sub = subscribeToPurchaseEvents({
-        verifyPurchase: verifyGooglePlayPurchase,
-        onPurchased: async (_normalized, verifyRes) => {
-          if (!isMounted) return;
-          await syncLocalProTier();
-          if (!isMounted) return;
-          setLoading(false);
-          if (onSuccessRef.current) {
-            onSuccessRef.current(verifyRes);
+      if (ownsPlayListeners && typeof subscribePlayFeedback === 'function') {
+        unsubscribe = subscribePlayFeedback((event) => {
+          if (!event || typeof event !== 'object') return;
+          if (event.type === 'purchased') {
+            void playHandlersRef.current.onPurchased?.(event.purchase, event.verifyRes);
+          } else if (event.type === 'pending') {
+            playHandlersRef.current.onPending?.(event.purchase);
+          } else if (event.type === 'billing-issue') {
+            playHandlersRef.current.onPending?.({
+              ...(event.purchase || {}),
+              isSuspended: true,
+            });
+          } else if (event.type === 'cancelled') {
+            playHandlersRef.current.onCancelled?.(event.payload);
+          } else if (event.type === 'error') {
+            playHandlersRef.current.onError?.(event.error);
           }
-          Alert.alert(
-            'Subscription Active',
-            'Your CoreControl Pro subscription is now active.',
-            [
-              {
-                text: 'Continue',
-                onPress: () => {
-                  if (!hardWallRef.current && onCloseRef.current) {
-                    onCloseRef.current();
-                  }
-                },
-              },
-            ],
-            { cancelable: false }
-          );
-        },
-        onPending: () => {
-          if (!isMounted) return;
-          setLoading(false);
-          setError(
-            'Your Google Play purchase is pending confirmation. Tap Restore Google Play Purchases once complete.'
-          );
-        },
-        onCancelled: () => {
-          if (!isMounted) return;
-          setLoading(false);
-        },
-        onError: (err) => {
-          if (!isMounted) return;
-          setLoading(false);
-          const friendly = err?.message || getFriendlyBillingError(err);
-          if (friendly) {
-            setError(friendly);
-          }
-        },
-      });
+        });
+      } else {
+        const sub = subscribeToPurchaseEvents({
+          verifyPurchase: (purchase) =>
+            verifyGooglePlayPurchase(
+              purchase,
+              createIdempotencyKey('gp_verify')
+            ),
+          onPurchased: async (normalized, verifyRes) => {
+            await playHandlersRef.current.onPurchased?.(normalized, verifyRes);
+          },
+          onPending: (pending) => {
+            playHandlersRef.current.onPending?.(pending);
+          },
+          onCancelled: (payload) => {
+            playHandlersRef.current.onCancelled?.(payload);
+          },
+          onError: (err) => {
+            playHandlersRef.current.onError?.(err);
+          },
+        });
 
-      if (!isMounted) {
-        if (typeof sub === 'function') {
-          sub();
+        if (!effectActive) {
+          if (typeof sub === 'function') {
+            sub();
+          }
+          return;
         }
-        return;
+        unsubscribe = sub;
       }
-      unsubscribe = sub;
 
       try {
         const products = await fetchPlaySubscriptions();
-        if (!isMounted) return;
+        if (!effectActive) return;
         if (products && typeof products === 'object' && !Array.isArray(products)) {
           setPlayProducts(products);
         }
       } catch (err) {
-        if (isMounted && __DEV__) {
+        if (effectActive && __DEV__) {
           console.warn('[ProUpgradeModal] Play Billing SKU fetch failed:', err);
         }
       }
@@ -331,14 +368,213 @@ export default function ProUpgradeModal({
     setupBilling();
 
     return () => {
-      isMounted = false;
+      effectActive = false;
       if (typeof unsubscribe === 'function') {
         const unsub = unsubscribe;
         unsubscribe = null;
         unsub();
       }
     };
-  }, [visible, isPro, canUsePlayBilling]);
+  }, [visible, isPro, canUsePlayBilling, ownsPlayListeners, subscribePlayFeedback]);
+
+  // Sync user profile to AsyncStorage upon upgrade
+  const syncLocalProTier = async () => {
+    try {
+      const raw = await AsyncStorage.getItem('fitscan_user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.subscription_tier = 'pro';
+        parsed.is_subscription_active = true;
+        await AsyncStorage.setItem('fitscan_user', JSON.stringify(parsed));
+      }
+    } catch (storageErr) {
+      if (__DEV__) {
+        console.warn('Failed to update local user storage:', storageErr);
+      }
+    }
+  };
+
+  const playUnavailableCopy = isExpoGoEnvironment()
+    ? 'Google Play Billing is not supported in Expo Go. Install from the Google Play Store or development build to subscribe or restore purchases.'
+    : 'Subscriptions are processed through Google Play. Install from the Google Play Store or development build to subscribe or restore purchases.';
+
+  // Validate coupon handler
+  const handleApplyCoupon = async (overrideCode = null) => {
+    if (couponApplyInFlightRef.current) return;
+    const raw = typeof overrideCode === 'string' ? overrideCode : couponCode;
+    const trimmed = raw.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+
+    couponApplyInFlightRef.current = true;
+    setCouponLoading(true);
+    setCouponError(null);
+    if (typeof overrideCode === 'string') {
+      setCouponCode(trimmed);
+    }
+
+    try {
+      const res = await validateCoupon(trimmed, billingCycle);
+      if (res && (res.valid || res.is_valid)) {
+        const pct = Number(res.discount_percentage ?? 0);
+        if (pct > 0 && pct < 100) {
+          redeemAttemptKeyRef.current = null;
+          setAppliedCoupon(null);
+          setCouponError(
+            'Partial discount coupons are not supported on Google Play subscriptions. Enter a 100% promo code, redeem a Google Play promo code in Play Store, or subscribe directly.'
+          );
+          return;
+        }
+        setAppliedCoupon(res);
+        setCouponError(null);
+      } else {
+        setAppliedCoupon(null);
+        setCouponError(res?.message || 'Invalid or expired coupon code.');
+      }
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(err.message || 'Unable to validate coupon code.');
+    } finally {
+      couponApplyInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setCouponLoading(false);
+      }
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    redeemAttemptKeyRef.current = null;
+    setAppliedCoupon(null);
+    setCouponCode('');
+    setCouponError(null);
+  };
+
+  const handleRestorePurchases = async ({ fromAlreadyOwned = false } = {}) => {
+    if (restoreInFlightRef.current || restoring || loading) return;
+    if (!canUsePlayBilling) {
+      setError(playUnavailableCopy);
+      return;
+    }
+    restoreInFlightRef.current = true;
+    setError(null);
+    setRestoring(true);
+    try {
+      const res = await restorePlayPurchases((purchase) =>
+        verifyGooglePlayPurchase(purchase, createIdempotencyKey('gp_restore'))
+      );
+      if (res?.restored) {
+        await syncLocalProTier();
+        if (onSuccessRef.current) {
+          await onSuccessRef.current(res.result);
+        }
+        if (!isMountedRef.current) return;
+        setSuspendedBilling(false);
+        Alert.alert(
+          'Purchases Restored',
+          'Your CoreControl Pro subscription has been restored.',
+          [
+            {
+              text: 'Continue',
+              onPress: () => {
+                if (!hardWallRef.current && onCloseRef.current) {
+                  onCloseRef.current();
+                }
+              },
+            },
+          ],
+          { cancelable: false }
+        );
+      } else if (res?.isSuspended) {
+        if (!isMountedRef.current) return;
+        setSuspendedBilling(true);
+        setError(
+          'Your Google Play subscription is on hold due to a payment issue. Please update your payment method via Manage Subscription.'
+        );
+      } else {
+        if (!isMountedRef.current) return;
+        setError(
+          fromAlreadyOwned
+            ? 'Google Play indicates an existing subscription, but no active purchase could be restored for this account.'
+            : 'No active Google Play subscriptions found to restore.'
+        );
+      }
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setError(
+        err?.message ||
+          getFriendlyBillingError(err, 'Failed to restore purchases. Please try again.')
+      );
+    } finally {
+      restoreInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setRestoring(false);
+      }
+    }
+  };
+
+  playHandlersRef.current = {
+    onPurchased: async (_normalized, verifyRes) => {
+      primaryActionInFlightRef.current = false;
+      await syncLocalProTier();
+      if (onSuccessRef.current) {
+        await onSuccessRef.current(verifyRes);
+      }
+      if (!isMountedRef.current) return;
+      setSuspendedBilling(false);
+      setLoading(false);
+      Alert.alert(
+        'Subscription Activated',
+        'Your CoreControl Pro subscription is now active.',
+        [
+          {
+            text: 'Continue',
+            onPress: () => {
+              if (!hardWallRef.current && onCloseRef.current) {
+                onCloseRef.current();
+              }
+            },
+          },
+        ],
+        { cancelable: false }
+      );
+    },
+    onPending: (pending) => {
+      primaryActionInFlightRef.current = false;
+      if (!isMountedRef.current) return;
+      setLoading(false);
+      if (pending?.isSuspended) {
+        setSuspendedBilling(true);
+        setError(
+          'Your Google Play subscription is on hold due to a payment issue. Please update your payment method via Manage Subscription.'
+        );
+      } else {
+        setError(
+          'Your Google Play purchase is pending confirmation. Tap Restore Google Play Purchases once complete.'
+        );
+      }
+    },
+    onCancelled: () => {
+      primaryActionInFlightRef.current = false;
+      if (!isMountedRef.current) return;
+      setLoading(false);
+      setError('Purchase cancelled. No charge was made.');
+    },
+    onError: (err) => {
+      primaryActionInFlightRef.current = false;
+      if (!isMountedRef.current) return;
+      setLoading(false);
+      if (isAlreadyOwnedBillingError(err)) {
+        void handleRestorePurchases({ fromAlreadyOwned: true });
+        return;
+      }
+      const friendly = err?.message || getFriendlyBillingError(err);
+      if (friendly) {
+        setError(friendly);
+      }
+    },
+  };
 
   if (!visible) return null;
 
@@ -373,96 +609,121 @@ export default function ProUpgradeModal({
   const is100PercentDiscount =
     appliedCoupon?.discount_percentage === 100 || finalAmount === 0;
 
-  // Validate coupon handler
-  const handleApplyCoupon = async (overrideCode = null) => {
-    const raw = typeof overrideCode === 'string' ? overrideCode : couponCode;
-    const trimmed = raw.trim().toUpperCase();
-    if (!trimmed) {
-      setCouponError('Please enter a coupon code.');
-      return;
-    }
-
-    setCouponLoading(true);
-    setCouponError(null);
-    if (typeof overrideCode === 'string') {
-      setCouponCode(trimmed);
-    }
-
-    try {
-      const res = await validateCoupon(trimmed, billingCycle);
-      if (res && (res.valid || res.is_valid)) {
-        setAppliedCoupon(res);
-        setCouponError(null);
-      } else {
-        setAppliedCoupon(null);
-        setCouponError(res?.message || 'Invalid or expired coupon code.');
-      }
-    } catch (err) {
-      setAppliedCoupon(null);
-      setCouponError(err.message || 'Unable to validate coupon code.');
-    } finally {
-      setCouponLoading(false);
-    }
-  };
-
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    setCouponCode('');
-    setCouponError(null);
-  };
-
-  // Sync user profile to AsyncStorage upon upgrade
-  const syncLocalProTier = async () => {
-    try {
-      const raw = await AsyncStorage.getItem('fitscan_user');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        parsed.subscription_tier = 'pro';
-        parsed.is_subscription_active = true;
-        await AsyncStorage.setItem('fitscan_user', JSON.stringify(parsed));
-      }
-    } catch (storageErr) {
-      if (__DEV__) {
-        console.warn('Failed to update local user storage:', storageErr);
-      }
-    }
-  };
-
   // Primary Action CTA
   const handlePrimaryAction = async () => {
+    if (primaryActionInFlightRef.current) return;
+    primaryActionInFlightRef.current = true;
     setError(null);
 
     // 100% Coupon Instant Unlock Branch
     if (is100PercentDiscount && appliedCoupon?.code) {
       setLoading(true);
+      const attemptScope = `${appliedCoupon.code}:${billingCycle}`;
+      if (
+        !redeemAttemptKeyRef.current ||
+        redeemAttemptKeyRef.current.scope !== attemptScope
+      ) {
+        redeemAttemptKeyRef.current = {
+          scope: attemptScope,
+          key: createIdempotencyKey('cpn_redeem'),
+        };
+      }
+
       try {
-        const redeemRes = await redeemCoupon(appliedCoupon.code, billingCycle);
+        const redeemRes = await redeemCoupon(
+          appliedCoupon.code,
+          billingCycle,
+          redeemAttemptKeyRef.current.key
+        );
+        redeemAttemptKeyRef.current = null;
         await syncLocalProTier();
         if (onSuccessRef.current) {
-          onSuccessRef.current(redeemRes);
+          await onSuccessRef.current(redeemRes);
         }
 
-        Alert.alert(
-          'Pro Access Unlocked',
-          'Your promo code has been redeemed. CoreControl Pro is now active.',
-          [
-            {
-              text: 'Start Using Pro',
-              onPress: () => {
-                if (!hardWallRef.current && onCloseRef.current) {
-                  onCloseRef.current();
-                }
+        if (isMountedRef.current) {
+          Alert.alert(
+            'Pro Access Unlocked',
+            'Your promo code has been redeemed. CoreControl Pro is now active.',
+            [
+              {
+                text: 'Start Using Pro',
+                onPress: () => {
+                  if (!hardWallRef.current && onCloseRef.current) {
+                    onCloseRef.current();
+                  }
+                },
               },
-            },
-          ],
-          { cancelable: false }
-        );
+            ],
+            { cancelable: false }
+          );
+        }
         return;
       } catch (err) {
-        setError(err.message || 'Failed to redeem coupon. Please try again.');
+        const msg = err?.message || '';
+        if (/already redeemed/i.test(msg) || err?.status === 400) {
+          try {
+            const fresh =
+              typeof refreshSubscription === 'function'
+                ? await refreshSubscription({ force: true })
+                : null;
+            const freshTier = String(fresh?.subscription_tier || '').toLowerCase();
+            if (
+              fresh &&
+              (fresh.has_active_subscription ||
+                fresh.can_access_premium ||
+                ['pro', 'premium', 'lifetime'].includes(freshTier))
+            ) {
+              redeemAttemptKeyRef.current = null;
+              await syncLocalProTier();
+              if (onSuccessRef.current) {
+                await onSuccessRef.current(fresh);
+              }
+              if (isMountedRef.current) {
+                Alert.alert(
+                  'Pro Access Unlocked',
+                  'Your promo code has been redeemed. CoreControl Pro is now active.',
+                  [
+                    {
+                      text: 'Start Using Pro',
+                      onPress: () => {
+                        if (!hardWallRef.current && onCloseRef.current) {
+                          onCloseRef.current();
+                        }
+                      },
+                    },
+                  ],
+                  { cancelable: false }
+                );
+              }
+              return;
+            }
+          } catch (_refreshErr) {
+            // Fall through to showing error message
+          }
+        }
+        if (isMountedRef.current) {
+          setError(err.message || 'Failed to redeem coupon. Please try again.');
+        }
       } finally {
-        setLoading(false);
+        primaryActionInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
       }
+      return;
+    }
+
+    // Defense-in-depth guard: never silently bill 100% if a partial coupon is present
+    if (
+      appliedCoupon &&
+      Number(appliedCoupon.discount_percentage) > 0 &&
+      Number(appliedCoupon.discount_percentage) < 100
+    ) {
+      primaryActionInFlightRef.current = false;
+      setError(
+        'Partial discount coupons are not supported on Google Play subscriptions. Remove the coupon or enter a 100% promo code.'
+      );
       return;
     }
 
@@ -470,6 +731,7 @@ export default function ProUpgradeModal({
     if (canUsePlayBilling) {
       const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle];
       if (!sku) {
+        primaryActionInFlightRef.current = false;
         setError('Selected subscription plan is unavailable.');
         return;
       }
@@ -482,95 +744,64 @@ export default function ProUpgradeModal({
           obfuscatedAccountId: resolvedUserId ? String(resolvedUserId) : null,
         });
       } catch (err) {
-        setLoading(false);
+        primaryActionInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
+        if (isAlreadyOwnedBillingError(err)) {
+          void handleRestorePurchases({ fromAlreadyOwned: true });
+          return;
+        }
         const friendly = getFriendlyBillingError(err);
-        if (friendly) {
+        if (friendly && isMountedRef.current) {
           setError(friendly);
         }
       }
       return;
     }
 
+    primaryActionInFlightRef.current = false;
     // Fallback when Play Billing is unavailable (e.g., Expo Go or non-Android)
-    setError(
-      'Google Play Billing is available on Android builds installed via Google Play.'
-    );
-  };
-
-  const handleRestorePurchases = async () => {
-    if (restoring || loading) return;
-    if (!canUsePlayBilling) {
-      setError(
-        'Restore Google Play Purchases requires an Android build installed via Google Play.'
-      );
-      return;
-    }
-    setError(null);
-    setRestoring(true);
-    try {
-      const res = await restorePlayPurchases(verifyGooglePlayPurchase);
-      if (res?.restored) {
-        await syncLocalProTier();
-        if (onSuccessRef.current) {
-          onSuccessRef.current(res.result);
-        }
-        Alert.alert(
-          'Purchases Restored',
-          'Your CoreControl Pro subscription has been restored.',
-          [
-            {
-              text: 'Continue',
-              onPress: () => {
-                if (!hardWallRef.current && onCloseRef.current) {
-                  onCloseRef.current();
-                }
-              },
-            },
-          ],
-          { cancelable: false }
-        );
-      } else {
-        setError('No active Google Play subscriptions found to restore.');
-      }
-    } catch (err) {
-      setError(
-        err?.message ||
-          getFriendlyBillingError(err, 'Failed to restore purchases. Please try again.')
-      );
-    } finally {
-      setRestoring(false);
-    }
+    setError(playUnavailableCopy);
   };
 
   const handleManageSubscription = async () => {
-    if (managing) return;
+    if (manageInFlightRef.current || managing) return;
+    manageInFlightRef.current = true;
     setManaging(true);
     try {
       const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle] || PLAY_SUBSCRIPTION_SKUS.monthly;
       const opened = await openPlaySubscriptionManagement(sku);
-      if (!opened) {
+      if (!opened && isMountedRef.current) {
         setError(
           'Unable to open Google Play Subscriptions. Manage your subscription directly in the Google Play Store app.'
         );
       }
     } catch (err) {
-      setError('Unable to open Google Play subscription settings.');
+      if (isMountedRef.current) {
+        setError('Unable to open Google Play subscription settings.');
+      }
     } finally {
-      setManaging(false);
+      manageInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setManaging(false);
+      }
     }
   };
 
   const handleConfirmDeleteAccount = async ({ confirmation, email }) => {
-    if (confirmation !== 'DELETE') {
-      throw new Error('Confirmation string must be "DELETE" in capital letters.');
-    }
-    const expectedEmail = effectiveEmail.toLowerCase();
-    if (expectedEmail && (email || '').trim().toLowerCase() !== expectedEmail) {
-      throw new Error('Entered email does not match your account email.');
-    }
-
-    setDeletingAccount(true);
+    if (deleteAccountInFlightRef.current) return;
+    deleteAccountInFlightRef.current = true;
     try {
+      if (confirmation !== 'DELETE') {
+        throw new Error('Confirmation string must be "DELETE" in capital letters.');
+      }
+      const expectedEmail = effectiveEmail.toLowerCase();
+      if (expectedEmail && (email || '').trim().toLowerCase() !== expectedEmail) {
+        throw new Error('Entered email does not match your account email.');
+      }
+
+      setDeletingAccount(true);
       if (typeof onDeleteAccount === 'function') {
         await onDeleteAccount({ confirmation, email });
       } else {
@@ -602,59 +833,15 @@ export default function ProUpgradeModal({
           await onSignOut();
         }
       }
-      setDeleteAccountModalOpen(false);
-    } finally {
-      setDeletingAccount(false);
-    }
-  };
-
-  // Razorpay Checkout Success Bridge Handler
-  const handleCheckoutSuccess = async (response) => {
-    setCheckoutVisible(false);
-    setLoading(true);
-    setError(null);
-
-    try {
-      const verifyRes = await verifyPaymentSignature({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-      });
-
-      await syncLocalProTier();
-      if (onSuccessRef.current) {
-        onSuccessRef.current(verifyRes);
+      if (isMountedRef.current) {
+        setDeleteAccountModalOpen(false);
       }
-
-      Alert.alert(
-        'Payment Successful',
-        'Your CoreControl Pro membership has been activated successfully.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => {
-              if (!hardWallRef.current && onCloseRef.current) {
-                onCloseRef.current();
-              }
-            },
-          },
-        ],
-        { cancelable: false }
-      );
-    } catch (err) {
-      setError(err.message || 'Payment verification failed. Please contact support.');
     } finally {
-      setLoading(false);
+      deleteAccountInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setDeletingAccount(false);
+      }
     }
-  };
-
-  const handleCheckoutFailure = (checkoutError) => {
-    setCheckoutVisible(false);
-    setError(checkoutError?.description || 'Payment was unsuccessful or cancelled.');
-  };
-
-  const handleCheckoutDismiss = () => {
-    setCheckoutVisible(false);
   };
 
   const trialSubtitle = isPro
@@ -696,7 +883,7 @@ export default function ProUpgradeModal({
   return (
     <>
       <Modal
-        visible={Boolean(visible) && !checkoutVisible && !deleteAccountModalOpen}
+        visible={Boolean(visible) && !deleteAccountModalOpen}
         transparent={!hardWall}
         animationType="fade"
         onRequestClose={() => {
@@ -761,6 +948,18 @@ export default function ProUpgradeModal({
                   </Text>
                   <Text style={styles.subtitle}>{trialSubtitle}</Text>
                 </View>
+
+                {/* Suspended / Billing Issue Banner */}
+                {isSuspended && (
+                  <View style={styles.suspendedBanner}>
+                    <Text style={styles.suspendedBannerTitle}>
+                      Subscription On Hold - Payment Issue
+                    </Text>
+                    <Text style={styles.suspendedBannerText}>
+                      Your Google Play subscription is on hold due to a payment issue. Update your payment method in Google Play to restore Pro access.
+                    </Text>
+                  </View>
+                )}
 
                 {/* Error Message */}
                 {error && (
@@ -939,6 +1138,7 @@ export default function ProUpgradeModal({
                                 placeholderTextColor={colors.textSecondary}
                                 value={couponCode}
                                 onChangeText={(text) => {
+                                  redeemAttemptKeyRef.current = null;
                                   setCouponCode(text.toUpperCase());
                                   setCouponError(null);
                                 }}
@@ -992,6 +1192,7 @@ export default function ProUpgradeModal({
                           disabled={loading}
                           activeOpacity={0.85}
                           accessibilityRole="button"
+                          accessibilityLabel="Activate Promo Access"
                         >
                           {loading ? (
                             <ActivityIndicator color={colors.textOnPrimary} size="small" />
@@ -1011,6 +1212,7 @@ export default function ProUpgradeModal({
                           disabled={loading || restoring}
                           activeOpacity={0.85}
                           accessibilityRole="button"
+                          accessibilityLabel="Subscribe via Google Play"
                         >
                           {loading ? (
                             <ActivityIndicator color={colors.textOnPrimary} size="small" />
@@ -1026,7 +1228,7 @@ export default function ProUpgradeModal({
                             Google Play Billing Required
                           </Text>
                           <Text style={styles.playUnavailableText}>
-                            Subscriptions are processed securely through Google Play on Android Play builds. Install from Google Play or restore an existing purchase on your Play device.
+                            {playUnavailableCopy}
                           </Text>
                         </View>
                       )}
@@ -1035,10 +1237,11 @@ export default function ProUpgradeModal({
                       <View style={styles.secondaryActionsBlock}>
                         <TouchableOpacity
                           style={styles.secondaryActionBtn}
-                          onPress={handleRestorePurchases}
+                          onPress={() => handleRestorePurchases()}
                           disabled={loading || restoring}
                           activeOpacity={0.75}
                           accessibilityRole="button"
+                          accessibilityLabel="Restore Google Play Purchases"
                         >
                           {restoring ? (
                             <ActivityIndicator color={colors.primary} size="small" />
@@ -1050,16 +1253,28 @@ export default function ProUpgradeModal({
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                          style={styles.secondaryActionBtn}
+                          style={[
+                            styles.secondaryActionBtn,
+                            isSuspended && styles.manageProminentBtn,
+                          ]}
                           onPress={handleManageSubscription}
                           disabled={managing}
                           activeOpacity={0.75}
                           accessibilityRole="button"
+                          accessibilityLabel="Manage Subscription"
                         >
                           {managing ? (
-                            <ActivityIndicator color={colors.primary} size="small" />
+                            <ActivityIndicator
+                              color={isSuspended ? colors.textOnPrimary : colors.primary}
+                              size="small"
+                            />
                           ) : (
-                            <Text style={styles.secondaryActionBtnText}>
+                            <Text
+                              style={[
+                                styles.secondaryActionBtnText,
+                                isSuspended && styles.manageProminentBtnText,
+                              ]}
+                            >
                               Manage Subscription
                             </Text>
                           )}
@@ -1067,10 +1282,28 @@ export default function ProUpgradeModal({
                       </View>
                     </>
                   ) : (
-                    <View style={styles.proActiveBox}>
-                      <CheckIcon size={20} color={colors.primary} />
-                      <Text style={styles.proActiveText}>Pro Membership Active</Text>
-                    </View>
+                    <>
+                      <View style={styles.proActiveBox}>
+                        <CheckIcon size={20} color={colors.primary} />
+                        <Text style={styles.proActiveText}>Pro Membership Active</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.secondaryActionBtn}
+                        onPress={handleManageSubscription}
+                        disabled={managing}
+                        activeOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel="Manage Subscription"
+                      >
+                        {managing ? (
+                          <ActivityIndicator color={colors.primary} size="small" />
+                        ) : (
+                          <Text style={styles.secondaryActionBtnText}>
+                            Manage Subscription
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </>
                   )}
 
                   {/* Account Compliance Actions (Sign Out & Delete Account) */}
@@ -1083,6 +1316,7 @@ export default function ProUpgradeModal({
                           disabled={loading || restoring || deletingAccount}
                           activeOpacity={0.75}
                           accessibilityRole="button"
+                          accessibilityLabel="Sign Out / Switch Account"
                         >
                           <Text style={styles.signOutBtnText}>
                             Sign Out / Switch Account
@@ -1097,6 +1331,7 @@ export default function ProUpgradeModal({
                           disabled={loading || restoring || deletingAccount}
                           activeOpacity={0.75}
                           accessibilityRole="button"
+                          accessibilityLabel="Delete Account"
                         >
                           <Text style={styles.deleteAccountBtnText}>
                             Delete Account
@@ -1130,15 +1365,6 @@ export default function ProUpgradeModal({
         requiresPassword={false}
         userEmail={effectiveEmail}
         loading={deletingAccount}
-      />
-
-      {/* In-App Razorpay Checkout WebView Modal (preserved for compatibility) */}
-      <RazorpayCheckoutModal
-        visible={checkoutVisible}
-        orderData={activeOrderData}
-        onSuccess={handleCheckoutSuccess}
-        onFailure={handleCheckoutFailure}
-        onDismiss={handleCheckoutDismiss}
       />
     </>
   );
@@ -1272,6 +1498,27 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.dangerText || '#C04537',
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
+  suspendedBanner: {
+    backgroundColor: colors.warningSubtle || '#FCF6E8',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: colors.warningBorder || 'rgba(223, 160, 53, 0.45)',
+  },
+  suspendedBannerTitle: {
+    color: colors.dangerText || '#C04537',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  suspendedBannerText: {
+    color: colors.textPrimary || '#1A241A',
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 17,
@@ -1570,6 +1817,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.primary || '#2E6B34',
+  },
+  manageProminentBtn: {
+    backgroundColor: colors.primary || '#2E6B34',
+    borderColor: colors.primary || '#2E6B34',
+  },
+  manageProminentBtnText: {
+    color: colors.textOnPrimary || '#FFFFFF',
   },
   accountComplianceSection: {
     marginTop: 8,

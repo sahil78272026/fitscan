@@ -565,6 +565,9 @@ function AppContent({ user }) {
     subResolved,
     hasAccess,
     isPro,
+    isSuspended,
+    subscriptionTier,
+    subscriptionStatus,
     trialDaysRemaining,
     trialHoursRemaining,
     paywallReason,
@@ -585,7 +588,9 @@ function AppContent({ user }) {
           visible={true}
           hardWall={true}
           onClose={() => {}}
-          currentTier={isPro ? 'pro' : 'free'}
+          currentTier={isPro ? (subscriptionTier || 'pro') : 'free'}
+          subscriptionStatus={subscriptionStatus}
+          isSuspended={isSuspended}
           daysRemaining={trialDaysRemaining}
           hoursRemaining={trialHoursRemaining}
           paywallReason={paywallReason}
@@ -628,7 +633,9 @@ function AppContent({ user }) {
           visible={isPaywallOpen}
           hardWall={false}
           onClose={closePaywall}
-          currentTier={isPro ? 'pro' : 'free'}
+          currentTier={isPro ? (subscriptionTier || 'pro') : 'free'}
+          subscriptionStatus={subscriptionStatus}
+          isSuspended={isSuspended}
           daysRemaining={trialDaysRemaining}
           hoursRemaining={trialHoursRemaining}
           paywallReason={paywallReason}

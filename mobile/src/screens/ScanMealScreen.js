@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,16 +10,20 @@ import {
   Platform,
   ScrollView,
   KeyboardAvoidingView,
+  Modal,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { logMeal, scanMealImage, scanMealImageBase64, getSettings } from '../services/api';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import { logMeal, scanMealImage, scanMealImageBase64, getSettings, getDailySummary } from '../services/api';
 import { uploadMealImageToFirebase, auth } from '../services/firebase';
 import { ScreenHeader, Button } from '../components/ui';
 import { colors, spacing, typography, radius } from '../theme';
 import OnboardingModal from '../components/OnboardingModal';
+import RecentMealsChips from '../components/RecentMealsChips';
 import useSubscription from '../hooks/useSubscription';
 import { useToast } from '../context/ToastContext';
 
@@ -38,25 +42,35 @@ export default function ScanMealScreen({ navigation, route }) {
   const [rawInput, setRawInput] = useState('');
   const [mealType, setMealType] = useState('lunch');
   const [loading, setLoading] = useState(false);
+  const [recentItems, setRecentItems] = useState([]);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const cameraRef = useRef(null);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   const mealDate = route?.params?.mealDate || null;
 
   useEffect(() => {
     let isMounted = true;
-    getSettings()
-      .then((settings) => {
-        if (isMounted && settings) {
-          setUserSettings(settings);
-          if (!settings?.height_cm || !settings?.weight_kg) {
-            setGoalModalOpen(true);
-          }
+    Promise.all([
+      getSettings().catch(() => null),
+      getDailySummary(mealDate || undefined).catch(() => null),
+    ]).then(([settings, summaryData]) => {
+      if (!isMounted) return;
+      if (settings) {
+        setUserSettings(settings);
+        if (!settings?.height_cm || !settings?.weight_kg) {
+          setGoalModalOpen(true);
         }
-      })
-      .catch(() => {});
+      }
+      if (Array.isArray(summaryData?.recent_items)) {
+        setRecentItems(summaryData.recent_items);
+      }
+    });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [mealDate]);
 
   const hasGoals = Boolean(userSettings?.height_cm && userSettings?.weight_kg);
 
@@ -139,7 +153,7 @@ export default function ScanMealScreen({ navigation, route }) {
   };
 
   const takePhoto = async () => {
-    if (!requireAccess('Upgrade to CoreControl Pro to scan and log meals.')) {
+    if (!requireAccess('Upgrade to CoreControl Pro to scan meal photos.')) {
       return;
     }
     if (!hasGoals) {
@@ -154,31 +168,47 @@ export default function ScanMealScreen({ navigation, route }) {
       return;
     }
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
+      let granted = cameraPermission?.granted;
+      if (!granted) {
+        const res = await requestCameraPermission();
+        granted = res?.granted;
+      }
+      if (!granted) {
         Alert.alert('Permission Denied', 'Camera access is needed to take meal photos.');
         return;
       }
+      setCameraOpen(true);
+    } catch (err) {
+      Alert.alert('Error', err.message || 'Unable to open camera.');
+    }
+  };
 
-      const result = await ImagePicker.launchCameraAsync({
+  const handleCaptureFromCamera = async () => {
+    if (!cameraRef.current || capturing) return;
+    setCapturing(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({
         quality: 0.8,
         base64: false,
       });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        const processed = await compressImage(asset);
+      setCameraOpen(false);
+      if (photo?.uri) {
+        const processed = await compressImage(photo);
         setImageUri(processed.uri);
         if (processed.base64) {
           setPhotoBase64(processed.base64);
         }
       }
     } catch (err) {
-      if (__DEV__) {
-        console.warn('Camera capture error:', err);
-      }
-      Alert.alert('Error', err.message || 'Unable to take photo. Please try again.');
+      Alert.alert('Error', err.message || 'Unable to capture photo.');
+    } finally {
+      setCapturing(false);
     }
+  };
+
+  const handleGalleryFromCamera = async () => {
+    setCameraOpen(false);
+    await pickImage();
   };
 
   const handleLogMeal = async () => {
@@ -347,6 +377,21 @@ export default function ScanMealScreen({ navigation, route }) {
             </TouchableOpacity>
           </View>
 
+          {/* Compact Photo Framing Strip */}
+          <View style={styles.guideStrip}>
+            <View style={styles.guideChipRow}>
+              <View style={styles.guideChip}>
+                <Text style={styles.guideChipText}>45° angle</Text>
+              </View>
+              <View style={styles.guideChip}>
+                <Text style={styles.guideChipText}>Full plate + spoon</Text>
+              </View>
+              <View style={styles.guideChip}>
+                <Text style={styles.guideChipText}>Good light</Text>
+              </View>
+            </View>
+          </View>
+
           {/* Text Input for meal description */}
           <Text style={styles.label}>Meal Description (Optional)</Text>
           <TextInput
@@ -374,6 +419,39 @@ export default function ScanMealScreen({ navigation, route }) {
             ))}
           </View>
 
+          {/* Previously Eaten Meals */}
+          <RecentMealsChips
+            recentItems={recentItems}
+            currentMealType={mealType}
+            onSelectSuggestion={(itemName) => {
+              setRawInput((prev) => {
+                const trimmed = prev.trim();
+                if (!trimmed) return itemName;
+                return `${trimmed}, ${itemName}`;
+              });
+            }}
+            onQuickLog={async (item) => {
+              if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) return;
+              if (!hasGoals) {
+                setGoalModalOpen(true);
+                return;
+              }
+              setLoading(true);
+              try {
+                await logMeal(item.name, mealType, mealDate);
+                showToast(`Logged ${item.name}`);
+                navigation.goBack();
+              } catch (err) {
+                if (!handleApiError(err)) {
+                  Alert.alert('Error', err.message || 'Could not quick-log meal.');
+                }
+              } finally {
+                setLoading(false);
+              }
+            }}
+            disabled={loading}
+          />
+
           {/* Submit Action */}
           <Button
             title="Analyze & Log Meal"
@@ -396,6 +474,73 @@ export default function ScanMealScreen({ navigation, route }) {
           setGoalModalOpen(false);
         }}
       />
+
+      {/* In-App Camera Modal with Framing Guide & Gallery Upload */}
+      <Modal
+        visible={cameraOpen}
+        animationType="slide"
+        onRequestClose={() => setCameraOpen(false)}
+      >
+        <View style={styles.cameraContainer}>
+          <CameraView ref={cameraRef} style={styles.cameraPreview} facing="back">
+            <View style={[styles.cameraTopOverlay, { paddingTop: Math.max(insets.top, 16) }]}>
+              <View style={styles.cameraHintPill}>
+                <Text style={styles.cameraHintText}>45° angle · Full plate + spoon</Text>
+              </View>
+            </View>
+
+            <View style={styles.cameraFrameGuide} pointerEvents="none">
+              <Svg width={220} height={220} viewBox="0 0 220 220" fill="none">
+                <Rect
+                  x="8"
+                  y="8"
+                  width="204"
+                  height="204"
+                  rx="24"
+                  stroke="rgba(16, 185, 129, 0.7)"
+                  strokeWidth="2"
+                  strokeDasharray="8 6"
+                />
+                <Circle
+                  cx="110"
+                  cy="110"
+                  r="64"
+                  stroke="rgba(255, 255, 255, 0.45)"
+                  strokeWidth="1.5"
+                  strokeDasharray="5 5"
+                />
+              </Svg>
+            </View>
+
+            <View style={[styles.cameraBottomBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <TouchableOpacity
+                style={styles.cameraSideBtn}
+                onPress={handleGalleryFromCamera}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cameraSideBtnText}>Gallery</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.shutterOuter}
+                onPress={handleCaptureFromCamera}
+                disabled={capturing}
+                activeOpacity={0.8}
+              >
+                <View style={styles.shutterInner} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.cameraSideBtn}
+                onPress={() => setCameraOpen(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cameraSideBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </CameraView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -473,6 +618,92 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: colors.textSecondary,
     fontSize: typography?.sizes?.sm || 13,
+  },
+  guideStrip: {
+    marginBottom: 16,
+  },
+  guideChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  guideChip: {
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.22)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  guideChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.primary || '#10B981',
+  },
+  cameraContainer: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  cameraPreview: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  cameraTopOverlay: {
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  cameraHintPill: {
+    backgroundColor: 'rgba(11, 15, 23, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  cameraHintText: {
+    color: '#F8FAFC',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cameraFrameGuide: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraBottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
+    paddingTop: 16,
+    backgroundColor: 'rgba(11, 15, 23, 0.68)',
+  },
+  cameraSideBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    minWidth: 74,
+    alignItems: 'center',
+  },
+  cameraSideBtnText: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  shutterOuter: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shutterInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary || '#10B981',
   },
   mediaRow: {
     flexDirection: 'row',
