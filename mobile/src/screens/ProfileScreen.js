@@ -26,15 +26,15 @@ import {
   getNotificationPreferences,
   updateNotificationPreferences,
   testDispatchNotification,
-  verifyGooglePlayPurchase,
+  syncRevenueCatEntitlement,
 } from '../services/api';
 import {
-  isGooglePlayBillingAvailable,
-  restorePlayPurchases,
-  openPlaySubscriptionManagement,
-  PLAY_SUBSCRIPTION_SKUS,
-  getFriendlyBillingError,
-} from '../services/googlePlayBilling';
+  isRevenueCatAvailable,
+  configureRevenueCat,
+  restoreRevenueCatPurchases,
+  extractEntitlementSummary,
+  openRevenueCatManagement,
+} from '../services/revenueCat';
 import { scheduleLocalNotification } from '../services/notifications';
 import { auth, EmailAuthProvider, reauthenticateWithCredential, deleteUser } from '../services/firebase';
 import OnboardingModal from '../components/OnboardingModal';
@@ -365,17 +365,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     if (managingSub) return;
     setManagingSub(true);
     try {
-      const sku =
-        subscriptionTier === 'annual' || subscriptionTier === 'pro_annual'
-          ? PLAY_SUBSCRIPTION_SKUS.annual
-          : PLAY_SUBSCRIPTION_SKUS.monthly;
-      const opened = await openPlaySubscriptionManagement(sku);
-      if (!opened) {
-        Alert.alert(
-          'Subscription Management',
-          'Unable to open Google Play Subscriptions automatically. Please open the Google Play Store app and select Payments & subscriptions.'
-        );
-      }
+      await openRevenueCatManagement();
     } catch (err) {
       Alert.alert(
         'Subscription Management',
@@ -388,18 +378,28 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 
   const handleRestorePurchases = async () => {
     if (restoringPurchases) return;
-    if (!isGooglePlayBillingAvailable()) {
+    if (!isRevenueCatAvailable()) {
       Alert.alert(
-        'Google Play Unavailable',
-        'Restoring Google Play purchases is only available on Android builds installed via Google Play.'
+        'Store Unavailable',
+        'Restoring purchases is only available on native builds with store billing configured.'
       );
       return;
     }
     setRestoringPurchases(true);
     try {
-      const res = await restorePlayPurchases(verifyGooglePlayPurchase);
+      await configureRevenueCat(user?.id);
+      const customerInfo = await restoreRevenueCatPurchases();
+      const summary = extractEntitlementSummary(customerInfo);
+      if (summary.isActive) {
+        await syncRevenueCatEntitlement({
+          product_id: summary.productId,
+          is_active: true,
+          will_renew: summary.willRenew,
+          expiration_date: summary.expirationDate,
+        });
+      }
       await refreshSubscription({ force: true });
-      if (res?.restored) {
+      if (summary.isActive) {
         Alert.alert(
           'Purchases Restored',
           'Your CoreControl Pro subscription has been restored.'
@@ -407,17 +407,14 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
       } else {
         Alert.alert(
           'No Active Subscription Found',
-          'No active Google Play subscription was found for this Google account.'
+          'No active subscription was found for this store account.'
         );
       }
     } catch (err) {
       if (handleApiError(err)) return;
       Alert.alert(
         'Restore Failed',
-        getFriendlyBillingError(
-          err,
-          err?.message || 'Could not restore Google Play purchases.'
-        )
+        err?.message || 'Could not restore purchases.'
       );
     } finally {
       setRestoringPurchases(false);
@@ -644,38 +641,30 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
             </View>
             <Text style={styles.userPhone}>{user?.email || user?.phone || 'Account Active'}</Text>
 
-            {/* Subscription & Trial Status Badge */}
-            <View style={styles.subStatusRow}>
-              <View
-                style={[
-                  styles.subBadge,
-                  isPro
-                    ? styles.subBadgePro
-                    : isTrialActive
-                    ? styles.subBadgeTrial
-                    : styles.subBadgeExpired,
-                ]}
-              >
-                <Text
+            {/* Subscription & Trial Status Badge (shown for trial/expired; Pro uses header badge) */}
+            {!isPro && (
+              <View style={styles.subStatusRow}>
+                <View
                   style={[
-                    styles.subBadgeText,
-                    isPro
-                      ? styles.subBadgeTextPro
-                      : isTrialActive
-                      ? styles.subBadgeTextTrial
-                      : styles.subBadgeTextExpired,
+                    styles.subBadge,
+                    isTrialActive
+                      ? styles.subBadgeTrial
+                      : styles.subBadgeExpired,
                   ]}
-                  maxFontSizeMultiplier={1.15}
                 >
-                  {isPro
-                    ? 'Pro Member'
-                    : isTrialActive
-                    ? shortTrialBadgeText
-                    : 'Trial Expired'}
-                </Text>
-              </View>
+                  <Text
+                    style={[
+                      styles.subBadgeText,
+                      isTrialActive
+                        ? styles.subBadgeTextTrial
+                        : styles.subBadgeTextExpired,
+                    ]}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    {isTrialActive ? shortTrialBadgeText : 'Trial Expired'}
+                  </Text>
+                </View>
 
-              {!isPro && (
                 <TouchableOpacity
                   style={styles.upgradeBtnTrigger}
                   onPress={() =>
@@ -687,8 +676,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                 >
                   <Text style={styles.upgradeBtnTriggerText} maxFontSizeMultiplier={1.15}>Upgrade →</Text>
                 </TouchableOpacity>
-              )}
-            </View>
+              </View>
+            )}
           </View>
         </Card>
 
@@ -727,9 +716,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           <View style={styles.billingMetaBox}>
             <View style={styles.billingMetaRow}>
               <Text style={styles.billingMetaLabel}>Plan Status</Text>
-              <Text style={styles.billingMetaValue}>
-                {subscriptionStatus || (isPro ? 'active_paid' : isTrialActive ? 'trial_active' : 'trial_expired')}
-              </Text>
+              <Text style={styles.billingMetaValue}>{formattedStatusLabel}</Text>
             </View>
             {isTrialActive && !isPro && (
               <View style={styles.billingMetaRow}>
@@ -740,7 +727,11 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
             {formattedExpiryDate && (
               <View style={styles.billingMetaRow}>
                 <Text style={styles.billingMetaLabel}>
-                  {isPro ? 'Renews / Expires' : 'Trial Ends'}
+                  {subscriptionStatus === 'canceled_grace'
+                    ? 'Access Ends'
+                    : isPro
+                      ? 'Renews'
+                      : 'Trial Ends'}
                 </Text>
                 <Text style={styles.billingMetaValue}>{formattedExpiryDate}</Text>
               </View>
@@ -815,10 +806,10 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 
           {selectedPlan && (
             <View style={styles.macroPills}>
-              <Badge label={`Target: ${userSettings?.calorie_goal || selectedPlan.daily_calories || selectedPlan.total_calories || 0} kcal`} variant="neutral" size="sm" />
-              <Badge label={`Protein: ${userSettings?.protein_goal || selectedPlan.protein_g || selectedPlan.total_protein || 0}g`} variant="protein" size="sm" />
-              <Badge label={`Carbs: ${userSettings?.carbs_goal || selectedPlan.carbs_g || selectedPlan.total_carbs || 0}g`} variant="carbs" size="sm" />
-              <Badge label={`Fat: ${userSettings?.fat_goal || selectedPlan.fat_g || selectedPlan.total_fat || 0}g`} variant="fat" size="sm" />
+              <Badge label={`${userSettings?.calorie_goal || selectedPlan.daily_calories || selectedPlan.total_calories || 0} kcal`} variant="neutral" size="sm" />
+              <Badge label={`P: ${userSettings?.protein_goal || selectedPlan.protein_g || selectedPlan.total_protein || 0}g`} variant="protein" size="sm" />
+              <Badge label={`C: ${userSettings?.carbs_goal || selectedPlan.carbs_g || selectedPlan.total_carbs || 0}g`} variant="carbs" size="sm" />
+              <Badge label={`F: ${userSettings?.fat_goal || selectedPlan.fat_g || selectedPlan.total_fat || 0}g`} variant="fat" size="sm" />
             </View>
           )}
 

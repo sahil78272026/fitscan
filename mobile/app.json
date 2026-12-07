@@ -39,7 +39,6 @@
     "plugins": [
       "expo-asset",
       "expo-web-browser",
-      "expo-iap",
       "@react-native-google-signin/google-signin",
       [
         "expo-splash-screen",

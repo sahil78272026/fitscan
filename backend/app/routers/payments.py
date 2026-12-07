@@ -20,6 +20,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.payment import PaymentOrder
 from app.models.google_play import GooglePlayPurchase, GooglePlayRtdnEvent
+from app.models.revenuecat import RevenueCatWebhookEvent
 from app.models.settings import UserSettings
 from app.models.coupon import Coupon, CouponRedemption
 from app.middleware.auth import get_current_user
@@ -1376,4 +1377,273 @@ async def google_play_rtdn_webhook(
         "status": "processed",
         "subscription_state": final_state,
         "subscription_tier": final_tier,
+    }
+
+
+# ============================================================================
+# RevenueCat Integration (Webhook + Client Entitlement Sync)
+# ============================================================================
+
+class RevenueCatSyncRequest(BaseModel):
+    product_id: Optional[str] = None
+    is_active: bool = False
+    will_renew: bool = True
+    expiration_date: Optional[str] = None
+
+
+def _map_revenuecat_tier(product_id: Optional[str]) -> str:
+    pid = (product_id or "").strip().lower()
+    if "annual" in pid or "year" in pid:
+        return "pro_annual"
+    return "pro_monthly"
+
+
+def _parse_iso_datetime(value: Optional[str]) -> Optional[datetime]:
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        cleaned = value.strip()
+        if cleaned.endswith("Z"):
+            cleaned = cleaned[:-1] + "+00:00"
+        dt = datetime.fromisoformat(cleaned)
+        return _ensure_utc(dt)
+    except Exception:
+        return None
+
+
+def _resolve_rc_user_id(event: Dict[str, Any]) -> Optional[int]:
+    candidates: List[Any] = [
+        event.get("app_user_id"),
+        event.get("original_app_user_id"),
+    ]
+    aliases = event.get("aliases")
+    if isinstance(aliases, list):
+        candidates.extend(aliases)
+
+    for cand in candidates:
+        if cand is None:
+            continue
+        raw = str(cand).strip()
+        if raw.isdigit():
+            return int(raw)
+    return None
+
+
+@router.post("/revenuecat/webhook")
+async def revenuecat_webhook(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Idempotent webhook receiver for RevenueCat subscription lifecycle events.
+    Deduplicates by event.id and updates UserSettings entitlement state.
+    """
+    cfg = get_settings()
+    expected_secret = (cfg.REVENUECAT_WEBHOOK_SECRET or "").strip()
+    is_prod = getattr(cfg, "APP_ENV", "development").lower() == "production"
+
+    if expected_secret:
+        provided = (authorization or "").strip()
+        if provided.lower().startswith("bearer "):
+            provided = provided[7:].strip()
+        if not provided or not hmac.compare_digest(provided, expected_secret):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid RevenueCat webhook authorization.",
+            )
+    elif is_prod:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="RevenueCat webhook secret is not configured.",
+        )
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    event = body.get("event") if isinstance(body, dict) and isinstance(body.get("event"), dict) else body
+    if not isinstance(event, dict):
+        raise HTTPException(status_code=400, detail="Missing RevenueCat event object.")
+
+    event_id = str(event.get("id") or "").strip()
+    event_type = str(event.get("type") or "").strip().upper()
+    if not event_id or not event_type:
+        raise HTTPException(status_code=400, detail="Event id and type are required.")
+
+    if event_type == "TEST":
+        return {"status": "ok", "event_type": "TEST"}
+
+    app_user_id_raw = str(event.get("app_user_id") or "")
+    product_id = event.get("new_product_id") or event.get("product_id")
+    exp_ms_raw = event.get("expiration_at_ms")
+    exp_ms = int(exp_ms_raw) if isinstance(exp_ms_raw, (int, float)) else None
+    expiry_dt = (
+        datetime.fromtimestamp(exp_ms / 1000.0, tz=timezone.utc)
+        if exp_ms and exp_ms > 0
+        else None
+    )
+
+    user_id = _resolve_rc_user_id(event)
+
+    async with _db_write_guard(db):
+        existing = (
+            await db.execute(
+                select(RevenueCatWebhookEvent).where(RevenueCatWebhookEvent.event_id == event_id)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return {"status": "already_processed", "event_id": event_id}
+
+        db.add(
+            RevenueCatWebhookEvent(
+                event_id=event_id,
+                app_user_id=app_user_id_raw[:255] if app_user_id_raw else None,
+                event_type=event_type[:100],
+                product_id=str(product_id)[:150] if product_id else None,
+                expiration_at_ms=exp_ms,
+            )
+        )
+
+        if user_id is not None:
+            user_settings = (
+                await db.execute(
+                    select(UserSettings)
+                    .where(UserSettings.user_id == user_id)
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+
+            if user_settings is not None:
+                now = datetime.now(timezone.utc)
+                tier = _map_revenuecat_tier(product_id)
+
+                if event_type in {
+                    "INITIAL_PURCHASE",
+                    "RENEWAL",
+                    "UNCANCELLATION",
+                    "NON_RENEWING_PURCHASE",
+                    "PRODUCT_CHANGE",
+                    "SUBSCRIPTION_EXTENDED",
+                }:
+                    user_settings.subscription_status = "active_paid"
+                    user_settings.subscription_tier = tier
+                    if expiry_dt is not None:
+                        user_settings.subscription_expires_at = expiry_dt
+                elif event_type == "CANCELLATION":
+                    still_valid = expiry_dt is not None and expiry_dt > now
+                    user_settings.subscription_status = "canceled_grace" if still_valid else "expired"
+                    user_settings.subscription_tier = tier if still_valid else "expired"
+                    if expiry_dt is not None:
+                        user_settings.subscription_expires_at = expiry_dt
+                elif event_type == "EXPIRATION":
+                    user_settings.subscription_status = "expired"
+                    user_settings.subscription_tier = "expired"
+                    if expiry_dt is not None:
+                        user_settings.subscription_expires_at = expiry_dt
+                elif event_type == "BILLING_ISSUE":
+                    still_valid = expiry_dt is not None and expiry_dt > now
+                    user_settings.subscription_status = "canceled_grace" if still_valid else "expired"
+                    if not still_valid:
+                        user_settings.subscription_tier = "expired"
+
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            return {"status": "already_processed", "event_id": event_id}
+
+    return {"status": "processed", "event_id": event_id, "event_type": event_type}
+
+
+@router.post("/revenuecat/sync")
+async def sync_revenuecat_entitlement(
+    payload: RevenueCatSyncRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Syncs the authenticated user's RevenueCat entitlement with UserSettings.
+    If REVENUECAT_SECRET_API_KEY is configured, verifies live subscriber state
+    with RevenueCat's REST API before updating UserSettings.
+    """
+    cfg = get_settings()
+    rc_api_key = (cfg.REVENUECAT_SECRET_API_KEY or "").strip()
+    entitlement_id = (cfg.REVENUECAT_ENTITLEMENT_ID or "pro").strip()
+
+    is_active = bool(payload.is_active)
+    product_id = payload.product_id
+    expiry_dt = _parse_iso_datetime(payload.expiration_date)
+    now = datetime.now(timezone.utc)
+
+    if rc_api_key:
+        import httpx
+
+        url = f"https://api.revenuecat.com/v1/subscribers/{current_user.id}"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    url,
+                    headers={"Authorization": f"Bearer {rc_api_key}"},
+                )
+            if resp.status_code == 200:
+                sub_data = resp.json().get("subscriber", {})
+                entitlements = sub_data.get("entitlements") or {}
+                ent = entitlements.get(entitlement_id)
+                if isinstance(ent, dict):
+                    product_id = ent.get("product_identifier") or product_id
+                    ent_exp = _parse_iso_datetime(ent.get("expires_date"))
+                    expiry_dt = ent_exp or expiry_dt
+                    is_active = ent_exp is None or ent_exp > now
+                else:
+                    is_active = False
+        except Exception as exc:
+            logger.warning("RevenueCat REST sync fallback to client state: %s", exc)
+
+    if is_active and expiry_dt is not None and expiry_dt <= now:
+        is_active = False
+
+    async with _db_write_guard(db):
+        user_settings = (
+            await db.execute(
+                select(UserSettings)
+                .where(UserSettings.user_id == current_user.id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if user_settings is None:
+            user_settings = await get_or_create_settings(db, current_user.id)
+
+        if is_active:
+            user_settings.subscription_status = "active_paid" if payload.will_renew else "canceled_grace"
+            user_settings.subscription_tier = _map_revenuecat_tier(product_id)
+            if expiry_dt is not None:
+                user_settings.subscription_expires_at = expiry_dt
+        else:
+            # Do not clobber an active promo/coupon or Razorpay period if still valid
+            existing_exp = _ensure_utc(user_settings.subscription_expires_at)
+            has_valid_existing = bool(
+                user_settings.subscription_status in {"active_paid", "active_coupon", "canceled_grace"}
+                and existing_exp is not None
+                and existing_exp > now
+            )
+            if not has_valid_existing:
+                user_settings.subscription_status = "expired"
+                if (user_settings.subscription_tier or "").startswith("pro"):
+                    user_settings.subscription_tier = "expired"
+
+        await db.commit()
+
+    is_now_active = user_settings.subscription_status in {"active_paid", "active_coupon", "canceled_grace"}
+    return {
+        "status": "synced",
+        "is_subscription_active": is_now_active,
+        "subscription_status": user_settings.subscription_status,
+        "subscription_tier": user_settings.subscription_tier,
+        "subscription_expires_at": (
+            user_settings.subscription_expires_at.isoformat()
+            if user_settings.subscription_expires_at
+            else None
+        ),
     }

@@ -354,6 +354,13 @@ export async function updateFoodItemPortion(mealId, itemId, quantity) {
   });
 }
 
+export async function syncRevenueCatEntitlement(payload) {
+  return request('/payments/revenuecat/sync', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function getMealRecommendations() {
   return request('/meals/recommendations');
 }

@@ -20,23 +20,24 @@ import {
   validateCoupon,
   redeemCoupon,
   getPricingPlans,
-  verifyGooglePlayPurchase,
+  syncRevenueCatEntitlement,
   deleteAccount,
-  createIdempotencyKey,
 } from '../services/api';
 import {
-  PLAY_SUBSCRIPTION_SKUS,
   isExpoGoEnvironment,
-  isGooglePlayBillingAvailable,
-  isAlreadyOwnedBillingError,
-  ensurePlayConnection,
-  fetchPlaySubscriptions,
-  purchasePlaySubscription,
-  subscribeToPurchaseEvents,
-  restorePlayPurchases,
-  openPlaySubscriptionManagement,
-  getFriendlyBillingError,
-} from '../services/googlePlayBilling';
+  isRevenueCatAvailable,
+  configureRevenueCat,
+  fetchRevenueCatPackages,
+  purchaseRevenueCatPackage,
+  restoreRevenueCatPurchases,
+  extractEntitlementSummary,
+  openRevenueCatManagement,
+} from '../services/revenueCat';
+
+const PLAY_SUBSCRIPTION_SKUS = {
+  monthly: 'pro_monthly',
+  annual: 'pro_annual',
+};
 import { auth, deleteUser } from '../services/firebase';
 import SafeActionModal from './SafeActionModal';
 import useSubscription from '../hooks/useSubscription';
@@ -285,7 +286,7 @@ export default function ProUpgradeModal({
     };
   }, [visible, isPro]);
 
-  // Setup Google Play Billing products and react to app-root (or fallback) purchase events
+  // Setup RevenueCat offerings and react to app-root feedback events
   useEffect(() => {
     if (!visible || isPro || !canUsePlayBilling) {
       return undefined;
@@ -296,10 +297,10 @@ export default function ProUpgradeModal({
 
     const setupBilling = async () => {
       try {
-        await ensurePlayConnection();
+        await configureRevenueCat(resolvedUserId);
       } catch (err) {
         if (effectActive && __DEV__) {
-          console.warn('[ProUpgradeModal] Play Billing connection failed:', err);
+          console.warn('[ProUpgradeModal] RevenueCat configure failed:', err);
         }
       }
       if (!effectActive) return;
@@ -322,45 +323,28 @@ export default function ProUpgradeModal({
             playHandlersRef.current.onError?.(event.error);
           }
         });
-      } else {
-        const sub = subscribeToPurchaseEvents({
-          verifyPurchase: (purchase) =>
-            verifyGooglePlayPurchase(
-              purchase,
-              createIdempotencyKey('gp_verify')
-            ),
-          onPurchased: async (normalized, verifyRes) => {
-            await playHandlersRef.current.onPurchased?.(normalized, verifyRes);
-          },
-          onPending: (pending) => {
-            playHandlersRef.current.onPending?.(pending);
-          },
-          onCancelled: (payload) => {
-            playHandlersRef.current.onCancelled?.(payload);
-          },
-          onError: (err) => {
-            playHandlersRef.current.onError?.(err);
-          },
-        });
-
-        if (!effectActive) {
-          if (typeof sub === 'function') {
-            sub();
-          }
-          return;
-        }
-        unsubscribe = sub;
       }
 
       try {
-        const products = await fetchPlaySubscriptions();
+        const packages = await fetchRevenueCatPackages();
         if (!effectActive) return;
-        if (products && typeof products === 'object' && !Array.isArray(products)) {
-          setPlayProducts(products);
+        const mapped = {};
+        if (packages?.annual) {
+          mapped[PLAY_SUBSCRIPTION_SKUS.annual] = {
+            pkg: packages.annual.pkg,
+            displayPrice: packages.annual.priceString,
+          };
         }
+        if (packages?.monthly) {
+          mapped[PLAY_SUBSCRIPTION_SKUS.monthly] = {
+            pkg: packages.monthly.pkg,
+            displayPrice: packages.monthly.priceString,
+          };
+        }
+        setPlayProducts(mapped);
       } catch (err) {
         if (effectActive && __DEV__) {
-          console.warn('[ProUpgradeModal] Play Billing SKU fetch failed:', err);
+          console.warn('[ProUpgradeModal] RevenueCat offerings fetch failed:', err);
         }
       }
     };
@@ -375,7 +359,7 @@ export default function ProUpgradeModal({
         unsub();
       }
     };
-  }, [visible, isPro, canUsePlayBilling, ownsPlayListeners, subscribePlayFeedback]);
+  }, [visible, isPro, canUsePlayBilling, ownsPlayListeners, subscribePlayFeedback, resolvedUserId]);
 
   // Sync user profile to AsyncStorage upon upgrade
   const syncLocalProTier = async () => {
@@ -461,13 +445,19 @@ export default function ProUpgradeModal({
     setError(null);
     setRestoring(true);
     try {
-      const res = await restorePlayPurchases((purchase) =>
-        verifyGooglePlayPurchase(purchase, createIdempotencyKey('gp_restore'))
-      );
-      if (res?.restored) {
+      await configureRevenueCat(resolvedUserId);
+      const customerInfo = await restoreRevenueCatPurchases();
+      const summary = extractEntitlementSummary(customerInfo);
+      if (summary.isActive) {
+        const syncRes = await syncRevenueCatEntitlement({
+          product_id: summary.productId,
+          is_active: true,
+          will_renew: summary.willRenew,
+          expiration_date: summary.expirationDate,
+        });
         await syncLocalProTier();
         if (onSuccessRef.current) {
-          await onSuccessRef.current(res.result);
+          await onSuccessRef.current(syncRes);
         }
         if (!isMountedRef.current) return;
         setSuspendedBilling(false);
@@ -485,12 +475,6 @@ export default function ProUpgradeModal({
             },
           ],
           { cancelable: false }
-        );
-      } else if (res?.isSuspended) {
-        if (!isMountedRef.current) return;
-        setSuspendedBilling(true);
-        setError(
-          'Your Google Play subscription is on hold due to a payment issue. Please update your payment method via Manage Subscription.'
         );
       } else {
         if (!isMountedRef.current) return;
@@ -727,34 +711,42 @@ export default function ProUpgradeModal({
       return;
     }
 
-    // Google Play Billing Subscription Branch (Android)
+    // RevenueCat Subscription Branch
     if (canUsePlayBilling) {
       const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle];
-      if (!sku) {
+      const selectedProduct = playProducts[sku] || null;
+      if (!selectedProduct?.pkg) {
         primaryActionInFlightRef.current = false;
-        setError('Selected subscription plan is unavailable.');
+        setError('Subscription package is still loading from the store. Please try again in a moment.');
         return;
       }
       setLoading(true);
       try {
-        const selectedProduct = playProducts[sku] || null;
-        await purchasePlaySubscription({
-          productId: sku,
-          offerToken: selectedProduct?.offerToken || null,
-          obfuscatedAccountId: resolvedUserId ? String(resolvedUserId) : null,
-        });
+        await configureRevenueCat(resolvedUserId);
+        const customerInfo = await purchaseRevenueCatPackage(selectedProduct.pkg);
+        const summary = extractEntitlementSummary(customerInfo);
+        if (summary.isActive) {
+          const syncRes = await syncRevenueCatEntitlement({
+            product_id: summary.productId || sku,
+            is_active: true,
+            will_renew: summary.willRenew,
+            expiration_date: summary.expirationDate,
+          });
+          await playHandlersRef.current.onPurchased?.(summary, syncRes);
+        } else {
+          primaryActionInFlightRef.current = false;
+          if (isMountedRef.current) setLoading(false);
+        }
       } catch (err) {
         primaryActionInFlightRef.current = false;
         if (isMountedRef.current) {
           setLoading(false);
         }
-        if (isAlreadyOwnedBillingError(err)) {
-          void handleRestorePurchases({ fromAlreadyOwned: true });
+        if (err?.userCancelled) {
           return;
         }
-        const friendly = getFriendlyBillingError(err);
-        if (friendly && isMountedRef.current) {
-          setError(friendly);
+        if (isMountedRef.current) {
+          setError(err?.message || 'Subscription purchase failed. Please try again.');
         }
       }
       return;
@@ -770,13 +762,7 @@ export default function ProUpgradeModal({
     manageInFlightRef.current = true;
     setManaging(true);
     try {
-      const sku = PLAY_SUBSCRIPTION_SKUS[billingCycle] || PLAY_SUBSCRIPTION_SKUS.monthly;
-      const opened = await openPlaySubscriptionManagement(sku);
-      if (!opened && isMountedRef.current) {
-        setError(
-          'Unable to open Google Play Subscriptions. Manage your subscription directly in the Google Play Store app.'
-        );
-      }
+      await openRevenueCatManagement();
     } catch (err) {
       if (isMountedRef.current) {
         setError('Unable to open Google Play subscription settings.');

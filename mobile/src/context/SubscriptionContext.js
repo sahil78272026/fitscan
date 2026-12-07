@@ -9,20 +9,28 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  createIdempotencyKey,
   getSubscriptionStatus,
   setOnTrialExpiredHandler,
-  verifyGooglePlayPurchase,
+  syncRevenueCatEntitlement,
 } from '../services/api';
 import {
-  ensurePlayConnection,
-  isGooglePlayBillingAvailable,
-  restorePlayPurchases,
-  subscribeToBillingIssues,
-  subscribeToPurchaseEvents,
-} from '../services/googlePlayBilling';
+  addRevenueCatCustomerInfoListener,
+  configureRevenueCat,
+  extractEntitlementSummary,
+  getRevenueCatCustomerInfo,
+  isRevenueCatAvailable,
+  restoreRevenueCatPurchases,
+} from '../services/revenueCat';
 
-const PAID_TIERS = new Set(['pro', 'premium', 'lifetime']);
+const PAID_TIERS = new Set([
+  'pro',
+  'pro_monthly',
+  'pro_annual',
+  'monthly',
+  'annual',
+  'premium',
+  'lifetime',
+]);
 const INACTIVE_SUBSCRIPTION_STATUSES = new Set([
   'expired',
   'trial_expired',
@@ -128,7 +136,7 @@ export function SubscriptionProvider({ user = null, children }) {
   const [billingIssue, setBillingIssue] = useState(null);
 
   const canUsePlayBilling =
-    Platform.OS === 'android' && isGooglePlayBillingAvailable();
+    (Platform.OS === 'android' || Platform.OS === 'ios') && isRevenueCatAvailable();
 
   const activeUserIdRef = useRef(userId);
   activeUserIdRef.current = userId;
@@ -259,47 +267,36 @@ export function SubscriptionProvider({ user = null, children }) {
 
       const task = (async () => {
         try {
-          const res = await restorePlayPurchases(
-            (purchase) =>
-              verifyGooglePlayPurchase(
-                purchase,
-                createIdempotencyKey('gp_restore')
-              ),
-            { onlyUnacknowledged: useOnlyUnack }
-          );
+          await configureRevenueCat(targetUserId);
+          const customerInfo = force
+            ? await restoreRevenueCatPurchases()
+            : await getRevenueCatCustomerInfo();
 
           if (activeUserIdRef.current !== targetUserId) {
             return { restored: false, count: 0 };
           }
 
-          if (res?.isSuspended) {
-            const suspendedIssue = res.suspendedPurchases?.[0] || {
-              isSuspended: true,
-              isSuspendedAndroid: true,
-            };
-            setBillingIssue(suspendedIssue);
-            await refreshSubscription({ force: true });
-            if (activeUserIdRef.current === targetUserId) {
-              emitPlayFeedback({
-                type: 'billing-issue',
-                purchase: suspendedIssue,
-              });
-            }
-          }
-
-          if (res?.restored) {
+          const summary = extractEntitlementSummary(customerInfo);
+          if (summary.isActive) {
+            const syncRes = await syncRevenueCatEntitlement({
+              product_id: summary.productId,
+              is_active: true,
+              will_renew: summary.willRenew,
+              expiration_date: summary.expirationDate,
+            });
             setBillingIssue(null);
             await reconcileCachedUserSubscription({
               has_active_subscription: true,
-              subscription_tier: res?.result?.subscription_tier || 'pro',
+              subscription_tier: syncRes?.subscription_tier || 'pro',
             });
             await refreshSubscription({ force: true });
             if (activeUserIdRef.current === targetUserId) {
-              emitPlayFeedback({ type: 'restored', result: res });
+              emitPlayFeedback({ type: 'restored', result: { restored: true, result: syncRes } });
             }
+            return { restored: true, count: 1, result: syncRes };
           }
 
-          return res || { restored: false, count: 0 };
+          return { restored: false, count: 0 };
         } catch (_err) {
           return { restored: false, count: 0 };
         } finally {
@@ -339,90 +336,54 @@ export function SubscriptionProvider({ user = null, children }) {
     }
   }, [hasUser, userId, canUsePlayBilling, refreshSubscription, recoverPlayPurchases]);
 
-  // App-root Google Play Billing purchase & billing-issue listeners
+  // App-root RevenueCat initialization & CustomerInfo listener
   useEffect(() => {
     if (!hasUser || !canUsePlayBilling) {
       return undefined;
     }
 
     const mountedUserId = userId;
-    void ensurePlayConnection().catch(() => {});
+    let active = true;
+    let unsubCustomerInfo = () => {};
 
-    const unsubPurchase = subscribeToPurchaseEvents({
-      verifyPurchase: (purchase) =>
-        verifyGooglePlayPurchase(purchase, createIdempotencyKey('gp_verify')),
-      onPurchased: async (normalized, verifyRes) => {
-        if (activeUserIdRef.current !== mountedUserId) {
-          return;
-        }
-        setBillingIssue(null);
-        await reconcileCachedUserSubscription({
-          has_active_subscription: true,
-          subscription_tier: verifyRes?.subscription_tier || 'pro',
+    configureRevenueCat(mountedUserId)
+      .then(() => {
+        if (!active || activeUserIdRef.current !== mountedUserId) return;
+        unsubCustomerInfo = addRevenueCatCustomerInfoListener(async (customerInfo) => {
+          if (!active || activeUserIdRef.current !== mountedUserId) return;
+          const summary = extractEntitlementSummary(customerInfo);
+          if (summary.isActive) {
+            try {
+              const syncRes = await syncRevenueCatEntitlement({
+                product_id: summary.productId,
+                is_active: true,
+                will_renew: summary.willRenew,
+                expiration_date: summary.expirationDate,
+              });
+              setBillingIssue(null);
+              await reconcileCachedUserSubscription({
+                has_active_subscription: true,
+                subscription_tier: syncRes?.subscription_tier || 'pro',
+              });
+              await refreshSubscription({ force: true });
+              emitPlayFeedback({
+                type: 'purchased',
+                purchase: summary,
+                verifyRes: syncRes,
+              });
+            } catch (_err) {
+              // Ignore transient sync failures; webhook will reconcile
+            }
+          }
         });
-        await refreshSubscription({ force: true });
-        if (activeUserIdRef.current !== mountedUserId) {
-          return;
-        }
-        emitPlayFeedback({
-          type: 'purchased',
-          purchase: normalized,
-          verifyRes,
-        });
-      },
-      onPending: (pending) => {
-        if (activeUserIdRef.current !== mountedUserId) {
-          return;
-        }
-        if (pending?.isSuspended) {
-          setBillingIssue(pending);
-          void refreshSubscription({ force: true });
-          emitPlayFeedback({ type: 'billing-issue', purchase: pending });
-        } else {
-          emitPlayFeedback({ type: 'pending', purchase: pending });
-        }
-      },
-      onCancelled: (payload) => {
-        if (activeUserIdRef.current !== mountedUserId) {
-          return;
-        }
-        emitPlayFeedback({ type: 'cancelled', payload });
-      },
-      onError: (err) => {
-        if (activeUserIdRef.current !== mountedUserId) {
-          return;
-        }
-        emitPlayFeedback({ type: 'error', error: err });
-      },
-    });
-
-    const unsubBillingIssue = subscribeToBillingIssues((issue) => {
-      if (activeUserIdRef.current !== mountedUserId) {
-        return;
-      }
-      const normalizedIssue = issue || {
-        isSuspended: true,
-        isSuspendedAndroid: true,
-      };
-      setBillingIssue(normalizedIssue);
-      void refreshSubscription({ force: true });
-      emitPlayFeedback({
-        type: 'billing-issue',
-        purchase: normalizedIssue,
-      });
-    });
+      })
+      .catch(() => {});
 
     return () => {
-      unsubPurchase?.();
-      unsubBillingIssue?.();
+      active = false;
+      unsubCustomerInfo();
     };
-  }, [
-    hasUser,
-    userId,
-    canUsePlayBilling,
-    refreshSubscription,
-    emitPlayFeedback,
-  ]);
+  }, [hasUser, userId, canUsePlayBilling, refreshSubscription, emitPlayFeedback]);
 
   // Global 402 TRIAL_EXPIRED listener from api.js
   useEffect(() => {

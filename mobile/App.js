@@ -60,6 +60,7 @@ import ActivityDetailScreen from './src/screens/ActivityDetailScreen';
 import StreakScreen from './src/screens/StreakScreen';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import ProUpgradeModal from './src/components/ProUpgradeModal';
+import { logOutRevenueCat } from './src/services/revenueCat';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -485,6 +486,7 @@ export default function App() {
     await AsyncStorage.removeItem('fitscan_token');
     await AsyncStorage.removeItem('fitscan_user');
     await AsyncStorage.removeItem(PENDING_ONBOARDING_KEY);
+    await logOutRevenueCat();
     setUser(null);
   };
 

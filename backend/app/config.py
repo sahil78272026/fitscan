@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     GOOGLE_PLAY_MOCK_MODE: bool = False
     GOOGLE_PLAY_RTDN_TOKEN: str = ""
 
+    # RevenueCat (Unified iOS & Android Subscriptions)
+    REVENUECAT_WEBHOOK_SECRET: str = ""
+    REVENUECAT_SECRET_API_KEY: str = ""
+    REVENUECAT_ENTITLEMENT_ID: str = "pro"
+
     # Misc
     LOG_LEVEL: str = "INFO"
 
