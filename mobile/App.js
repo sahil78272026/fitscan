@@ -37,7 +37,7 @@ import { ToastProvider } from './src/context/ToastContext';
 import { SubscriptionProvider } from './src/context/SubscriptionContext';
 import { useSubscription } from './src/hooks/useSubscription';
 import { auth } from './src/services/firebase';
-import { getMe, updateUserGoals, getSuggestedMealPlans, selectMealPlan } from './src/services/api';
+import { getMe, updateUserGoals, getSuggestedMealPlans, selectMealPlan, setOnAuthExpiredHandler } from './src/services/api';
 import { colors, typography, shadows } from './src/theme';
 
 let GoogleSignin = null;
@@ -397,6 +397,13 @@ export default function App() {
       }
     }
     checkAuth();
+
+    const unsubscribeAuthExpired = setOnAuthExpiredHandler(() => {
+      setUser(null);
+    });
+    return () => {
+      unsubscribeAuthExpired();
+    };
   }, []);
 
   // Register push notifications when user signs in or restores session

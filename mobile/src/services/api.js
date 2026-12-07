@@ -114,6 +114,7 @@ async function getToken() {
 }
 
 const trialExpiredListeners = new Set();
+const authExpiredListeners = new Set();
 
 export function setOnTrialExpiredHandler(fn) {
   if (fn === null) {
@@ -129,10 +130,31 @@ export function setOnTrialExpiredHandler(fn) {
   };
 }
 
+export function setOnAuthExpiredHandler(fn) {
+  if (fn === null) {
+    authExpiredListeners.clear();
+    return () => {};
+  }
+  if (typeof fn !== 'function') {
+    return () => {};
+  }
+  authExpiredListeners.add(fn);
+  return () => {
+    authExpiredListeners.delete(fn);
+  };
+}
+
 async function handleNonOkResponse(res, { requireAuth = true, endpoint = '' } = {}) {
   if (res.status === 401) {
     await AsyncStorage.removeItem('fitscan_token');
     await AsyncStorage.removeItem('fitscan_user');
+    for (const listener of authExpiredListeners) {
+      try {
+        listener();
+      } catch (_err) {
+        // Ignore auth listener errors
+      }
+    }
     const authErr = new Error('Session expired. Please log in again.');
     authErr.status = 401;
     throw authErr;

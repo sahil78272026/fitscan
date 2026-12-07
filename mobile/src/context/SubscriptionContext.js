@@ -267,6 +267,10 @@ export function SubscriptionProvider({ user = null, children }) {
 
       const task = (async () => {
         try {
+          const token = await AsyncStorage.getItem('fitscan_token').catch(() => null);
+          if (!token) {
+            return { restored: false, count: 0 };
+          }
           await configureRevenueCat(targetUserId);
           const customerInfo = force
             ? await restoreRevenueCatPurchases()
