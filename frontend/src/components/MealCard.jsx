@@ -193,6 +193,7 @@ export default function MealCard({ meal, onDelete, onUpdateItemPortion }) {
               className={styles.deleteBtn}
               onClick={handleDeleteClick}
               disabled={deleting}
+              aria-label={`Delete ${meal.meal_type || "meal"}`}
               title="Delete meal"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
