@@ -1,1 +1,1 @@
-# Routers package
+"""FastAPI HTTP route handlers package."""

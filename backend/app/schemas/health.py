@@ -1,13 +1,18 @@
 import math
 from datetime import datetime
-from typing import Optional, Literal, Any
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# === Health Check Schemas ===
 
 
 class HealthResponse(BaseModel):
     """Strict Pydantic v2 schema for backend health and database latency monitoring."""
 
     model_config = ConfigDict(from_attributes=True)
+
+    # --- Fields ---
 
     status: Literal["healthy", "degraded"] = Field(
         ...,
@@ -19,7 +24,7 @@ class HealthResponse(BaseModel):
         description="Database connection status ('connected' or 'error')",
         examples=["connected", "error"],
     )
-    database_latency_ms: Optional[float] = Field(
+    database_latency_ms: float | None = Field(
         default=None,
         ge=0.0,
         description="Database query roundtrip latency in milliseconds",
@@ -29,19 +34,21 @@ class HealthResponse(BaseModel):
         ...,
         description="Server timestamp in ISO 8601 format",
     )
-    database_status: Optional[Literal["connected", "error"]] = Field(
+    database_status: Literal["connected", "error"] | None = Field(
         default=None,
         description="Database connection status alias",
     )
-    latency_ms: Optional[float] = Field(
+    latency_ms: float | None = Field(
         default=None,
         ge=0.0,
         description="Database roundtrip latency in milliseconds alias",
     )
-    app: Optional[str] = Field(
+    app: str | None = Field(
         default="CoreControl",
         description="Application name",
     )
+
+    # --- Validators ---
 
     @model_validator(mode="before")
     @classmethod

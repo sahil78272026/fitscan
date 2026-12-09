@@ -1,7 +1,16 @@
-from pydantic import BaseModel, Field, ConfigDict
-from datetime import date, datetime
-from typing import Optional, List
+"""Legacy step-tracking Pydantic schemas.
 
+Active step endpoints define their request/response models directly in
+`app/routers/steps.py` (without `user_id`/`created_at`/`updated_at` and with
+`total_calories_7d`). Kept intact here for backward compatibility.
+"""
+
+from datetime import date, datetime
+from typing import Optional
+from pydantic import BaseModel, ConfigDict, Field
+
+
+# === Legacy Step Schemas ===
 
 class StepLogCreate(BaseModel):
     step_count: int = Field(..., ge=0, description="Step count taken for the day")
@@ -22,6 +31,6 @@ class StepLogResponse(BaseModel):
 
 
 class StepHistoryResponse(BaseModel):
-    logs: List[StepLogResponse]
+    logs: list[StepLogResponse]
     total_steps_7d: int
     average_steps_7d: int

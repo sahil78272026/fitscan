@@ -234,7 +234,7 @@ export default function ProUpgradeModal({
         normalizedSubStatus === 'suspended')
   );
   const canUsePlayBilling =
-    Platform.OS === 'android' && isGooglePlayBillingAvailable();
+    (Platform.OS === 'android' || Platform.OS === 'ios') && isRevenueCatAvailable();
   const effectiveReason = paywallReason || reason || null;
   const effectiveEmail = (user?.email || auth?.currentUser?.email || '').trim();
   const resolvedUserId = user?.id || auth?.currentUser?.uid || null;
@@ -455,6 +455,13 @@ export default function ProUpgradeModal({
           will_renew: summary.willRenew,
           expiration_date: summary.expirationDate,
         });
+        if (!syncRes?.is_subscription_active) {
+          if (!isMountedRef.current) return;
+          setError(
+            'Found an active store subscription, but the server could not verify it yet. Please try again shortly.'
+          );
+          return;
+        }
         await syncLocalProTier();
         if (onSuccessRef.current) {
           await onSuccessRef.current(syncRes);
@@ -462,8 +469,8 @@ export default function ProUpgradeModal({
         if (!isMountedRef.current) return;
         setSuspendedBilling(false);
         Alert.alert(
-          'Purchases Restored',
-          'Your CoreControl Pro subscription has been restored.',
+          'Subscription Active',
+          'Your CoreControl Pro subscription is verified and active on this account.',
           [
             {
               text: 'Continue',
@@ -480,15 +487,14 @@ export default function ProUpgradeModal({
         if (!isMountedRef.current) return;
         setError(
           fromAlreadyOwned
-            ? 'Google Play indicates an existing subscription, but no active purchase could be restored for this account.'
-            : 'No active Google Play subscriptions found to restore.'
+            ? 'Store indicates an existing subscription, but no active purchase could be restored for this account.'
+            : 'No active subscription was found on this store account.'
         );
       }
     } catch (err) {
       if (!isMountedRef.current) return;
       setError(
-        err?.message ||
-          getFriendlyBillingError(err, 'Failed to restore purchases. Please try again.')
+        err?.message || 'Failed to restore purchases. Please try again.'
       );
     } finally {
       restoreInFlightRef.current = false;
@@ -549,11 +555,7 @@ export default function ProUpgradeModal({
       primaryActionInFlightRef.current = false;
       if (!isMountedRef.current) return;
       setLoading(false);
-      if (isAlreadyOwnedBillingError(err)) {
-        void handleRestorePurchases({ fromAlreadyOwned: true });
-        return;
-      }
-      const friendly = err?.message || getFriendlyBillingError(err);
+      const friendly = err?.message || 'Purchase failed. Please try again.';
       if (friendly) {
         setError(friendly);
       }
@@ -1344,6 +1346,9 @@ export default function ProUpgradeModal({
           'All logged meals, photos, and nutrition history',
           'All weight logs, streak records, and AI meal plans',
           'Your CoreControl account authentication identity',
+          ...(isPro
+            ? ['Active Google Play / App Store subscriptions are NOT canceled automatically — cancel in Store Settings to avoid future charges']
+            : []),
         ]}
         requiredKeyword="DELETE"
         confirmButtonText="Delete Account Permanently"

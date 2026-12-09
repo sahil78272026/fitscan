@@ -1,20 +1,22 @@
+"""Pydantic request and response schema exports."""
+
+from app.schemas.auth import AuthResponse, SendOtpRequest, SendOtpResponse, UserResponse, VerifyOtpRequest
+from app.schemas.calendar import CalendarDayResponse, CalendarMonthResponse
+from app.schemas.health import HealthResponse
 from app.schemas.meal import (
+    DailySummaryResponse,
+    FoodItemResponse,
     MealCreate,
+    MealResponse,
     MealUpdate,
     ScanImageBase64Request,
-    MealResponse,
-    FoodItemResponse,
-    DailySummaryResponse,
 )
 from app.schemas.settings import (
     CalorieGoalUpdate,
-    SettingsResponse,
-    MealPlanSwapRequest,
     MealPlanItemSchema,
+    MealPlanSwapRequest,
+    SettingsResponse,
 )
-from app.schemas.auth import SendOtpRequest, SendOtpResponse, VerifyOtpRequest, AuthResponse, UserResponse
-from app.schemas.calendar import CalendarDayResponse, CalendarMonthResponse
-from app.schemas.health import HealthResponse
 
 __all__ = [
     "MealCreate",

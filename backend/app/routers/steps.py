@@ -1,19 +1,25 @@
 import logging
 from datetime import date, datetime, timedelta
-from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, ConfigDict
-from sqlalchemy import select, func
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
-from app.models.step import StepLog
 from app.middleware.auth import get_current_user, require_active_subscription
+from app.models.step import StepLog
+from app.models.user import User
 
 logger = logging.getLogger("corecontrol.routers.steps")
 
 router = APIRouter(prefix="/api/steps", tags=["Step Tracking"])
+
+
+# === Constants & Schemas ===
+
+KCAL_PER_STEP = 0.04
+DAILY_RESTING_BURN_KCAL = 1680.0
 
 
 class StepLogPayload(BaseModel):
@@ -38,29 +44,40 @@ class StepHistoryResponse(BaseModel):
     total_calories_7d: float
 
 
+# === Helpers ===
+
 def calculate_step_calories(steps: int) -> float:
     """Calculate estimated calories burned based on step count (~0.04 kcal / step)."""
-    return round(steps * 0.04, 1)
+    return round(steps * KCAL_PER_STEP, 1)
 
+
+def _estimate_total_calories(
+    step_count: int,
+    target_date: date,
+    calories_burned: Optional[float],
+) -> float:
+    """Use Health Connect calories if positive, otherwise estimate elapsed resting + active burn."""
+    if calories_burned is not None and calories_burned > 0:
+        return round(float(calories_burned), 1)
+
+    now = datetime.now()
+    elapsed_hours = (now.hour + now.minute / 60.0) if target_date == date.today() else 24.0
+    resting_burn = DAILY_RESTING_BURN_KCAL * (elapsed_hours / 24.0)
+    active_burn = calculate_step_calories(step_count)
+    return round(resting_burn + active_burn, 1)
+
+
+# === Routes ===
 
 @router.post("", response_model=StepLogResponse)
 async def log_steps(
     payload: StepLogPayload,
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> StepLog:
     """Log or update step count for a given date."""
     target_date = payload.logged_date or date.today()
-    if payload.calories_burned is not None and payload.calories_burned > 0:
-        calories = round(float(payload.calories_burned), 1)
-    else:
-        # Option 2: Fallback Total Calories matching Health Connect (Elapsed BMR + Active Burn)
-        now = datetime.now()
-        is_today = target_date == date.today()
-        elapsed_hours = (now.hour + now.minute / 60.0) if is_today else 24.0
-        resting_burn = 1680.0 * (elapsed_hours / 24.0)
-        active_burn = calculate_step_calories(payload.step_count)
-        calories = round(resting_burn + active_burn, 1)
+    calories = _estimate_total_calories(payload.step_count, target_date, payload.calories_burned)
 
     result = await db.execute(
         select(StepLog).where(
@@ -84,7 +101,7 @@ async def log_steps(
 
     await db.commit()
     await db.refresh(step_entry)
-    logger.info(f"Logged {payload.step_count} steps ({calories} kcal) for user #{current_user.id} on {target_date}")
+    logger.info("Logged %s steps (%s kcal) for user #%s on %s", payload.step_count, calories, current_user.id, target_date)
     return step_entry
 
 
@@ -93,7 +110,7 @@ async def get_daily_steps(
     logged_date: Optional[date] = Query(None, description="Target date (default: today)"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> StepLog | StepLogResponse:
     """Get step count for a specific date (defaults to today)."""
     target_date = logged_date or date.today()
 
@@ -121,7 +138,7 @@ async def get_step_history(
     days: int = Query(7, ge=1, le=365, description="Days of history to fetch"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> StepHistoryResponse:
     """Fetch step count history and 7-day average metrics."""
     start_date = date.today() - timedelta(days=days - 1)
 
@@ -135,13 +152,12 @@ async def get_step_history(
     )
     logs = list(result.scalars().all())
 
-    # Compute 7-day metrics
     seven_days_ago = date.today() - timedelta(days=6)
-    logs_7d = [l for l in logs if l.logged_date >= seven_days_ago]
+    logs_7d = [log for log in logs if log.logged_date >= seven_days_ago]
 
-    total_steps_7d = sum(l.step_count for l in logs_7d)
+    total_steps_7d = sum(log.step_count for log in logs_7d)
     average_steps_7d = int(total_steps_7d / max(len(logs_7d), 1))
-    total_calories_7d = round(sum(l.calories_burned for l in logs_7d), 1)
+    total_calories_7d = round(sum(log.calories_burned for log in logs_7d), 1)
 
     return StepHistoryResponse(
         logs=logs,

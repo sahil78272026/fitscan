@@ -1,6 +1,9 @@
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict, model_validator
-from typing import Optional, Any, Dict, Literal
+from typing import Any, Dict, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+# === Goal & Preference Schemas ===
 
 class UserGoalUpdate(BaseModel):
     goal_type: str = Field("fat_loss", pattern="^(fat_loss|weight_loss|muscle_building|muscle_maintain)$")
@@ -24,16 +27,15 @@ class UserGoalUpdate(BaseModel):
     morning_briefing_frequency: Optional[str] = Field(None, pattern="^(daily|weekdays|weekly)$")
 
 
-class MorningBriefingPreferencesUpdate(BaseModel):
-    enabled: bool = True
-    start_hour: int = Field(6, ge=0, le=23)
-    end_hour: int = Field(11, ge=0, le=23)
-    frequency: str = Field("daily", pattern="^(daily|weekdays|weekly)$")
-
-
 class CalorieGoalUpdate(BaseModel):
     calorie_goal: int = Field(..., gt=0, le=10000, description="Daily calorie target")
 
+
+class SubscriptionTierUpdate(BaseModel):
+    tier: str = Field(..., pattern="^(free|pro)$")
+
+
+# === Meal Plan Schemas ===
 
 class SelectMealPlanPayload(BaseModel):
     meal_plan: Dict[str, Any] = Field(..., description="The meal plan object selected by user")
@@ -42,15 +44,15 @@ class SelectMealPlanPayload(BaseModel):
 class MealPlanSwapRequest(BaseModel):
     source_meal_type: Optional[str] = Field(
         None,
-        description="Source meal slot identifier to swap (e.g. 'breakfast' or 'Breakfast')"
+        description="Source meal slot identifier to swap (e.g. 'breakfast' or 'Breakfast')",
     )
     target_meal_type: Optional[str] = Field(
         None,
-        description="Target meal slot identifier to swap (e.g. 'lunch' or 'Lunch')"
+        description="Target meal slot identifier to swap (e.g. 'lunch' or 'Lunch')",
     )
     meal_plan: Optional[Dict[str, Any]] = Field(
         None,
-        description="Optional full reordered meal plan dictionary for direct drag-and-drop synchronization"
+        description="Optional full reordered meal plan dictionary for direct drag-and-drop synchronization",
     )
 
     @model_validator(mode="after")
@@ -79,9 +81,7 @@ class MealPlanItemSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="allow")
 
 
-class SubscriptionTierUpdate(BaseModel):
-    tier: str = Field(..., pattern="^(free|pro)$")
-
+# === Settings Response & Data Reset Schemas ===
 
 class SettingsResponse(BaseModel):
     calorie_goal: int
@@ -115,11 +115,11 @@ class SettingsResponse(BaseModel):
 class ResetDataPayload(BaseModel):
     scope: Literal["all_logs", "meals", "weights", "steps"] = Field(
         "all_logs",
-        description="Scope of data to reset: all_logs, meals, weights, or steps"
+        description="Scope of data to reset: all_logs, meals, weights, or steps",
     )
     confirmation: str = Field(
         ...,
-        description="Explicit confirmation keyword; must be 'RESET'"
+        description="Explicit confirmation keyword; must be 'RESET'",
     )
 
     @model_validator(mode="after")

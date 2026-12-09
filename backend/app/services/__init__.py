@@ -1,1 +1,1 @@
-# Services package
+"""Domain and external integration services package."""

@@ -272,9 +272,7 @@ export function SubscriptionProvider({ user = null, children }) {
             return { restored: false, count: 0 };
           }
           await configureRevenueCat(targetUserId);
-          const customerInfo = force
-            ? await restoreRevenueCatPurchases()
-            : await getRevenueCatCustomerInfo();
+          const customerInfo = await getRevenueCatCustomerInfo();
 
           if (activeUserIdRef.current !== targetUserId) {
             return { restored: false, count: 0 };

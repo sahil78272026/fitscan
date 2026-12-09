@@ -1,30 +1,48 @@
 import logging
-from typing import Optional
-from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, Header
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
-from app.models.user import User
-from app.schemas.auth import SendOtpRequest, SendOtpResponse, VerifyOtpRequest, FirebaseVerifyRequest, EmailLoginRequest, AuthResponse, UserResponse
-from app.services.auth_service import generate_otp, verify_otp, create_jwt_token, get_or_create_user, verify_firebase_id_token
 from app.middleware.auth import get_current_user
+from app.models.user import User
+from app.schemas.auth import (
+    AuthResponse,
+    DeletionRequestPayload,  # Re-exported for backwards compatibility
+    EmailLoginRequest,
+    FirebaseVerifyRequest,
+    SendOtpRequest,
+    SendOtpResponse,
+    UserResponse,
+    VerifyOtpRequest,
+)
+from app.services.auth_service import (
+    create_jwt_token,
+    delete_revenuecat_subscriber_best_effort,
+    generate_otp,
+    get_or_create_user,
+    verify_firebase_id_token,
+    verify_otp,
+)
 
 logger = logging.getLogger("corecontrol.routers.auth")
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
 
+# === Routes ===
+
 @router.post("/send-otp", response_model=SendOtpResponse)
-async def send_otp(payload: SendOtpRequest):
+async def send_otp(payload: SendOtpRequest) -> SendOtpResponse:
     """Send OTP to the given phone number. In dev mode, OTP is always 123456."""
     settings = get_settings()
     if settings.APP_ENV != "development":
         raise HTTPException(
             status_code=403,
-            detail="Dev OTP generation is disabled in production. Please use Firebase Authentication."
+            detail="Dev OTP generation is disabled in production. Please use Firebase Authentication.",
         )
     generate_otp(payload.phone)
     return SendOtpResponse(
@@ -34,20 +52,18 @@ async def send_otp(payload: SendOtpRequest):
 
 
 @router.post("/verify-otp", response_model=AuthResponse)
-async def verify_otp_endpoint(payload: VerifyOtpRequest, db: AsyncSession = Depends(get_db)):
+async def verify_otp_endpoint(
+    payload: VerifyOtpRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
     """Verify OTP and return JWT token. Creates user if new."""
     if not verify_otp(payload.phone, payload.otp):
         raise HTTPException(status_code=400, detail="Invalid or expired OTP")
 
-    # Check if user exists before creating
     result = await db.execute(select(User).where(User.phone == payload.phone))
-    existing_user = result.scalar_one_or_none()
-    is_new = existing_user is None
+    is_new = result.scalar_one_or_none() is None
 
-    # Get or create user
     user = await get_or_create_user(db, phone=payload.phone, name=payload.name)
-
-    # Generate JWT
     token = create_jwt_token(user.id, user.phone)
 
     return AuthResponse(
@@ -58,7 +74,10 @@ async def verify_otp_endpoint(payload: VerifyOtpRequest, db: AsyncSession = Depe
 
 
 @router.post("/firebase-verify", response_model=AuthResponse)
-async def firebase_verify_endpoint(payload: FirebaseVerifyRequest, db: AsyncSession = Depends(get_db)):
+async def firebase_verify_endpoint(
+    payload: FirebaseVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
     """Verify Firebase ID Token (Google SSO or Email) and return CoreControl JWT token. Creates user if new."""
     try:
         token_info = await verify_firebase_id_token(payload.firebase_token)
@@ -99,21 +118,24 @@ async def firebase_verify_endpoint(payload: FirebaseVerifyRequest, db: AsyncSess
         )
     except HTTPException:
         raise
-    except ValueError as e:
-        raise HTTPException(status_code=401, detail=str(e))
-    except Exception as e:
-        logger.error(f"Firebase verification error: {e}")
-        raise HTTPException(status_code=401, detail="Authentication failed: Invalid or expired Firebase token")
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error(f"Firebase verification error: {exc}")
+        raise HTTPException(status_code=401, detail="Authentication failed: Invalid or expired Firebase token") from exc
 
 
 @router.post("/email-login", response_model=AuthResponse)
-async def email_login_endpoint(payload: EmailLoginRequest, db: AsyncSession = Depends(get_db)):
+async def email_login_endpoint(
+    payload: EmailLoginRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
     """Direct email login / registration (used in development or direct client auth)."""
     settings = get_settings()
     if settings.APP_ENV != "development":
         raise HTTPException(
             status_code=403,
-            detail="Direct email login is disabled in production. Please use Firebase Authentication."
+            detail="Direct email login is disabled in production. Please use Firebase Authentication.",
         )
 
     email = payload.email.strip().lower()
@@ -121,8 +143,7 @@ async def email_login_endpoint(payload: EmailLoginRequest, db: AsyncSession = De
         raise HTTPException(status_code=400, detail="Valid email address is required")
 
     result = await db.execute(select(User).where(User.email == email))
-    existing_user = result.scalar_one_or_none()
-    is_new = existing_user is None
+    is_new = result.scalar_one_or_none() is None
 
     user = await get_or_create_user(
         db,
@@ -140,9 +161,9 @@ async def email_login_endpoint(payload: EmailLoginRequest, db: AsyncSession = De
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_me(current_user: User = Depends(get_current_user)):
+async def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     """Get current authenticated user profile."""
-    return current_user
+    return UserResponse.model_validate(current_user)
 
 
 @router.put("/me", response_model=UserResponse)
@@ -150,42 +171,43 @@ async def update_profile(
     name: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> UserResponse:
     """Update user profile (name)."""
     current_user.name = name
     await db.commit()
     await db.refresh(current_user)
-    return current_user
-
-
-class DeletionRequestPayload(BaseModel):
-    identifier: str  # email or phone
-    reason: Optional[str] = None
+    return UserResponse.model_validate(current_user)
 
 
 @router.delete("/me")
 async def delete_account(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    x_reauth_token: Optional[str] = Header(None),
-):
+    x_reauth_token: str | None = Header(None),
+) -> dict[str, str]:
     """Permanently delete user account and all associated personal data (meals, settings, weights, steps)."""
     user_id = current_user.id
     user_email = current_user.email
     if x_reauth_token:
         logger.info(f"User #{user_id} supplied verified re-authentication token for permanent account deletion.")
+
     await db.delete(current_user)
     await db.commit()
     logger.info(f"User #{user_id} ({user_email}) and all associated personal records permanently deleted.")
-    return {"message": "Account and all associated personal data permanently deleted."}
 
+    await delete_revenuecat_subscriber_best_effort(
+        user_id,
+        api_key=get_settings().REVENUECAT_SECRET_API_KEY,
+    )
+
+    return {"message": "Account and all associated personal data permanently deleted."}
 
 
 @router.post("/request-data-deletion")
 async def request_data_deletion(
     payload: DeletionRequestPayload,
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """
     Public web endpoint for Google Play & Apple App Store data deletion compliance.
     Allows users who cannot access the app to request account and personal data deletion.

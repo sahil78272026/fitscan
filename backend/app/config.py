@@ -1,12 +1,36 @@
-import os
 import json
 from functools import lru_cache
-from typing import Optional
+from pathlib import Path
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_BACKEND_ENV = os.path.join(_BACKEND_DIR, ".env")
+# === Constants ===
+
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_BACKEND_ENV = _BACKEND_DIR / ".env"
+
+_DEFAULT_DEV_JWT_SECRET = "dev-secret-change-in-production"
+_MIN_PROD_JWT_LENGTH = 32
+_ALLOWED_PROD_LOG_LEVELS = frozenset({"INFO", "WARNING"})
+_PLACEHOLDER_RAZORPAY_PREFIX = "rzp_test_replace"
+
+
+# === Validation Helpers ===
+
+
+def _require_prod_secret(value: str, name: str, *, disallowed_prefix: str = "") -> str:
+    """Validate that a production credential is non-empty and not a placeholder."""
+    cleaned = (value or "").strip()
+    if not cleaned or (disallowed_prefix and cleaned.startswith(disallowed_prefix)):
+        prefix_note = f" or start with '{disallowed_prefix}'" if disallowed_prefix else ""
+        raise ValueError(
+            f"In production (APP_ENV='production'), {name} must not be empty{prefix_note}."
+        )
+    return cleaned
+
+
+# === Settings ===
 
 
 class Settings(BaseSettings):
@@ -23,10 +47,10 @@ class Settings(BaseSettings):
     GEMINI_TIMEOUT_SECONDS: float = 35.0
 
     # AI Health Coach
-    COACH_FREE_DAILY_LIMIT: Optional[int] = None
+    COACH_FREE_DAILY_LIMIT: int | None = None
 
     # JWT
-    JWT_SECRET: str = "dev-secret-change-in-production"
+    JWT_SECRET: str = _DEFAULT_DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRY_HOURS: int = 720  # 30 days
 
@@ -41,7 +65,7 @@ class Settings(BaseSettings):
     UPSTASH_REDIS_REST_URL: str = ""
     UPSTASH_REDIS_REST_TOKEN: str = ""
 
-    # Razorpay Settings
+    # Razorpay
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
@@ -57,75 +81,75 @@ class Settings(BaseSettings):
     # RevenueCat (Unified iOS & Android Subscriptions)
     REVENUECAT_WEBHOOK_SECRET: str = ""
     REVENUECAT_SECRET_API_KEY: str = ""
-    REVENUECAT_ENTITLEMENT_ID: str = "pro"
+    REVENUECAT_ENTITLEMENT_ID: str = "corecontrol_pro"
 
     # Misc
     LOG_LEVEL: str = "INFO"
 
     model_config = SettingsConfigDict(
-        env_file=(".env", _BACKEND_ENV),
+        env_file=(".env", str(_BACKEND_ENV)),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     @field_validator("FIREBASE_SERVICE_ACCOUNT_JSON")
     @classmethod
-    def validate_firebase_json(cls, v: str) -> str:
-        if v and v.strip():
-            try:
-                parsed = json.loads(v)
-                if not isinstance(parsed, dict):
-                    raise ValueError("FIREBASE_SERVICE_ACCOUNT_JSON must be a valid JSON object")
-            except json.JSONDecodeError as e:
-                raise ValueError(f"Invalid JSON in FIREBASE_SERVICE_ACCOUNT_JSON: {e}")
-        return v
+    def validate_firebase_json(cls, value: str) -> str:
+        """Ensure FIREBASE_SERVICE_ACCOUNT_JSON, when provided, is a valid JSON object."""
+        if not value or not value.strip():
+            return value
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in FIREBASE_SERVICE_ACCOUNT_JSON: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise ValueError("FIREBASE_SERVICE_ACCOUNT_JSON must be a valid JSON object")
+        return value
+
+    def _validate_prod_jwt(self) -> None:
+        clean_secret = (self.JWT_SECRET or "").strip()
+        if (
+            not clean_secret
+            or clean_secret == _DEFAULT_DEV_JWT_SECRET
+            or len(clean_secret) < _MIN_PROD_JWT_LENGTH
+        ):
+            raise ValueError(
+                "In production (APP_ENV='production'), JWT_SECRET must not be empty, whitespace, "
+                f"or default ('{_DEFAULT_DEV_JWT_SECRET}'), and must be at least {_MIN_PROD_JWT_LENGTH} characters long."
+            )
+        self.JWT_SECRET = clean_secret
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
-        if (self.APP_ENV or "").strip().lower() == "production":
-            normalized_level = (self.LOG_LEVEL or "").upper()
-            if normalized_level not in ("INFO", "WARNING"):
-                raise ValueError(
-                    f"In production (APP_ENV='production'), LOG_LEVEL must be strictly 'INFO' or 'WARNING', got '{self.LOG_LEVEL}'"
-                )
-            self.LOG_LEVEL = normalized_level
+        """Enforce strict security and credential checks when APP_ENV is 'production'."""
+        if (self.APP_ENV or "").strip().lower() != "production":
+            return self
 
-            clean_jwt_secret = (self.JWT_SECRET or "").strip()
-            if (
-                not clean_jwt_secret
-                or clean_jwt_secret == "dev-secret-change-in-production"
-                or len(clean_jwt_secret) < 32
-            ):
-                raise ValueError(
-                    "In production (APP_ENV='production'), JWT_SECRET must not be empty, whitespace, "
-                    "or default ('dev-secret-change-in-production'), and must be at least 32 characters long."
-                )
-            self.JWT_SECRET = clean_jwt_secret
+        normalized_level = (self.LOG_LEVEL or "").upper()
+        if normalized_level not in _ALLOWED_PROD_LOG_LEVELS:
+            raise ValueError(
+                f"In production (APP_ENV='production'), LOG_LEVEL must be strictly 'INFO' or 'WARNING', got '{self.LOG_LEVEL}'"
+            )
+        self.LOG_LEVEL = normalized_level
 
-            if self.DEV_OTP and self.DEV_OTP.strip():
-                raise ValueError("In production (APP_ENV='production'), DEV_OTP must be empty.")
+        self._validate_prod_jwt()
 
-            if self.RAZORPAY_MOCK_MODE:
-                raise ValueError("In production (APP_ENV='production'), RAZORPAY_MOCK_MODE cannot be True.")
+        if self.DEV_OTP and self.DEV_OTP.strip():
+            raise ValueError("In production (APP_ENV='production'), DEV_OTP must be empty.")
+        if self.RAZORPAY_MOCK_MODE:
+            raise ValueError("In production (APP_ENV='production'), RAZORPAY_MOCK_MODE cannot be True.")
+        if self.GOOGLE_PLAY_MOCK_MODE:
+            raise ValueError("In production (APP_ENV='production'), GOOGLE_PLAY_MOCK_MODE cannot be True.")
 
-            if self.GOOGLE_PLAY_MOCK_MODE:
-                raise ValueError("In production (APP_ENV='production'), GOOGLE_PLAY_MOCK_MODE cannot be True.")
-
-            clean_rp_key = (self.RAZORPAY_KEY_ID or "").strip()
-            if not clean_rp_key or clean_rp_key.startswith("rzp_test_replace"):
-                raise ValueError(
-                    "In production (APP_ENV='production'), RAZORPAY_KEY_ID must not be empty or start with 'rzp_test_replace'."
-                )
-
-            clean_rp_secret = (self.RAZORPAY_KEY_SECRET or "").strip()
-            if not clean_rp_secret or clean_rp_secret.startswith("rzp_test_replace"):
-                raise ValueError(
-                    "In production (APP_ENV='production'), RAZORPAY_KEY_SECRET must not be empty or start with 'rzp_test_replace'."
-                )
+        _require_prod_secret(self.RAZORPAY_KEY_ID, "RAZORPAY_KEY_ID", disallowed_prefix=_PLACEHOLDER_RAZORPAY_PREFIX)
+        _require_prod_secret(self.RAZORPAY_KEY_SECRET, "RAZORPAY_KEY_SECRET", disallowed_prefix=_PLACEHOLDER_RAZORPAY_PREFIX)
         return self
+
+
+# === Settings Provider ===
 
 
 @lru_cache()
 def get_settings() -> Settings:
+    """Return cached application Settings singleton."""
     return Settings()
-

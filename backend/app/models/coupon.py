@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
 from app.database import Base
+
+# === Coupon Models ===
 
 
 class Coupon(Base):
@@ -19,9 +22,10 @@ class Coupon(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    # --- Relationships ---
     redemptions = relationship("CouponRedemption", back_populates="coupon", cascade="all, delete-orphan")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<Coupon(id={self.id}, code='{self.code}', discount={self.discount_percentage}%, active={self.is_active})>"
 
 
@@ -34,6 +38,7 @@ class CouponRedemption(Base):
     discount_applied = Column(Integer, nullable=False)
     redeemed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    # --- Relationships ---
     coupon = relationship("Coupon", back_populates="redemptions")
     user = relationship("User")
 
@@ -41,5 +46,5 @@ class CouponRedemption(Base):
         UniqueConstraint("coupon_id", "user_id", name="uq_coupon_user_redemption"),
     )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<CouponRedemption(id={self.id}, coupon_id={self.coupon_id}, user_id={self.user_id}, discount={self.discount_applied}%)>"

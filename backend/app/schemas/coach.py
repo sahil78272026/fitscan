@@ -1,12 +1,15 @@
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Any, Literal
+
 from pydantic import BaseModel, Field
+
+# === Chat Schemas ===
 
 
 class CoachChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
-    client_hour: Optional[int] = None
-    local_date: Optional[str] = None
+    client_hour: int | None = None
+    local_date: str | None = None
 
 
 class ProposedAction(BaseModel):
@@ -20,7 +23,7 @@ class CoachChatResponse(BaseModel):
     message_id: int
     reply: str
     proposed_actions: list[ProposedAction] = Field(default_factory=list)
-    remaining_quota: Optional[int] = None
+    remaining_quota: int | None = None
 
 
 class CoachHistoryItem(BaseModel):
@@ -33,8 +36,11 @@ class CoachHistoryItem(BaseModel):
 
 class CoachHistoryResponse(BaseModel):
     messages: list[CoachHistoryItem]
-    remaining_quota: Optional[int] = None
-    daily_limit: Optional[int] = None
+    remaining_quota: int | None = None
+    daily_limit: int | None = None
+
+
+# === Action Confirmation Schemas ===
 
 
 class CoachConfirmActionRequest(BaseModel):

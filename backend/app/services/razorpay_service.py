@@ -1,14 +1,32 @@
+import hashlib
+import hmac
+import logging
 import time
 import uuid
-import hmac
-import hashlib
-import logging
-from typing import Optional, Dict, Any
+from typing import Any
 
 import razorpay
+
 from app.config import get_settings
 
 logger = logging.getLogger("corecontrol.razorpay")
+
+# === Constants & Helpers ===
+
+_MOCK_SIGNATURES = frozenset({"mock_signature_valid", "mock_signature"})
+
+
+def _compute_hmac_sha256(secret: str, message: bytes | str) -> str:
+    """Compute a lowercase hex HMAC-SHA256 digest."""
+    raw_message = message.encode("utf-8") if isinstance(message, str) else message
+    return hmac.new(
+        secret.encode("utf-8"),
+        raw_message,
+        hashlib.sha256,
+    ).hexdigest()
+
+
+# === Razorpay Service ===
 
 
 class RazorpayService:
@@ -17,7 +35,7 @@ class RazorpayService:
     and webhook handling, with automatic mock mode fallback for local testing & development.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.settings = get_settings()
 
     @property
@@ -39,14 +57,14 @@ class RazorpayService:
             or key_id.startswith("mock_")
         )
 
-    def _get_client(self) -> Optional[razorpay.Client]:
+    def _get_client(self) -> razorpay.Client | None:
         if self.is_mock:
             return None
         return razorpay.Client(
             auth=(self.settings.RAZORPAY_KEY_ID, self.settings.RAZORPAY_KEY_SECRET)
         )
 
-    def create_order(self, amount_in_rupees: int, receipt_id: str) -> Dict[str, Any]:
+    def create_order(self, amount_in_rupees: int, receipt_id: str) -> dict[str, Any]:
         """Creates a payment order in Razorpay (or generates a simulated order in mock mode).
 
         Amounts are converted from Rupees to Paise (x 100).
@@ -85,18 +103,10 @@ class RazorpayService:
             return False
 
         if self.is_mock:
-            # Direct valid test signatures
-            if signature in ("mock_signature_valid", "mock_signature"):
+            if signature in _MOCK_SIGNATURES:
                 return True
-
-            # Also allow real HMAC-SHA256 computed against test secret
             secret = (self.settings.RAZORPAY_KEY_SECRET or "mock_secret").strip()
-            msg = f"{order_id}|{payment_id}"
-            expected = hmac.new(
-                secret.encode("utf-8"),
-                msg.encode("utf-8"),
-                hashlib.sha256,
-            ).hexdigest()
+            expected = _compute_hmac_sha256(secret, f"{order_id}|{payment_id}")
             return hmac.compare_digest(expected, signature)
 
         try:
@@ -108,33 +118,27 @@ class RazorpayService:
             }
             client.utility.verify_payment_signature(params_dict)
             return True
-        except Exception as e:
-            logger.warning(f"Razorpay live signature verification failed: {e}")
+        except (razorpay.errors.SignatureVerificationError, ValueError, TypeError) as exc:
+            logger.warning(f"Razorpay live signature verification failed: {exc}")
             return False
 
     def verify_webhook_signature(
         self,
         body: bytes | str,
         signature: str,
-        secret: Optional[str] = None,
+        secret: str | None = None,
     ) -> bool:
         """Verifies the Razorpay webhook X-Razorpay-Signature HMAC-SHA256."""
         if not signature:
             return False
 
         if self.is_mock:
-            if signature in ("mock_signature_valid", "mock_signature"):
+            if signature in _MOCK_SIGNATURES:
                 return True
-
             webhook_secret = (
                 secret or self.settings.RAZORPAY_WEBHOOK_SECRET or "mock_webhook_secret"
             ).strip()
-            raw_body = body.encode("utf-8") if isinstance(body, str) else body
-            expected = hmac.new(
-                webhook_secret.encode("utf-8"),
-                raw_body,
-                hashlib.sha256,
-            ).hexdigest()
+            expected = _compute_hmac_sha256(webhook_secret, body)
             return hmac.compare_digest(expected, signature)
 
         try:
@@ -143,11 +147,11 @@ class RazorpayService:
             raw_body = body.decode("utf-8") if isinstance(body, bytes) else str(body)
             client.utility.verify_webhook_signature(raw_body, signature, webhook_secret)
             return True
-        except Exception as e:
-            logger.warning(f"Razorpay webhook signature verification failed: {e}")
+        except (razorpay.errors.SignatureVerificationError, ValueError, TypeError) as exc:
+            logger.warning(f"Razorpay webhook signature verification failed: {exc}")
             return False
 
-    def fetch_order(self, razorpay_order_id: str) -> Dict[str, Any]:
+    def fetch_order(self, razorpay_order_id: str) -> dict[str, Any]:
         """Fetches the order details from Razorpay."""
         if self.is_mock:
             return {
@@ -160,7 +164,7 @@ class RazorpayService:
         client = self._get_client()
         return client.order.fetch(razorpay_order_id)
 
-    def refund_payment(self, payment_id: str, amount_in_rupees: Optional[int] = None) -> Dict[str, Any]:
+    def refund_payment(self, payment_id: str, amount_in_rupees: int | None = None) -> dict[str, Any]:
         """Initiates a refund for a payment."""
         if self.is_mock:
             return {
@@ -172,7 +176,7 @@ class RazorpayService:
                 "status": "processed",
             }
         client = self._get_client()
-        data = {}
+        data: dict[str, Any] = {}
         if amount_in_rupees:
             data["amount"] = amount_in_rupees * 100
         return client.payment.refund(payment_id, data)

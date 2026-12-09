@@ -1,11 +1,27 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, Dict, Any, List
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+# === Device Token Schemas ===
 
 
 class DeviceTokenRegister(BaseModel):
-    push_token: str = Field(..., min_length=5, max_length=255, description="Expo push token (e.g. ExponentPushToken[...])")
-    platform: Optional[str] = Field("android", max_length=50, description="Client platform: android, ios, or web")
-    device_name: Optional[str] = Field(None, max_length=100, description="Optional friendly name of the device")
+    push_token: str = Field(
+        ...,
+        min_length=5,
+        max_length=255,
+        description="Expo push token (e.g. ExponentPushToken[...])",
+    )
+    platform: str | None = Field(
+        "android",
+        max_length=50,
+        description="Client platform: android, ios, or web",
+    )
+    device_name: str | None = Field(
+        None,
+        max_length=100,
+        description="Optional friendly name of the device",
+    )
 
 
 class DeviceTokenResponse(BaseModel):
@@ -17,17 +33,20 @@ class DeviceTokenResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# === Preferences Schemas ===
+
+
 class NotificationPreferencesUpdate(BaseModel):
-    notifications_enabled: Optional[bool] = None
-    meal_reminders_enabled: Optional[bool] = None
-    breakfast_reminder_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    lunch_reminder_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    dinner_reminder_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    snack_reminder_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    streak_reminders_enabled: Optional[bool] = None
-    streak_reminder_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    macro_adherence_reminders_enabled: Optional[bool] = None
-    timezone: Optional[str] = Field(None, max_length=50)
+    notifications_enabled: bool | None = None
+    meal_reminders_enabled: bool | None = None
+    breakfast_reminder_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    lunch_reminder_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    dinner_reminder_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    snack_reminder_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    streak_reminders_enabled: bool | None = None
+    streak_reminder_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    macro_adherence_reminders_enabled: bool | None = None
+    timezone: str | None = Field(None, max_length=50)
 
 
 class NotificationPreferencesResponse(BaseModel):
@@ -45,21 +64,24 @@ class NotificationPreferencesResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# === Dispatch Schemas ===
+
+
 class TestNotificationRequest(BaseModel):
-    title: Optional[str] = "FitScan Test Notification"
-    body: Optional[str] = "Push notifications are working smoothly!"
-    data: Optional[Dict[str, Any]] = None
+    title: str | None = "FitScan Test Notification"
+    body: str | None = "Push notifications are working smoothly!"
+    data: dict[str, Any] | None = None
 
 
 class TestNotificationResponse(BaseModel):
     success: bool = True
     dispatched_count: int = 0
-    tickets: List[Dict[str, Any]] = Field(default_factory=list)
+    tickets: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DispatchRemindersRequest(BaseModel):
-    target_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
-    target_date: Optional[str] = None
+    target_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    target_date: str | None = None
 
 
 class DispatchRemindersResponse(BaseModel):

@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Date, ForeignKey, Index
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
 from app.database import Base
+
+# === Meal & Food Item Models ===
 
 
 class Meal(Base):
@@ -22,10 +25,11 @@ class Meal(Base):
     meal_date = Column(Date, nullable=False, index=True)  # for daily grouping
     logged_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    # --- Relationships ---
     user = relationship("User", back_populates="meals")
     food_items = relationship("FoodItem", back_populates="meal", cascade="all, delete-orphan")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<Meal(id={self.id}, type={self.meal_type}, calories={self.total_calories}, protein={self.total_protein}g)>"
 
 
@@ -42,7 +46,8 @@ class FoodItem(Base):
     carbs = Column(Float, nullable=False, default=0.0)
     fat = Column(Float, nullable=False, default=0.0)
 
+    # --- Relationships ---
     meal = relationship("Meal", back_populates="food_items")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<FoodItem(id={self.id}, name={self.name}, calories={self.calories}, protein={self.protein}g)>"

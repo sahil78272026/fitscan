@@ -1,6 +1,8 @@
-from pydantic import BaseModel
 from datetime import date
+from pydantic import BaseModel
 
+
+# === Calendar Schemas ===
 
 class CalendarDayResponse(BaseModel):
     date: date

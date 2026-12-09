@@ -1,38 +1,94 @@
 import asyncio
 import base64
+import binascii
 import logging
+from datetime import date
 from typing import Optional
+
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import date
 
 from app.database import get_db
+from app.main import limiter
+from app.middleware.auth import get_current_user, require_active_subscription
 from app.models.user import User
 from app.schemas.meal import (
-    MealCreate,
-    MealUpdate,
     FoodItemPortionUpdate,
-    MealResponse,
+    MealCreate,
     MealRecommendationResponse,
+    MealResponse,
+    MealUpdate,
     ScanImageBase64Request,
 )
+from app.services.gemini_service import _get_fallback_meal_recommendations, recommend_curated_meals
 from app.services.meal_service import (
     create_meal,
-    update_meal,
-    update_food_item_portion,
-    get_meals_by_date,
     delete_meal,
+    get_meals_by_date,
     get_or_create_settings,
+    update_food_item_portion,
+    update_meal,
 )
-from app.services.gemini_service import recommend_curated_meals, _get_fallback_meal_recommendations
-from app.middleware.auth import get_current_user, require_active_subscription
-from app.main import limiter
 
 logger = logging.getLogger("corecontrol.routers.meals")
 
 router = APIRouter(prefix="/api/meals", tags=["Meals"])
+
+
+# === Helpers ===
+
+ALLOWED_MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
+
+
+def _ai_error_response(status_code: int) -> JSONResponse:
+    """Build standardized AI service fallback JSON response for 503/504 errors."""
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "detail": "AI food scanning service timed out. Please enter meal details manually.",
+            "error_code": "AI_SERVICE_UNAVAILABLE",
+            "fallback_to_manual": True,
+        },
+    )
+
+
+def _decode_base64_image_payload(photo_base64: str) -> tuple[bytes, str]:
+    """Decode raw or data-URI base64 image string and return `(image_bytes, mime_type)`."""
+    b64_str = photo_base64.strip()
+    mime_type = "image/jpeg"
+
+    # Extract MIME type from data URI if provided (e.g., data:image/png;base64,...)
+    if b64_str.startswith("data:") and ";base64," in b64_str:
+        header, b64_str = b64_str.split(";base64,", 1)
+        extracted_mime = header.replace("data:", "").strip().lower()
+        if extracted_mime in ("image/jpg", "image/pjpeg"):
+            mime_type = "image/jpeg"
+        elif extracted_mime.startswith("image/"):
+            mime_type = extracted_mime
+    elif "," in b64_str:
+        b64_str = b64_str.split(",", 1)[1]
+
+    b64_clean = b64_str.strip()
+    try:
+        image_bytes = base64.b64decode(b64_clean, validate=True)
+    except (binascii.Error, ValueError):
+        pad = len(b64_clean) % 4
+        if not pad:
+            raise HTTPException(status_code=422, detail="Invalid base64 image encoding")
+        try:
+            image_bytes = base64.b64decode(b64_clean + ("=" * (4 - pad)), validate=True)
+        except (binascii.Error, ValueError) as decode_err:
+            raise HTTPException(status_code=422, detail=f"Invalid base64 image encoding: {decode_err}")
+
+    if not image_bytes:
+        raise HTTPException(status_code=422, detail="Decoded image data is empty")
+
+    return image_bytes, mime_type
+
+
+# === Routes ===
 
 
 @router.post("", response_model=MealResponse, status_code=201)
@@ -45,7 +101,7 @@ async def log_meal(
 ):
     """Log a new meal with text input. Text is analyzed by Gemini AI for calorie & macro breakdown."""
     try:
-        meal = await create_meal(
+        return await create_meal(
             db=db,
             user_id=current_user.id,
             raw_input=payload.raw_input,
@@ -53,31 +109,16 @@ async def log_meal(
             target_meal_date=payload.meal_date,
             image_url=payload.image_url,
         )
-        return meal
     except HTTPException:
         raise
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as e:
         logger.error(f"AI food analysis timed out in log_meal: {e}")
-        return JSONResponse(
-            status_code=504,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(504)
     except Exception as e:
         logger.error(f"Failed to log meal: {e}")
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(503)
 
 
 @router.post("/scan-image-base64", response_model=MealResponse, status_code=201)
@@ -90,39 +131,10 @@ async def scan_meal_image_base64(
 ):
     """Log a meal using Base64 encoded food image JSON payload supporting JPEG, PNG, WebP, GIF, and HEIC."""
     try:
-        b64_str = payload.photo_base64.strip()
-        mime_type = "image/jpeg"
-
-        # Extract MIME type from data URI if provided (e.g., data:image/png;base64,...)
-        if b64_str.startswith("data:") and ";base64," in b64_str:
-            header, b64_str = b64_str.split(";base64,", 1)
-            extracted_mime = header.replace("data:", "").strip().lower()
-            if extracted_mime in ("image/jpg", "image/pjpeg"):
-                mime_type = "image/jpeg"
-            elif extracted_mime.startswith("image/"):
-                mime_type = extracted_mime
-        elif "," in b64_str:
-            b64_str = b64_str.split(",", 1)[1]
-
-        b64_clean = b64_str.strip()
-        try:
-            image_bytes = base64.b64decode(b64_clean, validate=True)
-        except Exception:
-            pad = len(b64_clean) % 4
-            if pad:
-                try:
-                    image_bytes = base64.b64decode(b64_clean + ("=" * (4 - pad)), validate=True)
-                except Exception as decode_err:
-                    raise HTTPException(status_code=422, detail=f"Invalid base64 image encoding: {decode_err}")
-            else:
-                raise HTTPException(status_code=422, detail="Invalid base64 image encoding")
-
-        if not image_bytes or len(image_bytes) == 0:
-            raise HTTPException(status_code=422, detail="Decoded image data is empty")
-
+        image_bytes, mime_type = _decode_base64_image_payload(payload.photo_base64)
         target_date = date.fromisoformat(payload.meal_date) if payload.meal_date else date.today()
 
-        meal = await create_meal(
+        return await create_meal(
             db=db,
             user_id=current_user.id,
             raw_input=payload.raw_input or f"Scanned {payload.meal_type} photo",
@@ -132,31 +144,16 @@ async def scan_meal_image_base64(
             mime_type=mime_type,
             image_url=payload.image_url,
         )
-        return meal
     except HTTPException:
         raise
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as e:
         logger.error(f"AI image scanning timed out (base64): {e}")
-        return JSONResponse(
-            status_code=504,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(504)
     except Exception as e:
         logger.error(f"Failed to scan base64 meal image: {e}")
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(503)
 
 
 @router.post("/scan-image", response_model=MealResponse, status_code=201)
@@ -172,7 +169,7 @@ async def scan_meal_image(
     db: AsyncSession = Depends(get_db),
 ):
     """Log a meal using multipart form upload supporting JPEG, PNG, WebP, GIF, and HEIC formats."""
-    if meal_type not in ("breakfast", "lunch", "dinner", "snack"):
+    if meal_type not in ALLOWED_MEAL_TYPES:
         raise HTTPException(
             status_code=422,
             detail=f"Invalid meal_type '{meal_type}'. Must be one of: breakfast, lunch, dinner, snack",
@@ -180,7 +177,7 @@ async def scan_meal_image(
 
     try:
         image_bytes = await image.read()
-        if not image_bytes or len(image_bytes) == 0:
+        if not image_bytes:
             raise HTTPException(status_code=422, detail="Uploaded image file is empty")
 
         mime_type = (image.content_type or "image/jpeg").lower()
@@ -189,7 +186,7 @@ async def scan_meal_image(
 
         target_date = date.fromisoformat(meal_date) if meal_date else date.today()
 
-        meal = await create_meal(
+        return await create_meal(
             db=db,
             user_id=current_user.id,
             raw_input=raw_input or f"Scanned {meal_type} photo",
@@ -199,31 +196,16 @@ async def scan_meal_image(
             mime_type=mime_type,
             image_url=image_url,
         )
-        return meal
     except HTTPException:
         raise
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as e:
         logger.error(f"AI image scanning timed out (multipart): {e}")
-        return JSONResponse(
-            status_code=504,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(504)
     except Exception as e:
         logger.error(f"Failed to scan meal image: {e}")
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "AI food scanning service timed out. Please enter meal details manually.",
-                "error_code": "AI_SERVICE_UNAVAILABLE",
-                "fallback_to_manual": True,
-            },
-        )
+        return _ai_error_response(503)
 
 
 @router.get("/recommendations", response_model=MealRecommendationResponse)
@@ -236,13 +218,12 @@ async def get_meal_recommendations(
     """Fetch curated market meal recommendations matched to user budget, diet preference, and macro targets."""
     settings = await get_or_create_settings(db, current_user.id)
     try:
-        recs = await recommend_curated_meals(
+        return await recommend_curated_meals(
             goal_type=settings.goal_type or "fat_loss",
             diet_type=settings.diet_type or "veg",
             budget_tier=settings.budget_tier or "moderate",
-            calorie_goal=settings.calorie_goal or 2000
+            calorie_goal=settings.calorie_goal or 2000,
         )
-        return recs
     except Exception as e:
         logger.error(f"Failed to fetch meal recommendations: {e}. Returning fallback options.")
         return _get_fallback_meal_recommendations(
@@ -259,8 +240,7 @@ async def get_meals_today(
     db: AsyncSession = Depends(get_db),
 ):
     """Get all meals logged today."""
-    meals = await get_meals_by_date(db, current_user.id, date.today())
-    return meals
+    return await get_meals_by_date(db, current_user.id, date.today())
 
 
 @router.delete("/{meal_id}", status_code=204)
@@ -328,4 +308,3 @@ async def update_meal_item_portion_endpoint(
     if not updated_meal:
         raise HTTPException(status_code=404, detail="Meal or food item not found")
     return updated_meal
-

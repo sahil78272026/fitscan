@@ -34,6 +34,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Circle, Line } from 'react-native-svg';
 import { ToastProvider } from './src/context/ToastContext';
+import { AlertProvider } from './src/context/AlertContext';
 import { SubscriptionProvider } from './src/context/SubscriptionContext';
 import { useSubscription } from './src/hooks/useSubscription';
 import { auth } from './src/services/firebase';
@@ -541,13 +542,15 @@ export default function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <ToastProvider>
-          <AuthContext.Provider value={authContextValue}>
-            <SubscriptionProvider user={user}>
-              <AppContent user={user} />
-            </SubscriptionProvider>
-          </AuthContext.Provider>
-        </ToastProvider>
+        <AlertProvider>
+          <ToastProvider>
+            <AuthContext.Provider value={authContextValue}>
+              <SubscriptionProvider user={user}>
+                <AppContent user={user} />
+              </SubscriptionProvider>
+            </AuthContext.Provider>
+          </ToastProvider>
+        </AlertProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
   );

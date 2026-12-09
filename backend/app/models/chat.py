@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
 from app.database import Base
+
+# === Chat Models ===
 
 
 class ChatMessage(Base):
@@ -17,7 +20,8 @@ class ChatMessage(Base):
     actions_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    # --- Relationships ---
     user = relationship("User", back_populates="chat_messages")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<ChatMessage(id={self.id}, user_id={self.user_id}, role={self.role})>"

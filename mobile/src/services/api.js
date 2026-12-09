@@ -583,41 +583,6 @@ export async function verifyPaymentSignature(payload, optionsOrKey = null) {
   });
 }
 
-// --- Google Play Billing ---
-export async function verifyGooglePlayPurchase(payload = {}, optionsOrKey = null) {
-  const idempotencyKey = resolveIdempotencyKey(
-    optionsOrKey ?? payload?.idempotencyKey ?? payload?.idempotency_key,
-    'gp_verify'
-  );
-  const productId = payload?.product_id ?? payload?.productId ?? null;
-  const purchaseToken = payload?.purchase_token ?? payload?.purchaseToken ?? null;
-  const basePlanId = payload?.base_plan_id ?? payload?.basePlanId ?? null;
-  const orderId = payload?.order_id ?? payload?.orderId ?? null;
-  const packageName = payload?.package_name ?? payload?.packageName ?? null;
-
-  const body = {
-    product_id: productId,
-    purchase_token: purchaseToken,
-  };
-  if (basePlanId) {
-    body.base_plan_id = basePlanId;
-  }
-  if (orderId) {
-    body.order_id = orderId;
-  }
-  if (packageName) {
-    body.package_name = packageName;
-  }
-
-  return request('/payments/google-play/verify', {
-    method: 'POST',
-    headers: {
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify(body),
-  });
-}
-
 // --- Push Notifications ---
 export async function registerPushToken(token, platform = 'android', deviceName = null) {
   return request('/notifications/devices', {

@@ -1,32 +1,44 @@
 import logging
 from datetime import date, timedelta
+from typing import Any
 from fastapi import APIRouter, Depends
-from sqlalchemy import select, func, extract
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
-from app.models.meal import Meal
-from app.services.meal_service import get_or_create_settings
 from app.middleware.auth import get_current_user
+from app.models.meal import Meal
+from app.models.user import User
+from app.services.meal_service import get_or_create_settings
 
 logger = logging.getLogger("corecontrol.routers.stats")
 
 router = APIRouter(prefix="/api/stats", tags=["Stats & Gamification"])
 
 
-@router.get("/adherence")
-async def get_adherence_stats(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get streak, 7-day adherence score, 7-day history status, and unlocked badges."""
-    today = date.today()
-    settings = await get_or_create_settings(db, current_user.id)
-    calorie_goal = settings.calorie_goal or 2000
+# === Constants ===
 
-    # Query past 90 days of daily calorie totals for streak tracking
-    query_start_date = today - timedelta(days=90)
+ADHERENCE_LOOKBACK_DAYS = 90
+ON_TARGET_TOLERANCE = 0.15
+CLOSE_TOLERANCE = 0.30
+
+
+# === Helpers ===
+
+def _to_date(val: Any) -> date:
+    if isinstance(val, str):
+        return date.fromisoformat(val)
+    if hasattr(val, "date") and callable(val.date):
+        return val.date()
+    return val
+
+
+async def _fetch_daily_meal_stats(
+    db: AsyncSession,
+    user_id: int,
+    start_date: date,
+) -> dict[date, dict[str, int]]:
+    """Aggregate daily calories, meal counts, and image counts since start_date."""
     result = await db.execute(
         select(
             Meal.meal_date,
@@ -35,54 +47,54 @@ async def get_adherence_stats(
             func.count(Meal.image_url).label("image_count"),
         )
         .where(
-            Meal.user_id == current_user.id,
-            Meal.meal_date >= query_start_date,
+            Meal.user_id == user_id,
+            Meal.meal_date >= start_date,
         )
         .group_by(Meal.meal_date)
         .order_by(Meal.meal_date.desc())
     )
 
-    def to_date(val):
-        if isinstance(val, str):
-            return date.fromisoformat(val)
-        if hasattr(val, "date") and callable(val.date):
-            return val.date()
-        return val
-
-    daily_map = {}
+    daily_map: dict[date, dict[str, int]] = {}
     for row in result.all():
-        d = to_date(row.meal_date)
-        daily_map[d] = {
+        daily_map[_to_date(row.meal_date)] = {
             "calories": row.total_calories or 0,
             "meal_count": row.meal_count or 0,
             "image_count": row.image_count or 0,
         }
+    return daily_map
 
-    # 1. Calculate Streak: consecutive days user logged at least one meal
-    current_streak = 0
+
+def _compute_streak(daily_map: dict[date, dict[str, int]], today: date) -> int:
+    """Count consecutive days (ending today or yesterday) with at least one logged meal."""
+    yesterday = today - timedelta(days=1)
     if today in daily_map and daily_map[today]["meal_count"] > 0:
-        check_date = today
-    elif (today - timedelta(days=1)) in daily_map and daily_map[today - timedelta(days=1)]["meal_count"] > 0:
-        # Not logged today yet, but logged yesterday -> streak active
-        check_date = today - timedelta(days=1)
+        check_date: date | None = today
+    elif yesterday in daily_map and daily_map[yesterday]["meal_count"] > 0:
+        check_date = yesterday
     else:
         check_date = None
 
+    streak = 0
     while check_date and check_date in daily_map and daily_map[check_date]["meal_count"] > 0:
-        current_streak += 1
+        streak += 1
         check_date -= timedelta(days=1)
+    return streak
 
-    # 2. 7-Day Adherence Score & Daily Status Grid
-    # Definition: "Adherence %" = share of days in the window where the user met their goal
+
+def _build_seven_day_grid(
+    daily_map: dict[date, dict[str, int]],
+    today: date,
+    calorie_goal: int,
+) -> tuple[list[dict[str, Any]], float]:
+    """Build the 7-day adherence grid and compute weekly adherence percentage."""
     days_met_goal = 0
-    seven_day_grid = []
+    seven_day_grid: list[dict[str, Any]] = []
 
-    for i in range(6, -1, -1):
-        day_date = today - timedelta(days=i)
+    for offset in range(6, -1, -1):
+        day_date = today - timedelta(days=offset)
         day_data = daily_map.get(day_date)
 
-        has_logged = bool(day_data and day_data["meal_count"] > 0)
-        if not has_logged:
+        if not (day_data and day_data["meal_count"] > 0):
             status = "no_log"
             score = 0.0
             logged_cals = 0
@@ -90,13 +102,13 @@ async def get_adherence_stats(
         else:
             logged_cals = day_data["calories"]
             diff_pct = abs(logged_cals - calorie_goal) / calorie_goal
-            met_goal = diff_pct <= 0.15
+            met_goal = diff_pct <= ON_TARGET_TOLERANCE
 
             if met_goal:
                 status = "on_target"
                 score = 100.0
                 days_met_goal += 1
-            elif diff_pct <= 0.30:
+            elif diff_pct <= CLOSE_TOLERANCE:
                 status = "close"
                 score = 50.0
             else:
@@ -112,11 +124,13 @@ async def get_adherence_stats(
             "met_goal": met_goal,
         })
 
-    # Share of days in the 7-day window where the user met their goal
     weekly_adherence_score = round((days_met_goal / 7.0) * 100.0, 1)
+    return seven_day_grid, weekly_adherence_score
 
-    # 3. Badges System (Continuous app engagement ladder)
-    badges = [
+
+def _build_badges(current_streak: int) -> list[dict[str, Any]]:
+    """Build engagement streak badge statuses."""
+    return [
         {
             "id": "streak_3",
             "title": "3-Day Warmup",
@@ -146,6 +160,25 @@ async def get_adherence_stats(
             "unlocked": current_streak >= 30,
         },
     ]
+
+
+# === Routes ===
+
+@router.get("/adherence")
+async def get_adherence_stats(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Get streak, 7-day adherence score, 7-day history status, and unlocked badges."""
+    today = date.today()
+    settings = await get_or_create_settings(db, current_user.id)
+    calorie_goal = settings.calorie_goal or 2000
+
+    query_start_date = today - timedelta(days=ADHERENCE_LOOKBACK_DAYS)
+    daily_map = await _fetch_daily_meal_stats(db, current_user.id, query_start_date)
+    current_streak = _compute_streak(daily_map, today)
+    seven_day_grid, weekly_adherence_score = _build_seven_day_grid(daily_map, today, calorie_goal)
+    badges = _build_badges(current_streak)
 
     return {
         "current_streak": current_streak,

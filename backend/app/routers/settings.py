@@ -1,48 +1,61 @@
 import logging
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, Header, status
+from typing import Any
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
+from app.middleware.auth import get_current_user, require_active_subscription
 from app.models.meal import Meal
-from app.models.weight import WeightLog
 from app.models.step import StepLog
+from app.models.user import User
+from app.models.weight import WeightLog
 from app.schemas.settings import (
     CalorieGoalUpdate,
-    UserGoalUpdate,
-    SettingsResponse,
-    SelectMealPlanPayload,
-    SubscriptionTierUpdate,
     MealPlanSwapRequest,
     ResetDataPayload,
     ResetDataResponse,
-)
-from app.services.meal_service import (
-    get_or_create_settings,
-    update_calorie_goal,
-    update_user_goals,
-    parse_settings_response_dict,
-    save_selected_meal_plan,
-    get_plan_change_availability,
-    swap_meal_plan_slots,
-    save_meal_plan_reorder,
+    SelectMealPlanPayload,
+    SettingsResponse,
+    SubscriptionTierUpdate,
+    UserGoalUpdate,
 )
 from app.services.gemini_service import generate_multiple_meal_plans
+from app.services.meal_service import (
+    get_or_create_settings,
+    get_plan_change_availability,
+    parse_settings_response_dict,
+    save_meal_plan_reorder,
+    save_selected_meal_plan,
+    swap_meal_plan_slots,
+    update_calorie_goal,
+    update_user_goals,
+)
 from app.services.redis_service import cache_delete
-from app.middleware.auth import get_current_user, require_active_subscription
 
 logger = logging.getLogger("corecontrol.routers.settings")
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
 
+# === Helpers ===
+
+async def _invalidate_today_summary_cache(user_id: int) -> None:
+    """Best-effort invalidation of today's cached daily summary for a user."""
+    try:
+        await cache_delete(f"user:{user_id}:daily_summary:{date.today().isoformat()}")
+    except Exception as exc:
+        logger.debug("Ignoring daily summary cache invalidation failure for user #%s: %s", user_id, exc)
+
+
+# === Routes ===
+
 @router.get("", response_model=SettingsResponse)
 async def get_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user settings (goals, budget, diet, macros, selected meal plan)."""
     settings = await get_or_create_settings(db, current_user.id)
     return parse_settings_response_dict(settings)
@@ -53,13 +66,10 @@ async def set_user_goals(
     payload: UserGoalUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Save user onboarding goals, budget, diet preferences, and auto-calculate daily macros."""
     settings = await update_user_goals(db, current_user.id, payload.model_dump())
-    try:
-        await cache_delete(f"user:{current_user.id}:daily_summary:{date.today().isoformat()}")
-    except Exception:
-        pass
+    await _invalidate_today_summary_cache(current_user.id)
     return parse_settings_response_dict(settings)
 
 
@@ -68,13 +78,10 @@ async def set_calorie_goal(
     payload: CalorieGoalUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Update the daily calorie goal."""
     settings = await update_calorie_goal(db, current_user.id, payload.calorie_goal)
-    try:
-        await cache_delete(f"user:{current_user.id}:daily_summary:{date.today().isoformat()}")
-    except Exception:
-        pass
+    await _invalidate_today_summary_cache(current_user.id)
     return parse_settings_response_dict(settings)
 
 
@@ -83,7 +90,7 @@ async def set_morning_briefing_preferences(
     payload: UserGoalUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Update morning briefing schedule, frequency, or toggle status."""
     settings = await update_user_goals(db, current_user.id, payload.model_dump(exclude_unset=True))
     return parse_settings_response_dict(settings)
@@ -93,12 +100,12 @@ async def set_morning_briefing_preferences(
 async def suggest_meal_plans(
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Generate 3 distinct candidate meal plans based on user's current settings."""
     settings = await get_or_create_settings(db, current_user.id)
 
     # Check 1-change-per-24h rate limit to optimize Gemini AI calls
-    can_change, hours_left, days_left = get_plan_change_availability(settings)
+    can_change, hours_left, _days_left = get_plan_change_availability(settings)
     if not can_change:
         raise HTTPException(
             status_code=429,
@@ -119,8 +126,8 @@ async def suggest_meal_plans(
         return plans_data
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Error generating suggested meal plans: {e}")
+    except Exception as exc:
+        logger.error("Error generating suggested meal plans: %s", exc)
         raise HTTPException(status_code=500, detail="Failed to generate meal plans. Please try again.")
 
 
@@ -129,7 +136,7 @@ async def select_meal_plan(
     payload: SelectMealPlanPayload,
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Save the user's selected meal plan and update active macro targets."""
     settings = await save_selected_meal_plan(db, current_user.id, payload.meal_plan)
     return parse_settings_response_dict(settings)
@@ -140,7 +147,7 @@ async def swap_meal_plan(
     payload: MealPlanSwapRequest,
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """
     Swap slots in the active meal plan or sync a reordered meal plan.
     Critical: Does NOT trigger or consume the 24-hour meal plan suggestion cooldown.
@@ -161,7 +168,7 @@ async def swap_meal_plan(
     else:
         raise HTTPException(
             status_code=400,
-            detail="Either source_meal_type & target_meal_type or meal_plan must be provided."
+            detail="Either source_meal_type & target_meal_type or meal_plan must be provided.",
         )
 
     return parse_settings_response_dict(settings)
@@ -172,10 +179,12 @@ async def update_subscription_tier(
     payload: SubscriptionTierUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Reject direct client-side subscription tier updates; upgrades must be verified server-side."""
     logger.warning(
-        f"Rejected direct subscription tier update attempt by user #{current_user.id} (requested tier={payload.tier!r})"
+        "Rejected direct subscription tier update attempt by user #%s (requested tier=%r)",
+        current_user.id,
+        payload.tier,
     )
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -188,7 +197,7 @@ async def reset_user_data(
     payload: ResetDataPayload,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> ResetDataResponse:
     """
     Safely reset personal log history for the current user without deleting their account.
     Requires explicit confirmation == 'RESET'.
@@ -209,13 +218,9 @@ async def reset_user_data(
         cleared_count += res.rowcount or 0
 
     await db.commit()
+    await _invalidate_today_summary_cache(current_user.id)
 
-    try:
-        await cache_delete(f"user:{current_user.id}:daily_summary:{date.today().isoformat()}")
-    except Exception:
-        pass
-
-    logger.info(f"User #{current_user.id} reset scope '{payload.scope}' ({cleared_count} records cleared).")
+    logger.info("User #%s reset scope '%s' (%s records cleared).", current_user.id, payload.scope, cleared_count)
 
     return ResetDataResponse(
         message=f"Successfully reset {payload.scope} records.",

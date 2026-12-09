@@ -6,11 +6,9 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   ActivityIndicator,
   Platform,
   Alert,
-  Switch,
   Image,
   Modal,
 } from 'react-native';
@@ -23,19 +21,16 @@ import {
   updateMorningBriefingPreferences,
   deleteAccount,
   resetUserData,
-  getNotificationPreferences,
-  updateNotificationPreferences,
-  testDispatchNotification,
   syncRevenueCatEntitlement,
 } from '../services/api';
 import {
   isRevenueCatAvailable,
   configureRevenueCat,
+  getRevenueCatCustomerInfo,
   restoreRevenueCatPurchases,
   extractEntitlementSummary,
   openRevenueCatManagement,
 } from '../services/revenueCat';
-import { scheduleLocalNotification } from '../services/notifications';
 import { auth, EmailAuthProvider, reauthenticateWithCredential, deleteUser } from '../services/firebase';
 import OnboardingModal from '../components/OnboardingModal';
 import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
@@ -154,24 +149,9 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const [resetDataModalOpen, setResetDataModalOpen] = useState(false);
   const [resetScope, setResetScope] = useState('all_logs');
   const [dangerZoneModalOpen, setDangerZoneModalOpen] = useState(false);
-
-  // Push Notification Preferences State
-  const [notificationPrefs, setNotificationPrefs] = useState({
-    notifications_enabled: true,
-    meal_reminders_enabled: true,
-    breakfast_reminder_time: '09:00',
-    lunch_reminder_time: '13:30',
-    dinner_reminder_time: '20:00',
-    snack_reminder_time: '17:00',
-    streak_reminders_enabled: true,
-    streak_reminder_time: '21:30',
-    macro_adherence_reminders_enabled: true,
-    timezone: 'UTC',
-  });
-  const [testingDispatch, setTestingDispatch] = useState(false);
-  const [testNotificationFeedback, setTestNotificationFeedback] = useState(null);
-  const [editingTimeKey, setEditingTimeKey] = useState(null);
-  const [timePickerValue, setTimePickerValue] = useState('');
+  const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
+  const [rcDetails, setRcDetails] = useState(null);
+  const [loadingRcDetails, setLoadingRcDetails] = useState(false);
 
   const fetchSettings = async () => {
     try {
@@ -185,20 +165,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     }
   };
 
-  const fetchNotificationPrefs = async () => {
-    try {
-      const prefs = await getNotificationPreferences();
-      if (prefs) {
-        setNotificationPrefs(prefs);
-      }
-    } catch (err) {
-      console.warn('Profile notification preferences fetch error:', err);
-    }
-  };
-
   useEffect(() => {
     fetchSettings();
-    fetchNotificationPrefs();
     refreshSubscription();
   }, [refreshSubscription]);
 
@@ -212,118 +180,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
       refreshSubscription();
     }, [refreshSubscription])
   );
-
-  const handleTogglePref = async (key) => {
-    const updatedValue = !notificationPrefs[key];
-    const newPrefs = { ...notificationPrefs, [key]: updatedValue };
-    setNotificationPrefs(newPrefs);
-    try {
-      await updateNotificationPreferences({ [key]: updatedValue });
-    } catch (err) {
-      console.warn('Failed to update notification preference:', err);
-      setNotificationPrefs(notificationPrefs);
-      Alert.alert('Error', 'Unable to update notification preference. Please check connection.');
-    }
-  };
-
-  const handleOpenTimeModal = (key, currentVal) => {
-    setEditingTimeKey(key);
-    setTimePickerValue(currentVal || '09:00');
-  };
-
-  const handleSaveReminderTime = async () => {
-    if (!editingTimeKey) return;
-    const trimmed = (timePickerValue || '').trim();
-    if (!/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/.test(trimmed)) {
-      Alert.alert('Invalid Time Format', 'Please enter a valid 24-hour time in HH:MM format (e.g. 09:00 or 13:30).');
-      return;
-    }
-    const key = editingTimeKey;
-    const newPrefs = { ...notificationPrefs, [key]: trimmed };
-    setNotificationPrefs(newPrefs);
-    setEditingTimeKey(null);
-    try {
-      await updateNotificationPreferences({ [key]: trimmed });
-    } catch (err) {
-      console.warn('Failed to save reminder time:', err);
-      setNotificationPrefs(notificationPrefs);
-      Alert.alert('Error', 'Failed to save updated reminder time.');
-    }
-  };
-
-  const handleSendTestNotification = async () => {
-    setTestingDispatch(true);
-    setTestNotificationFeedback(null);
-    try {
-      // 1. Dispatch immediate local notification directly to the device tray
-      await scheduleLocalNotification({
-        title: 'CoreControl Reminder',
-        body: 'Your custom nutrition reminders and streak alerts are active!',
-        data: { screen: 'Today' },
-      });
-
-      // 2. Also trigger backend push notification dispatch
-      try {
-        await testDispatchNotification({
-          title: 'CoreControl Push Reminder',
-          body: 'Your custom nutrition reminders and streak alerts are active!',
-          data: { screen: 'Today' },
-        });
-      } catch (backendErr) {
-        console.warn('Backend push dispatch note:', backendErr);
-      }
-
-      setTestNotificationFeedback({
-        type: 'success',
-        message: 'Test notification sent! Check your device notification tray.',
-      });
-    } catch (err) {
-      console.warn('Test notification dispatch error:', err);
-      setTestNotificationFeedback({
-        type: 'error',
-        message: err.message || 'Unable to display test notification.',
-      });
-    } finally {
-      setTestingDispatch(false);
-      setTimeout(() => {
-        setTestNotificationFeedback(null);
-      }, 5000);
-    }
-  };
-
-  const getPresetsForKey = (key) => {
-    switch (key) {
-      case 'breakfast_reminder_time':
-        return ['07:30', '08:00', '08:30', '09:00', '09:30', '10:00'];
-      case 'lunch_reminder_time':
-        return ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30'];
-      case 'snack_reminder_time':
-        return ['16:00', '16:30', '17:00', '17:30', '18:00'];
-      case 'dinner_reminder_time':
-        return ['19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
-      case 'streak_reminder_time':
-        return ['20:30', '21:00', '21:30', '22:00', '22:30'];
-      default:
-        return ['09:00', '13:00', '17:00', '20:00', '21:30'];
-    }
-  };
-
-  const getLabelForKey = (key) => {
-    switch (key) {
-      case 'breakfast_reminder_time':
-        return 'Breakfast Reminder Time';
-      case 'lunch_reminder_time':
-        return 'Lunch Reminder Time';
-      case 'snack_reminder_time':
-        return 'Snack Reminder Time';
-      case 'dinner_reminder_time':
-        return 'Dinner Reminder Time';
-      case 'streak_reminder_time':
-        return 'Streak Protection Alert Time';
-      default:
-        return 'Reminder Time';
-    }
-  };
 
   const handleOpenPlanSelector = () => {
     if (!requireAccess('Upgrade to CoreControl Pro to change your meal plan.')) {
@@ -361,11 +217,40 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     }
   };
 
+  const handleOpenSubscriptionModal = async () => {
+    setSubscriptionModalOpen(true);
+    if (!isRevenueCatAvailable()) {
+      setRcDetails(null);
+      return;
+    }
+    setLoadingRcDetails(true);
+    try {
+      await configureRevenueCat(user?.id);
+      const customerInfo = await getRevenueCatCustomerInfo();
+      if (customerInfo) {
+        setRcDetails(extractEntitlementSummary(customerInfo));
+      }
+    } catch (_err) {
+      // Fall back to backend subscription metadata
+    } finally {
+      setLoadingRcDetails(false);
+    }
+  };
+
   const handleManageSubscription = async () => {
     if (managingSub) return;
     setManagingSub(true);
     try {
-      await openRevenueCatManagement();
+      let managementInfo = rcDetails;
+      if (!managementInfo?.managementURL && isRevenueCatAvailable()) {
+        await configureRevenueCat(user?.id);
+        const customerInfo = await getRevenueCatCustomerInfo();
+        if (customerInfo) {
+          managementInfo = extractEntitlementSummary(customerInfo);
+          setRcDetails(managementInfo);
+        }
+      }
+      await openRevenueCatManagement(managementInfo);
     } catch (err) {
       Alert.alert(
         'Subscription Management',
@@ -390,8 +275,9 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
       await configureRevenueCat(user?.id);
       const customerInfo = await restoreRevenueCatPurchases();
       const summary = extractEntitlementSummary(customerInfo);
+      let syncRes = null;
       if (summary.isActive) {
-        await syncRevenueCatEntitlement({
+        syncRes = await syncRevenueCatEntitlement({
           product_id: summary.productId,
           is_active: true,
           will_renew: summary.willRenew,
@@ -399,15 +285,20 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         });
       }
       await refreshSubscription({ force: true });
-      if (summary.isActive) {
+      if (summary.isActive && syncRes?.is_subscription_active) {
         Alert.alert(
-          'Purchases Restored',
-          'Your CoreControl Pro subscription has been restored.'
+          'Subscription Active',
+          'Your CoreControl Pro subscription is verified and active on this account.'
+        );
+      } else if (summary.isActive) {
+        Alert.alert(
+          'Verification Pending',
+          'Found an active store subscription, but the server could not verify it yet. Please try again shortly.'
         );
       } else {
         Alert.alert(
-          'No Active Subscription Found',
-          'No active subscription was found for this store account.'
+          'No Active Subscription',
+          'No active subscription was found on this store account.'
         );
       }
     } catch (err) {
@@ -547,11 +438,16 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         ? `${effectiveHours} hour${effectiveHours === 1 ? '' : 's'} remaining`
         : 'Less than 1 hour remaining';
 
+  const tierKey = (subscriptionTier || '').toLowerCase();
   const formattedTierLabel = isPro
-    ? (subscriptionTier || 'PRO').toUpperCase()
+    ? tierKey === 'pro_annual' || tierKey === 'annual'
+      ? 'Pro Annual'
+      : tierKey === 'pro_monthly' || tierKey === 'monthly'
+        ? 'Pro Monthly'
+        : 'CoreControl Pro'
     : isTrialActive
-      ? 'FREE TRIAL'
-      : 'EXPIRED';
+      ? 'Free Trial'
+      : 'Expired';
 
   const formattedStatusLabel = isPro
     ? subscriptionStatus === 'canceled_grace'
@@ -565,19 +461,37 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         ? '7-Day Free Trial Expired'
         : 'Membership Pending';
 
-  const formatMembershipDate = (isoStr) => {
+  const formatMembershipDateTime = (isoStr) => {
     if (!isoStr) return null;
     const parsed = new Date(isoStr);
     if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleDateString('en-US', {
+    return parsed.toLocaleString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
     });
   };
-  const formattedExpiryDate = formatMembershipDate(
-    isPro ? subscriptionExpiresAt : trialEndsAt
+
+  const activeExpiryIso = isPro
+    ? (rcDetails?.expirationDate || subscriptionExpiresAt)
+    : trialEndsAt;
+  const formattedExpiryDate = formatMembershipDateTime(activeExpiryIso);
+  const formattedStartedDate = formatMembershipDateTime(
+    isPro ? rcDetails?.originalPurchaseDate : user?.created_at
   );
+  const formattedRenewedDate = formatMembershipDateTime(
+    isPro ? rcDetails?.latestPurchaseDate : null
+  );
+  const effectiveWillRenew = isPro
+    ? (rcDetails ? rcDetails.willRenew : subscriptionStatus !== 'canceled_grace')
+    : false;
+  const expiryLabel = !isPro
+    ? 'Trial Ends'
+    : effectiveWillRenew
+      ? 'Active Till / Renews'
+      : 'Active Till';
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -681,110 +595,48 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           </View>
         </Card>
 
-        {/* Subscription & Billing Management Card */}
-        <Card variant="default" style={styles.billingCard}>
-          <View style={styles.billingHeaderRow}>
-            <View>
+        {/* Compact Subscription & Billing Trigger Card */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleOpenSubscriptionModal}
+          accessibilityRole="button"
+          accessibilityLabel="View Subscription and Billing Details"
+          style={styles.billingCompactCard}
+        >
+          <View style={styles.billingCompactLeft}>
+            <View style={styles.billingCompactTitleRow}>
               <Text style={styles.billingTitle}>Subscription & Billing</Text>
-              <Text style={styles.billingStatusLine}>{formattedStatusLabel}</Text>
-            </View>
-            <View
-              style={[
-                styles.billingTierPill,
-                isPro
-                  ? styles.billingTierPillPro
-                  : isTrialActive
-                    ? styles.billingTierPillTrial
-                    : styles.billingTierPillExpired,
-              ]}
-            >
-              <Text
+              <View
                 style={[
-                  styles.billingTierPillText,
+                  styles.billingTierPill,
                   isPro
-                    ? styles.billingTierPillTextPro
+                    ? styles.billingTierPillPro
                     : isTrialActive
-                      ? styles.billingTierPillTextTrial
-                      : styles.billingTierPillTextExpired,
+                      ? styles.billingTierPillTrial
+                      : styles.billingTierPillExpired,
                 ]}
               >
-                {formattedTierLabel}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.billingMetaBox}>
-            <View style={styles.billingMetaRow}>
-              <Text style={styles.billingMetaLabel}>Plan Status</Text>
-              <Text style={styles.billingMetaValue}>{formattedStatusLabel}</Text>
-            </View>
-            {isTrialActive && !isPro && (
-              <View style={styles.billingMetaRow}>
-                <Text style={styles.billingMetaLabel}>Trial Remaining</Text>
-                <Text style={styles.billingMetaValue}>{trialCountdownDetail}</Text>
-              </View>
-            )}
-            {formattedExpiryDate && (
-              <View style={styles.billingMetaRow}>
-                <Text style={styles.billingMetaLabel}>
-                  {subscriptionStatus === 'canceled_grace'
-                    ? 'Access Ends'
-                    : isPro
-                      ? 'Renews'
-                      : 'Trial Ends'}
+                <Text
+                  style={[
+                    styles.billingTierPillText,
+                    isPro
+                      ? styles.billingTierPillTextPro
+                      : isTrialActive
+                        ? styles.billingTierPillTextTrial
+                        : styles.billingTierPillTextExpired,
+                  ]}
+                >
+                  {formattedTierLabel}
                 </Text>
-                <Text style={styles.billingMetaValue}>{formattedExpiryDate}</Text>
               </View>
-            )}
-          </View>
-
-          <View style={styles.billingActionsColumn}>
-            {!isPro && (
-              <TouchableOpacity
-                style={styles.billingPrimaryBtn}
-                onPress={() =>
-                  openPaywall(
-                    'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
-                  )
-                }
-                activeOpacity={0.85}
-                accessibilityRole="button"
-              >
-                <Text style={styles.billingPrimaryBtnText}>Upgrade to Pro</Text>
-              </TouchableOpacity>
-            )}
-
-            <View style={styles.billingSecondaryRow}>
-              <TouchableOpacity
-                style={styles.billingSecondaryBtn}
-                onPress={handleManageSubscription}
-                disabled={managingSub}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-              >
-                {managingSub ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Text style={styles.billingSecondaryBtnText}>Manage Subscription</Text>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.billingSecondaryBtn}
-                onPress={handleRestorePurchases}
-                disabled={restoringPurchases}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-              >
-                {restoringPurchases ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Text style={styles.billingSecondaryBtnText}>Restore Purchases</Text>
-                )}
-              </TouchableOpacity>
             </View>
+            <Text style={styles.billingStatusLine} numberOfLines={1}>
+              {formattedStatusLabel}
+              {formattedExpiryDate ? ` · ${expiryLabel}: ${formattedExpiryDate}` : ''}
+            </Text>
           </View>
-        </Card>
+          <Text style={styles.billingCompactChevron}>Details →</Text>
+        </TouchableOpacity>
 
         {/* Active Selected Meal Plan Section */}
         <Card variant="highlight" style={styles.activePlanCard}>
@@ -895,206 +747,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           </Card>
         </View>
 
-        {/* Push Notifications & Reminders Section */}
-        <View style={styles.sectionHeaderRow}>
-          <BellIcon size={18} color={colors.primary} />
-          <Text style={styles.sectionTitleWithIcon}>Push Notifications & Reminders</Text>
-        </View>
-
-        <Card variant="elevated" style={styles.notificationCard}>
-          {/* Master Notification Toggle */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingTextContainer}>
-              <Text style={styles.settingTitle}>Push Notifications</Text>
-              <Text style={styles.settingSubtitle}>
-                Master switch for remote alerts, meal prompts, and streak reminders
-              </Text>
-            </View>
-            <Switch
-              value={Boolean(notificationPrefs.notifications_enabled)}
-              onValueChange={() => handleTogglePref('notifications_enabled')}
-              trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
-              thumbColor={notificationPrefs.notifications_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
-            />
-          </View>
-
-          {notificationPrefs.notifications_enabled && (
-            <>
-              <View style={styles.settingDivider} />
-
-              {/* Meal Reminders Toggle */}
-              <View style={styles.settingRow}>
-                <View style={styles.settingTextContainer}>
-                  <View style={styles.settingHeaderWithIcon}>
-                    <ClockIcon size={15} color={colors.primary || '#2E6B34'} />
-                    <Text style={styles.settingTitle}>Meal Reminders</Text>
-                  </View>
-                  <Text style={styles.settingSubtitle}>
-                    Smart alerts suppressed automatically once today's meal is logged
-                  </Text>
-                </View>
-                <Switch
-                  value={Boolean(notificationPrefs.meal_reminders_enabled)}
-                  onValueChange={() => handleTogglePref('meal_reminders_enabled')}
-                  trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
-                  thumbColor={notificationPrefs.meal_reminders_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
-                />
-              </View>
-
-              {/* Meal Reminder Times Grid */}
-              {notificationPrefs.meal_reminders_enabled && (
-                <View style={styles.mealTimesContainer}>
-                  <Text style={styles.subSectionTitle}>Custom Reminder Times (24H)</Text>
-
-                  <View style={styles.mealTimeGrid}>
-                    {/* Breakfast */}
-                    <View style={styles.mealTimeItem}>
-                      <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: colors.fat || '#DFA035' }]} />
-                        <Text style={styles.mealTimeName}>Breakfast</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.timePill}
-                        onPress={() => handleOpenTimeModal('breakfast_reminder_time', notificationPrefs.breakfast_reminder_time)}
-                        activeOpacity={0.7}
-                      >
-                        <ClockIcon size={12} color={colors.fat || '#DFA035'} />
-                        <Text style={styles.timePillText}>{notificationPrefs.breakfast_reminder_time || '09:00'}</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Lunch */}
-                    <View style={styles.mealTimeItem}>
-                      <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: colors.primary || '#2E6B34' }]} />
-                        <Text style={styles.mealTimeName}>Lunch</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.timePill}
-                        onPress={() => handleOpenTimeModal('lunch_reminder_time', notificationPrefs.lunch_reminder_time)}
-                        activeOpacity={0.7}
-                      >
-                        <ClockIcon size={12} color={colors.primary || '#2E6B34'} />
-                        <Text style={styles.timePillText}>{notificationPrefs.lunch_reminder_time || '13:30'}</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Snack */}
-                    <View style={styles.mealTimeItem}>
-                      <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: colors.carbs || '#3B82C4' }]} />
-                        <Text style={styles.mealTimeName}>Snack</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.timePill}
-                        onPress={() => handleOpenTimeModal('snack_reminder_time', notificationPrefs.snack_reminder_time)}
-                        activeOpacity={0.7}
-                      >
-                        <ClockIcon size={12} color={colors.carbs || '#3B82C4'} />
-                        <Text style={styles.timePillText}>{notificationPrefs.snack_reminder_time || '17:00'}</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Dinner */}
-                    <View style={styles.mealTimeItem}>
-                      <View style={styles.mealTimeLabelRow}>
-                        <View style={[styles.mealDot, { backgroundColor: colors.protein || '#D95D4E' }]} />
-                        <Text style={styles.mealTimeName}>Dinner</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.timePill}
-                        onPress={() => handleOpenTimeModal('dinner_reminder_time', notificationPrefs.dinner_reminder_time)}
-                        activeOpacity={0.7}
-                      >
-                        <ClockIcon size={12} color={colors.protein || '#D95D4E'} />
-                        <Text style={styles.timePillText}>{notificationPrefs.dinner_reminder_time || '20:00'}</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              <View style={styles.settingDivider} />
-
-              {/* Streak Protection Toggle & Time */}
-              <View style={styles.settingRow}>
-                <View style={styles.settingTextContainer}>
-                  <View style={styles.settingHeaderWithIcon}>
-                    <FlameIcon size={15} color={colors.primary || '#2E6B34'} />
-                    <Text style={styles.settingTitle}>Streak Protection</Text>
-                  </View>
-                  <Text style={styles.settingSubtitle}>
-                    Evening alert if no meals have been logged today to keep streak active
-                  </Text>
-                </View>
-                <Switch
-                  value={Boolean(notificationPrefs.streak_reminders_enabled)}
-                  onValueChange={() => handleTogglePref('streak_reminders_enabled')}
-                  trackColor={{ false: colors.border || '#E8E2D8', true: colors.primaryLight || '#EDF4E8' }}
-                  thumbColor={notificationPrefs.streak_reminders_enabled ? (colors.primary || '#2E6B34') : (colors.textSecondary || '#667766')}
-                />
-              </View>
-
-              {notificationPrefs.streak_reminders_enabled && (
-                <View style={styles.streakTimeRow}>
-                  <Text style={styles.streakTimeLabel}>Protection Alert Time</Text>
-                  <TouchableOpacity
-                    style={styles.timePill}
-                    onPress={() => handleOpenTimeModal('streak_reminder_time', notificationPrefs.streak_reminder_time)}
-                    activeOpacity={0.7}
-                  >
-                    <ClockIcon size={12} color={colors.primary || '#2E6B34'} />
-                    <Text style={styles.timePillText}>{notificationPrefs.streak_reminder_time || '21:30'}</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              <View style={styles.settingDivider} />
-
-              {/* Test Notification Trigger & Feedback */}
-              <View style={styles.testDispatchSection}>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  title={testingDispatch ? 'Dispatching Test Alert...' : 'Send Test Notification'}
-                  loading={testingDispatch}
-                  onPress={handleSendTestNotification}
-                  style={styles.testNotificationBtn}
-                />
-                <Text style={styles.testNotificationHint}>
-                  Dispatches an immediate remote push to test token registration & routing.
-                </Text>
-
-                {testNotificationFeedback && (
-                  <View
-                    style={[
-                      styles.feedbackBanner,
-                      testNotificationFeedback.type === 'success' && styles.feedbackBannerSuccess,
-                      testNotificationFeedback.type === 'error' && styles.feedbackBannerError,
-                      testNotificationFeedback.type === 'info' && styles.feedbackBannerInfo,
-                    ]}
-                  >
-                    <View style={styles.feedbackBannerContent}>
-                      {testNotificationFeedback.type === 'success' && <CheckCircleIcon size={16} color={colors.primary || '#2E6B34'} />}
-                      <Text
-                        style={[
-                          styles.feedbackBannerText,
-                          testNotificationFeedback.type === 'success' && styles.feedbackBannerTextSuccess,
-                          testNotificationFeedback.type === 'error' && styles.feedbackBannerTextError,
-                          testNotificationFeedback.type === 'info' && styles.feedbackBannerTextInfo,
-                        ]}
-                      >
-                        {testNotificationFeedback.message}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-              </View>
-            </>
-          )}
-        </Card>
-
         {/* Account Session & Management */}
         <View style={styles.accountSection}>
           <Button
@@ -1118,6 +770,133 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Subscription & Billing Details Modal */}
+      <Modal
+        visible={subscriptionModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSubscriptionModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.subModalContainer}>
+            <View style={styles.dangerModalHeader}>
+              <View style={styles.billingModalTitleWrap}>
+                <Text style={styles.dangerModalTitle}>Subscription & Billing</Text>
+                <Text style={styles.dangerModalSubtitle}>
+                  {rcDetails?.isSandbox
+                    ? 'Sandbox / Test subscription timeline'
+                    : 'Full membership & renewal timeline'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSubscriptionModalOpen(false)}
+                style={styles.dangerModalCloseBtn}
+                accessibilityLabel="Close"
+              >
+                <Text style={styles.dangerModalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.billingMetaBox}>
+              <View style={styles.billingMetaRow}>
+                <Text style={styles.billingMetaLabel}>Plan</Text>
+                <Text style={styles.billingMetaValue}>{formattedTierLabel}</Text>
+              </View>
+              <View style={styles.billingMetaRow}>
+                <Text style={styles.billingMetaLabel}>Status</Text>
+                <Text style={styles.billingMetaValue}>{formattedStatusLabel}</Text>
+              </View>
+              {isTrialActive && !isPro && (
+                <View style={styles.billingMetaRow}>
+                  <Text style={styles.billingMetaLabel}>Trial Remaining</Text>
+                  <Text style={styles.billingMetaValue}>{trialCountdownDetail}</Text>
+                </View>
+              )}
+              {formattedStartedDate && (
+                <View style={styles.billingMetaRow}>
+                  <Text style={styles.billingMetaLabel}>Started</Text>
+                  <Text style={styles.billingMetaValue}>{formattedStartedDate}</Text>
+                </View>
+              )}
+              {formattedRenewedDate && (
+                <View style={styles.billingMetaRow}>
+                  <Text style={styles.billingMetaLabel}>Last Renewed</Text>
+                  <Text style={styles.billingMetaValue}>{formattedRenewedDate}</Text>
+                </View>
+              )}
+              {formattedExpiryDate && (
+                <View style={styles.billingMetaRow}>
+                  <Text style={styles.billingMetaLabel}>{expiryLabel}</Text>
+                  <Text style={styles.billingMetaValue}>{formattedExpiryDate}</Text>
+                </View>
+              )}
+              {loadingRcDetails && (
+                <View style={styles.billingMetaRow}>
+                  <Text style={styles.billingMetaLabel}>Store Sync</Text>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                </View>
+              )}
+            </View>
+
+            <View style={styles.billingActionsColumn}>
+              {!isPro && (
+                <TouchableOpacity
+                  style={styles.billingPrimaryBtn}
+                  onPress={() => {
+                    setSubscriptionModalOpen(false);
+                    openPaywall(
+                      'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
+                    );
+                  }}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.billingPrimaryBtnText}>Upgrade to Pro</Text>
+                </TouchableOpacity>
+              )}
+
+              <View style={styles.billingSecondaryRow}>
+                <TouchableOpacity
+                  style={styles.billingSecondaryBtn}
+                  onPress={handleManageSubscription}
+                  disabled={managingSub}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                >
+                  {managingSub ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text style={styles.billingSecondaryBtnText}>Manage Subscription</Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.billingSecondaryBtn}
+                  onPress={handleRestorePurchases}
+                  disabled={restoringPurchases}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                >
+                  {restoringPurchases ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text style={styles.billingSecondaryBtnText}>Restore Purchases</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setSubscriptionModalOpen(false)}
+              style={styles.subModalCloseFooterBtn}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.subModalCloseFooterText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Danger Zone Management Modal */}
       <Modal
@@ -1215,6 +994,9 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           'All weight logs, trajectory records, and trend curves',
           'Custom calorie and macro goals, and AI-generated meal plans',
           'Your authentication account and profile data will be permanently removed',
+          ...(isPro
+            ? ['Active Google Play / App Store subscriptions are NOT canceled automatically — cancel via Manage Subscription to avoid future charges']
+            : []),
         ]}
         requiredKeyword="DELETE"
         confirmButtonText="Permanently Delete Account"
@@ -1243,75 +1025,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
         userEmail={user?.email || auth?.currentUser?.email || ''}
         loading={resetting}
       />
-
-      {/* Time Picker Modal */}
-      <Modal
-        visible={editingTimeKey !== null}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setEditingTimeKey(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.timeModalContainer}>
-            <Text style={styles.timeModalTitle}>{getLabelForKey(editingTimeKey)}</Text>
-            <Text style={styles.timeModalSubtitle}>
-              Select a quick preset or enter a custom 24-hour time (HH:MM).
-            </Text>
-
-            {/* Quick Presets */}
-            <View style={styles.presetsContainer}>
-              {getPresetsForKey(editingTimeKey).map((preset) => {
-                const isSelected = timePickerValue === preset;
-                return (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[styles.presetPill, isSelected && styles.presetPillActive]}
-                    onPress={() => setTimePickerValue(preset)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.presetPillText, isSelected && styles.presetPillTextActive]}>
-                      {preset}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Custom Input */}
-            <View style={styles.customInputContainer}>
-              <Text style={styles.customInputLabel}>Custom Time (HH:MM)</Text>
-              <TextInput
-                style={styles.timeInput}
-                value={timePickerValue}
-                onChangeText={setTimePickerValue}
-                placeholder="HH:MM"
-                placeholderTextColor={colors.textSecondary || '#667766'}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                autoCapitalize="none"
-              />
-            </View>
-
-            {/* Modal Action Buttons */}
-            <View style={styles.modalBtnRow}>
-              <Button
-                variant="outline"
-                size="md"
-                title="Cancel"
-                onPress={() => setEditingTimeKey(null)}
-                style={styles.modalCancelBtn}
-              />
-              <Button
-                variant="primary"
-                size="md"
-                title="Save Time"
-                onPress={handleSaveReminderTime}
-                style={styles.modalSaveBtn}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -2166,6 +1879,62 @@ const styles = StyleSheet.create({
   },
   modalSaveBtn: {
     flex: 1,
+  },
+  billingCompactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+  },
+  billingCompactLeft: {
+    flex: 1,
+    gap: 4,
+  },
+  billingCompactTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  billingCompactChevron: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary || '#2E6B34',
+  },
+  billingModalTitleWrap: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  subModalContainer: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.surface || '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  subModalCloseFooterBtn: {
+    marginTop: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subModalCloseFooterText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textSecondary || '#667766',
   },
   billingCard: {
     backgroundColor: colors.surface || '#FFFFFF',

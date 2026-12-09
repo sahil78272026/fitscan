@@ -1,17 +1,25 @@
-import os
 import asyncio
+from datetime import datetime, timedelta, timezone
 import logging
+import os
+import secrets
+from typing import Any
+
+import firebase_admin
+from firebase_admin import auth as fb_admin_auth, credentials as fb_credentials
+from firebase_admin.exceptions import FirebaseError
+import httpx
 import jwt
 from jwt import PyJWKClient
-from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-import firebase_admin
-from firebase_admin import credentials as fb_credentials, auth as fb_admin_auth
 
 from app.config import get_settings
-from app.models.user import User
 from app.models.settings import UserSettings
+from app.models.user import User
+
+
+# === Constants & Firebase Setup ===
 
 logger = logging.getLogger("corecontrol.auth_service")
 settings = get_settings()
@@ -20,32 +28,48 @@ settings = get_settings()
 _GOOGLE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 _jwks_client = PyJWKClient(_GOOGLE_JWKS_URL, cache_keys=True)
 
+_REVENUECAT_SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers"
+_REVENUECAT_DELETE_TIMEOUT_SECONDS = 5.0
+
+_DEFAULT_USER_SETTINGS: dict[str, Any] = {
+    "calorie_goal": 2000,
+    "protein_goal": 150,
+    "carbs_goal": 200,
+    "fat_goal": 65,
+    "goal_type": "fat_loss",
+    "diet_type": "veg",
+    "budget_tier": "moderate",
+    "activity_level": "moderate",
+}
+
+# In-memory OTP store for dev mode: {phone: {"otp": str, "expires_at": datetime}}
+_otp_store: dict[str, dict[str, Any]] = {}
+
 
 def _init_firebase_admin_if_possible() -> bool:
     """Initialize firebase-admin SDK if service account file is present."""
     if firebase_admin._apps:
         return True
-    sa_path = getattr(settings, "FIREBASE_SERVICE_ACCOUNT_PATH", "serviceAccountKey.json")
+    current_settings = get_settings()
+    sa_path = getattr(current_settings, "FIREBASE_SERVICE_ACCOUNT_PATH", "serviceAccountKey.json")
     if os.path.exists(sa_path):
         try:
             cred = fb_credentials.Certificate(sa_path)
-            firebase_admin.initialize_app(cred, options={"projectId": settings.FIREBASE_PROJECT_ID})
+            firebase_admin.initialize_app(cred, options={"projectId": current_settings.FIREBASE_PROJECT_ID})
             logger.info(f"Firebase Admin initialized with service account from {sa_path}")
             return True
-        except Exception as e:
-            logger.warning(f"Could not initialize Firebase Admin with service account: {e}")
+        except (ValueError, OSError, FirebaseError) as exc:
+            logger.warning(f"Could not initialize Firebase Admin with service account: {exc}")
     return False
 
 
-# In-memory OTP store for dev mode: {phone: {"otp": str, "expires_at": datetime}}
-_otp_store: dict = {}
-
+# === OTP Helpers ===
 
 def generate_otp(phone: str) -> str:
     """Generate a 6-digit OTP for dev mode fallback. Real SMS OTP is handled by Firebase Auth."""
-    import secrets
+    current_settings = get_settings()
     otp = str(secrets.randbelow(900000) + 100000)
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=settings.OTP_EXPIRY_SECONDS)
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=current_settings.OTP_EXPIRY_SECONDS)
     _otp_store[phone] = {"otp": otp, "expires_at": expires_at}
     logger.info(f"Dev OTP generated for {phone}: {otp}")
     return otp
@@ -65,8 +89,7 @@ def verify_otp(phone: str, otp: str) -> bool:
         # Dev OTP override — only in development mode
         if is_dev_otp:
             logger.warning(f"Dev OTP bypass used for {phone} (APP_ENV=development)")
-            if phone in _otp_store:
-                del _otp_store[phone]
+            _otp_store.pop(phone, None)
             return True
 
     stored = _otp_store.get(phone)
@@ -85,29 +108,57 @@ def verify_otp(phone: str, otp: str) -> bool:
     return True
 
 
+# === JWT Helpers ===
+
 def create_jwt_token(user_id: int, phone: str | None = None, email: str | None = None) -> str:
     """Create a JWT token for the authenticated user."""
+    current_settings = get_settings()
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "phone": phone,
         "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(hours=settings.JWT_EXPIRY_HOURS),
-        "iat": datetime.now(timezone.utc),
+        "exp": now + timedelta(hours=current_settings.JWT_EXPIRY_HOURS),
+        "iat": now,
     }
-    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(payload, current_settings.JWT_SECRET, algorithm=current_settings.JWT_ALGORITHM)
 
 
-def decode_jwt_token(token: str) -> dict | None:
+def decode_jwt_token(token: str) -> dict[str, Any] | None:
     """Decode and validate a JWT token. Returns payload or None."""
+    current_settings = get_settings()
     try:
-        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            current_settings.JWT_SECRET,
+            algorithms=[current_settings.JWT_ALGORITHM],
+        )
         return payload
     except jwt.ExpiredSignatureError:
         logger.warning("JWT token expired")
         return None
-    except jwt.InvalidTokenError as e:
-        logger.warning(f"Invalid JWT token: {e}")
+    except jwt.InvalidTokenError as exc:
+        logger.warning(f"Invalid JWT token: {exc}")
         return None
+
+
+# === User Repository ===
+
+async def _find_user_by_identity(
+    db: AsyncSession,
+    email: str | None,
+    phone: str | None,
+) -> User | None:
+    """Lookup an existing user by email first, falling back to phone."""
+    if email:
+        result = await db.execute(select(User).where(User.email == email))
+        user = result.scalar_one_or_none()
+        if user:
+            return user
+    if phone:
+        result = await db.execute(select(User).where(User.phone == phone))
+        return result.scalar_one_or_none()
+    return None
 
 
 async def get_or_create_user(
@@ -118,16 +169,9 @@ async def get_or_create_user(
     avatar_url: str | None = None,
 ) -> User:
     """Find existing user by email or phone or create a new one."""
-    user = None
-    if email:
-        result = await db.execute(select(User).where(User.email == email))
-        user = result.scalar_one_or_none()
-    if not user and phone:
-        result = await db.execute(select(User).where(User.phone == phone))
-        user = result.scalar_one_or_none()
+    user = await _find_user_by_identity(db, email=email, phone=phone)
 
     if user:
-        # Update last login and missing details
         user.last_login = datetime.now(timezone.utc)
         if name and not user.name:
             user.name = name
@@ -138,58 +182,40 @@ async def get_or_create_user(
         await db.commit()
         await db.refresh(user)
         logger.info(f"Existing user logged in: {user.email or user.phone} (id={user.id})")
-    else:
-        # Create new user
-        user = User(email=email, phone=phone, name=name, avatar_url=avatar_url)
-        db.add(user)
-        await db.flush()
+        return user
 
-        user_settings = UserSettings(
-            user_id=user.id,
-            calorie_goal=2000,
-            protein_goal=150,
-            carbs_goal=200,
-            fat_goal=65,
-            goal_type="fat_loss",
-            diet_type="veg",
-            budget_tier="moderate",
-            activity_level="moderate",
-        )
-        db.add(user_settings)
-        await db.commit()
-        await db.refresh(user)
-        logger.info(f"New user created: {user.email or user.phone} (id={user.id}) with default settings")
+    user = User(email=email, phone=phone, name=name, avatar_url=avatar_url)
+    db.add(user)
+    await db.flush()
 
+    db.add(UserSettings(user_id=user.id, **_DEFAULT_USER_SETTINGS))
+    await db.commit()
+    await db.refresh(user)
+    logger.info(f"New user created: {user.email or user.phone} (id={user.id}) with default settings")
     return user
 
 
-async def verify_firebase_id_token(firebase_token: str) -> dict:
-    """
-    Cryptographically verify Firebase ID token (Google SSO, Email/Pass, or Phone).
-    Uses firebase-admin SDK if service account is available, or Google's official public
-    JWKS keys with PyJWT to verify RS256 signature, expiry, audience, and issuer.
-    """
-    project_id = settings.FIREBASE_PROJECT_ID
-    if not project_id:
-        raise ValueError("FIREBASE_PROJECT_ID is not configured in backend settings")
+# === Firebase Token Verification ===
 
-    # 1. If Firebase Admin SDK is configured with service account, use it
-    if _init_firebase_admin_if_possible():
-        try:
-            decoded = await asyncio.to_thread(fb_admin_auth.verify_id_token, firebase_token)
-            return {
-                "email": decoded.get("email"),
-                "phone_number": decoded.get("phone_number"),
-                "name": decoded.get("name"),
-                "picture": decoded.get("picture"),
-                "uid": decoded.get("uid") or decoded.get("sub"),
-                "claims": decoded,
-            }
-        except Exception as e:
-            logger.error(f"Firebase Admin token verification failed: {e}")
-            raise ValueError(f"Invalid or expired Firebase ID token: {e}")
+async def _verify_firebase_admin_token(firebase_token: str) -> dict[str, Any]:
+    """Verify a Firebase ID token using the configured Firebase Admin SDK."""
+    try:
+        decoded = await asyncio.to_thread(fb_admin_auth.verify_id_token, firebase_token)
+        return {
+            "email": decoded.get("email"),
+            "phone_number": decoded.get("phone_number"),
+            "name": decoded.get("name"),
+            "picture": decoded.get("picture"),
+            "uid": decoded.get("uid") or decoded.get("sub"),
+            "claims": decoded,
+        }
+    except (FirebaseError, ValueError) as exc:
+        logger.error(f"Firebase Admin token verification failed: {exc}")
+        raise ValueError(f"Invalid or expired Firebase ID token: {exc}") from exc
 
-    # 2. Standard verification using Google's public JWKS endpoint (Zero service account JSON needed)
+
+async def _verify_firebase_jwks_token(firebase_token: str, project_id: str) -> dict[str, Any]:
+    """Verify a Firebase ID token using Google's public JWKS keys and PyJWT."""
     try:
         signing_key = await asyncio.to_thread(_jwks_client.get_signing_key_from_jwt, firebase_token)
         expected_issuer = f"https://securetoken.google.com/{project_id}"
@@ -226,12 +252,51 @@ async def verify_firebase_id_token(firebase_token: str) -> dict:
             "uid": uid,
             "claims": decoded,
         }
-    except jwt.ExpiredSignatureError:
+    except jwt.ExpiredSignatureError as exc:
         logger.warning("Firebase ID token has expired")
-        raise ValueError("Firebase token has expired. Please sign in again.")
-    except jwt.InvalidTokenError as e:
-        logger.warning(f"Invalid Firebase token cryptographic signature or claims: {e}")
-        raise ValueError(f"Invalid Firebase ID token: {e}")
-    except Exception as e:
-        logger.error(f"Unexpected error verifying Firebase token: {e}")
-        raise ValueError(f"Failed to verify Firebase token: {e}")
+        raise ValueError("Firebase token has expired. Please sign in again.") from exc
+    except jwt.InvalidTokenError as exc:
+        logger.warning(f"Invalid Firebase token cryptographic signature or claims: {exc}")
+        raise ValueError(f"Invalid Firebase ID token: {exc}") from exc
+    except (jwt.PyJWTError, OSError, TimeoutError) as exc:
+        logger.error(f"Unexpected error verifying Firebase token: {exc}")
+        raise ValueError(f"Failed to verify Firebase token: {exc}") from exc
+
+
+async def verify_firebase_id_token(firebase_token: str) -> dict[str, Any]:
+    """
+    Cryptographically verify Firebase ID token (Google SSO, Email/Pass, or Phone).
+    Uses firebase-admin SDK if service account is available, or Google's official public
+    JWKS keys with PyJWT to verify RS256 signature, expiry, audience, and issuer.
+    """
+    project_id = get_settings().FIREBASE_PROJECT_ID
+    if not project_id:
+        raise ValueError("FIREBASE_PROJECT_ID is not configured in backend settings")
+
+    if _init_firebase_admin_if_possible():
+        return await _verify_firebase_admin_token(firebase_token)
+
+    return await _verify_firebase_jwks_token(firebase_token, project_id)
+
+
+# === Account Deletion Helpers ===
+
+async def delete_revenuecat_subscriber_best_effort(
+    user_id: int,
+    api_key: str | None = None,
+) -> None:
+    """Best-effort deletion of a user's subscriber profile from RevenueCat."""
+    rc_api_key = (
+        api_key if api_key is not None else get_settings().REVENUECAT_SECRET_API_KEY or ""
+    ).strip()
+    if not rc_api_key:
+        return
+
+    try:
+        async with httpx.AsyncClient(timeout=_REVENUECAT_DELETE_TIMEOUT_SECONDS) as client:
+            await client.delete(
+                f"{_REVENUECAT_SUBSCRIBERS_URL}/{user_id}",
+                headers={"Authorization": f"Bearer {rc_api_key}"},
+            )
+    except (httpx.HTTPError, OSError) as exc:
+        logger.warning("Best-effort RevenueCat subscriber deletion failed for user #%s: %s", user_id, exc)

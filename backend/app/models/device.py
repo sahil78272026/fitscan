@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
 from app.database import Base
+
+# === Device Models ===
 
 
 class UserDevice(Base):
@@ -16,7 +19,8 @@ class UserDevice(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
+    # --- Relationships ---
     user = relationship("User", back_populates="devices")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<UserDevice(id={self.id}, user_id={self.user_id}, platform={self.platform}, is_active={self.is_active})>"

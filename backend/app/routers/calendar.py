@@ -1,20 +1,22 @@
-import logging
 import calendar as py_calendar
+import logging
 from datetime import date
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
-from app.models.meal import Meal
-from app.schemas.calendar import CalendarMonthResponse, CalendarDayResponse
 from app.middleware.auth import get_current_user
+from app.models.meal import Meal
+from app.models.user import User
+from app.schemas.calendar import CalendarDayResponse, CalendarMonthResponse
 
 logger = logging.getLogger("corecontrol.routers.calendar")
 
 router = APIRouter(prefix="/api/calendar", tags=["Calendar"])
 
+
+# === Routes ===
 
 @router.get("/month", response_model=CalendarMonthResponse)
 async def get_calendar_month(
@@ -22,7 +24,7 @@ async def get_calendar_month(
     month: int = Query(..., ge=1, le=12),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> CalendarMonthResponse:
     """Get calendar data for a month — which days have meals and their calorie totals."""
     start_date = date(year, month, 1)
     last_day = py_calendar.monthrange(year, month)[1]

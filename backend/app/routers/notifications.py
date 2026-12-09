@@ -1,29 +1,33 @@
 import logging
 from datetime import date
-from typing import Optional
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
-from app.models.device import UserDevice
 from app.middleware.auth import get_current_user
+from app.models.user import User
 from app.schemas.notification import (
     DeviceTokenRegister,
     DeviceTokenResponse,
-    NotificationPreferencesUpdate,
-    NotificationPreferencesResponse,
-    TestNotificationRequest,
-    TestNotificationResponse,
     DispatchRemindersRequest,
     DispatchRemindersResponse,
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdate,
+    TestNotificationRequest,
+    TestNotificationResponse,
 )
 from app.services.notification_service import NotificationService
+
+# === Router Setup ===
 
 logger = logging.getLogger("corecontrol.routers.notifications")
 
 router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
+
+
+# === Routes ===
 
 
 @router.post("/devices", response_model=DeviceTokenResponse, status_code=status.HTTP_200_OK)
@@ -31,7 +35,7 @@ async def register_device(
     payload: DeviceTokenRegister,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> DeviceTokenResponse:
     """Register or reactivate an Expo push device token for the authenticated user."""
     device = await NotificationService.register_or_update_device(
         db=db,
@@ -53,7 +57,7 @@ async def deactivate_device(
     push_token: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Deactivate an Expo push token for the authenticated user."""
     deactivated = await NotificationService.deactivate_device(
         db=db,
@@ -72,7 +76,7 @@ async def deactivate_device(
 async def get_preferences(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> NotificationPreferencesResponse:
     """Get notification preferences and customizable meal reminder times."""
     prefs = await NotificationService.get_notification_preferences(db=db, user_id=current_user.id)
     return NotificationPreferencesResponse(**prefs)
@@ -83,7 +87,7 @@ async def update_preferences(
     payload: NotificationPreferencesUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> NotificationPreferencesResponse:
     """Update notification preferences and customizable reminder times."""
     updates = payload.model_dump(exclude_unset=True)
     prefs = await NotificationService.update_notification_preferences(
@@ -96,20 +100,12 @@ async def update_preferences(
 
 @router.post("/test-dispatch", response_model=TestNotificationResponse)
 async def test_dispatch(
-    payload: Optional[TestNotificationRequest] = None,
+    payload: TestNotificationRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> TestNotificationResponse:
     """Send an immediate test push notification to all active devices of the current user."""
-    devices_result = await db.execute(
-        select(UserDevice).where(
-            UserDevice.user_id == current_user.id,
-            UserDevice.is_active == 1,
-        )
-    )
-    devices = devices_result.scalars().all()
-    tokens = [d.push_token for d in devices]
-
+    tokens = await NotificationService.get_active_tokens_for_user(db, current_user.id)
     if not tokens:
         return TestNotificationResponse(
             success=True,
@@ -138,11 +134,11 @@ async def test_dispatch(
 
 @router.post("/dispatch-reminders", response_model=DispatchRemindersResponse)
 async def dispatch_reminders(
-    payload: Optional[DispatchRemindersRequest] = None,
+    payload: DispatchRemindersRequest | None = None,
     db: AsyncSession = Depends(get_db),
-):
-    """
-    Trigger scheduled reminder dispatch for meal and streak reminders.
+) -> DispatchRemindersResponse:
+    """Trigger scheduled reminder dispatch for meal and streak reminders.
+
     Optionally filter by target_time (e.g. '13:30') or target_date ('YYYY-MM-DD').
     """
     target_time_str = payload.target_time if payload else None

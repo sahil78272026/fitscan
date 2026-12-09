@@ -1,7 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-const ENTITLEMENT_ID = 'pro';
+const ENTITLEMENT_ID = 'corecontrol_pro';
 
 let cachedPurchasesModule = undefined;
 let configuredKey = null;
@@ -93,8 +93,12 @@ export function extractEntitlementSummary(customerInfo) {
     isActive: Boolean(ent),
     productId: ent?.productIdentifier || null,
     willRenew: ent ? ent.willRenew !== false : false,
+    originalPurchaseDate: ent?.originalPurchaseDate || customerInfo?.originalPurchaseDate || null,
+    latestPurchaseDate: ent?.latestPurchaseDate || null,
     expirationDate: ent?.expirationDate || null,
     managementURL: customerInfo?.managementURL || null,
+    isSandbox: Boolean(ent?.isSandbox),
+    store: ent?.store || null,
   };
 }
 

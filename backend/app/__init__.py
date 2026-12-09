@@ -1,1 +1,1 @@
-# CoreControl Backend
+"""CoreControl Backend application package."""

@@ -2,23 +2,29 @@ import logging
 from datetime import date, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.middleware.auth import get_current_user, require_active_subscription
 from app.models.user import User
 from app.models.weight import WeightLog
 from app.services.meal_service import get_or_create_settings
-from app.middleware.auth import get_current_user, require_active_subscription
 
 logger = logging.getLogger("corecontrol.routers.weight")
 
 router = APIRouter(prefix="/api/weight", tags=["Weight Tracking"])
 
 
+# === Constants & Schemas ===
+
+MIN_WEIGHT_KG = 25.0
+MAX_WEIGHT_KG = 300.0
+
+
 class WeightLogPayload(BaseModel):
-    weight_kg: float = Field(..., ge=25.0, le=300.0, description="Weight in kilograms (25–300 kg)")
+    weight_kg: float = Field(..., ge=MIN_WEIGHT_KG, le=MAX_WEIGHT_KG, description="Weight in kilograms (25–300 kg)")
     logged_date: Optional[date] = Field(None, description="Date for weight entry (default: today)")
 
 
@@ -37,22 +43,38 @@ class WeightHistoryResponse(BaseModel):
     net_change_kg: Optional[float] = None
 
 
+# === Helpers ===
+
+def _is_valid_weight(weight: Optional[float]) -> bool:
+    return weight is not None and MIN_WEIGHT_KG <= weight <= MAX_WEIGHT_KG
+
+
+async def _sync_settings_weight(db: AsyncSession, user_id: int, weight_kg: float) -> None:
+    """Keep user_settings current weight (and initial baseline weight) synchronized."""
+    settings = await get_or_create_settings(db, user_id)
+    if settings.start_weight_kg is None and _is_valid_weight(settings.weight_kg):
+        settings.start_weight_kg = settings.weight_kg
+    settings.weight_kg = weight_kg
+
+
+# === Routes ===
+
 @router.post("", response_model=WeightLogResponse)
 async def log_weight(
     payload: WeightLogPayload,
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> WeightLog:
     """Log or update body weight for a given date (validated to 25–300 kg)."""
-    if payload.weight_kg < 25.0 or payload.weight_kg > 300.0:
+    if not _is_valid_weight(payload.weight_kg):
         raise HTTPException(
             status_code=422,
             detail="Weight must be between 25 and 300 kg.",
         )
 
     target_date = payload.logged_date or date.today()
+    rounded_weight = round(payload.weight_kg, 2)
 
-    # Check if entry already exists for this date
     result = await db.execute(
         select(WeightLog).where(
             WeightLog.user_id == current_user.id,
@@ -62,25 +84,19 @@ async def log_weight(
     weight_entry = result.scalar_one_or_none()
 
     if weight_entry:
-        weight_entry.weight_kg = round(payload.weight_kg, 2)
+        weight_entry.weight_kg = rounded_weight
     else:
         weight_entry = WeightLog(
             user_id=current_user.id,
-            weight_kg=round(payload.weight_kg, 2),
+            weight_kg=rounded_weight,
             logged_date=target_date,
         )
         db.add(weight_entry)
 
-    # Sync latest weight with user_settings
-    settings = await get_or_create_settings(db, current_user.id)
-    if settings.start_weight_kg is None and settings.weight_kg is not None:
-        if 25.0 <= settings.weight_kg <= 300.0:
-            settings.start_weight_kg = settings.weight_kg
-    settings.weight_kg = round(payload.weight_kg, 2)
-
+    await _sync_settings_weight(db, current_user.id, rounded_weight)
     await db.commit()
     await db.refresh(weight_entry)
-    logger.info(f"Logged weight {weight_entry.weight_kg}kg for user #{current_user.id} on {target_date}")
+    logger.info("Logged weight %skg for user #%s on %s", weight_entry.weight_kg, current_user.id, target_date)
     return weight_entry
 
 
@@ -89,57 +105,47 @@ async def get_weight_history(
     days: int = Query(30, ge=7, le=365, description="Days of history to fetch"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> WeightHistoryResponse:
     """Get weight history for chart rendering, ignoring any out-of-range (<25 or >300 kg) values."""
     settings = await get_or_create_settings(db, current_user.id)
+    valid_weight_filter = (
+        WeightLog.user_id == current_user.id,
+        WeightLog.weight_kg >= MIN_WEIGHT_KG,
+        WeightLog.weight_kg <= MAX_WEIGHT_KG,
+    )
 
-    # 1. Fetch earliest valid weight log ever recorded for this user (25–300 kg)
     earliest_res = await db.execute(
         select(WeightLog)
-        .where(
-            WeightLog.user_id == current_user.id,
-            WeightLog.weight_kg >= 25.0,
-            WeightLog.weight_kg <= 300.0,
-        )
+        .where(*valid_weight_filter)
         .order_by(WeightLog.logged_date.asc(), WeightLog.id.asc())
         .limit(1)
     )
     first_log = earliest_res.scalar_one_or_none()
 
-    # 2. Fetch latest valid weight log recorded for this user (current_weight, 25–300 kg)
     latest_res = await db.execute(
         select(WeightLog)
-        .where(
-            WeightLog.user_id == current_user.id,
-            WeightLog.weight_kg >= 25.0,
-            WeightLog.weight_kg <= 300.0,
-        )
+        .where(*valid_weight_filter)
         .order_by(WeightLog.logged_date.desc(), WeightLog.id.desc())
         .limit(1)
     )
     latest_log = latest_res.scalar_one_or_none()
 
-    # Prioritize onboarding starting weight baseline (if valid), falling back to earliest log or current settings
-    start_weight = settings.start_weight_kg if (settings.start_weight_kg and 25.0 <= settings.start_weight_kg <= 300.0) else None
+    settings_weight = settings.weight_kg if _is_valid_weight(settings.weight_kg) else None
+    start_weight = settings.start_weight_kg if _is_valid_weight(settings.start_weight_kg) else None
     if start_weight is None:
-        start_weight = first_log.weight_kg if first_log else (settings.weight_kg if (settings.weight_kg and 25.0 <= settings.weight_kg <= 300.0) else None)
+        start_weight = first_log.weight_kg if first_log else settings_weight
 
-    current_weight = latest_log.weight_kg if latest_log else (settings.weight_kg if (settings.weight_kg and 25.0 <= settings.weight_kg <= 300.0) else None)
+    current_weight = latest_log.weight_kg if latest_log else settings_weight
+    net_change_kg = (
+        round(current_weight - start_weight, 2)
+        if start_weight is not None and current_weight is not None
+        else None
+    )
 
-    net_change_kg = None
-    if start_weight is not None and current_weight is not None:
-        net_change_kg = round(current_weight - start_weight, 2)
-
-    # 3. Fetch timeframe logs for line chart, filtering out-of-range weights (<25 or >300 kg)
     start_date = date.today() - timedelta(days=days)
     result = await db.execute(
         select(WeightLog)
-        .where(
-            WeightLog.user_id == current_user.id,
-            WeightLog.logged_date >= start_date,
-            WeightLog.weight_kg >= 25.0,
-            WeightLog.weight_kg <= 300.0,
-        )
+        .where(*valid_weight_filter, WeightLog.logged_date >= start_date)
         .order_by(WeightLog.logged_date.asc())
     )
     logs = list(result.scalars().all())
@@ -157,7 +163,7 @@ async def delete_weight_log(
     log_id: int,
     current_user: User = Depends(require_active_subscription),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, str]:
     """Delete a specific weight entry."""
     result = await db.execute(
         select(WeightLog).where(

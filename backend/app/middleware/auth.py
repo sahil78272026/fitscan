@@ -1,19 +1,68 @@
 import logging
+from typing import Any
+
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user import User
 from app.models.settings import UserSettings
+from app.models.user import User
 from app.services.auth_service import decode_jwt_token
-from app.services.subscription_service import get_subscription_status
 from app.services.meal_service import get_or_create_settings
+from app.services.subscription_service import get_subscription_status
+
+# === Constants & Security Setup ===
 
 logger = logging.getLogger("corecontrol.auth_middleware")
 
 security = HTTPBearer()
+
+_TRIAL_EXPIRED_MESSAGE = (
+    "Your 7-day free trial has expired. Please subscribe or redeem a coupon "
+    "to continue using meal scanning, logging, and AI meal plans."
+)
+
+
+# === Helpers ===
+
+
+def _build_trial_expired_detail(sub: dict[str, Any]) -> dict[str, Any]:
+    """Build structured HTTP 402 payload when a user's trial/subscription is inactive."""
+    trial_ends_at = sub["trial_ends_at"]
+    trial_ended_at_str = (
+        trial_ends_at.isoformat()
+        if hasattr(trial_ends_at, "isoformat")
+        else str(trial_ends_at)
+    )
+    return {
+        "code": "TRIAL_EXPIRED",
+        "message": _TRIAL_EXPIRED_MESSAGE,
+        "trial_ended_at": trial_ended_at_str,
+        "trial_days_remaining": 0,
+        "subscription_status": "trial_expired",
+    }
+
+
+async def _load_user_settings(db: AsyncSession, user_id: int) -> UserSettings | None:
+    """Best-effort fetch or initialization of user settings for subscription checks."""
+    try:
+        res = await db.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+        settings = res.scalar_one_or_none()
+        if not settings:
+            try:
+                settings = await get_or_create_settings(db, user_id)
+            except SQLAlchemyError as exc:
+                logger.debug(f"Could not create default settings for subscription check: {exc}")
+        return settings
+    except SQLAlchemyError as exc:
+        logger.debug(f"Could not load settings for subscription check: {exc}")
+        return None
+
+
+# === Auth Dependencies ===
 
 
 async def get_current_user(
@@ -52,36 +101,14 @@ async def require_active_subscription(
 
     If trial has expired and user has no active subscription, raises HTTP 402 Payment Required.
     """
-    settings = None
     user_id = getattr(current_user, "id", None)
-    if user_id is not None:
-        try:
-            res = await db.execute(select(UserSettings).where(UserSettings.user_id == user_id))
-            settings = res.scalar_one_or_none()
-            if not settings:
-                try:
-                    settings = await get_or_create_settings(db, user_id)
-                except Exception:
-                    pass
-        except Exception as e:
-            logger.debug(f"Could not load settings for subscription check: {e}")
+    settings = await _load_user_settings(db, user_id) if user_id is not None else None
 
     sub = get_subscription_status(current_user, settings)
     if not sub["can_access_premium"]:
-        trial_ended_at_str = (
-            sub["trial_ends_at"].isoformat()
-            if hasattr(sub["trial_ends_at"], "isoformat")
-            else str(sub["trial_ends_at"])
-        )
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail={
-                "code": "TRIAL_EXPIRED",
-                "message": "Your 7-day free trial has expired. Please subscribe or redeem a coupon to continue using meal scanning, logging, and AI meal plans.",
-                "trial_ended_at": trial_ended_at_str,
-                "trial_days_remaining": 0,
-                "subscription_status": "trial_expired",
-            },
+            detail=_build_trial_expired_detail(sub),
         )
     return current_user
 

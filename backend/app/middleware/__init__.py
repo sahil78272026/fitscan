@@ -1,1 +1,1 @@
-# Middleware package
+"""Authentication and request middleware package."""

@@ -1,16 +1,29 @@
 import asyncio
 import json
 import logging
-from typing import Any, Optional
+from typing import Any
+
 import httpx
+
 from app.config import get_settings
+
+# === Constants & Client State ===
 
 logger = logging.getLogger("corecontrol.redis")
 
-_client: Optional[httpx.AsyncClient] = None
+_REDIS_TIMEOUT_SECONDS = 3.0
+_REDIS_CONNECT_TIMEOUT_SECONDS = 2.0
+_REDIS_MAX_KEEPALIVE_CONNECTIONS = 20
+_REDIS_MAX_CONNECTIONS = 40
+_CACHE_ERRORS = (httpx.HTTPError, ValueError, TypeError, json.JSONDecodeError)
+
+_client: httpx.AsyncClient | None = None
 
 
-def get_redis_client() -> Optional[httpx.AsyncClient]:
+# === Client Lifecycle ===
+
+
+def get_redis_client() -> httpx.AsyncClient | None:
     """Get or initialize singleton async HTTP client for Upstash Redis REST API."""
     global _client
     settings = get_settings()
@@ -36,15 +49,18 @@ def get_redis_client() -> Optional[httpx.AsyncClient]:
                 "Authorization": f"Bearer {settings.UPSTASH_REDIS_REST_TOKEN}",
                 "Content-Type": "application/json",
             },
-            timeout=httpx.Timeout(3.0, connect=2.0),
-            limits=httpx.Limits(max_keepalive_connections=20, max_connections=40),
+            timeout=httpx.Timeout(_REDIS_TIMEOUT_SECONDS, connect=_REDIS_CONNECT_TIMEOUT_SECONDS),
+            limits=httpx.Limits(
+                max_keepalive_connections=_REDIS_MAX_KEEPALIVE_CONNECTIONS,
+                max_connections=_REDIS_MAX_CONNECTIONS,
+            ),
         )
-        _client._custom_loop = current_loop
+        setattr(_client, "_custom_loop", current_loop)
 
     return _client
 
 
-async def close_redis_client():
+async def close_redis_client() -> None:
     """Gracefully close Redis HTTP client pool on app shutdown."""
     global _client
     if _client and not _client.is_closed:
@@ -52,9 +68,12 @@ async def close_redis_client():
         _client = None
 
 
-async def cache_get(key: str) -> Optional[Any]:
-    """
-    Retrieve and deserialize a JSON/string value from Redis.
+# === Cache Operations ===
+
+
+async def cache_get(key: str) -> Any | None:
+    """Retrieve and deserialize a JSON/string value from Redis.
+
     Fails safely returning None on timeout or error.
     """
     client = get_redis_client()
@@ -63,25 +82,24 @@ async def cache_get(key: str) -> Optional[Any]:
 
     try:
         resp = await client.post("/", json=["GET", key])
-        if resp.status_code == 200:
-            result = resp.json().get("result")
-            if result is None:
-                return None
-            try:
-                return json.loads(result)
-            except (ValueError, TypeError):
-                return result
-        else:
+        if resp.status_code != 200:
             logger.warning(f"Upstash GET {key} failed: status {resp.status_code}")
             return None
-    except Exception as exc:
+        result = resp.json().get("result")
+        if result is None:
+            return None
+        try:
+            return json.loads(result)
+        except (ValueError, TypeError):
+            return result
+    except _CACHE_ERRORS as exc:
         logger.warning(f"Upstash GET exception for {key}: {exc}")
         return None
 
 
-async def cache_set(key: str, value: Any, ex: Optional[int] = None) -> bool:
-    """
-    Serialize and store value in Redis with optional TTL (in seconds).
+async def cache_set(key: str, value: Any, ex: int | None = None) -> bool:
+    """Serialize and store value in Redis with optional TTL (in seconds).
+
     Fails safely returning False on error.
     """
     client = get_redis_client()
@@ -99,15 +117,13 @@ async def cache_set(key: str, value: Any, ex: Optional[int] = None) -> bool:
             return True
         logger.warning(f"Upstash SET {key} failed: status {resp.status_code}")
         return False
-    except Exception as exc:
+    except _CACHE_ERRORS as exc:
         logger.warning(f"Upstash SET exception for {key}: {exc}")
         return False
 
 
 async def cache_delete(*keys: str) -> bool:
-    """
-    Delete one or more keys from Redis.
-    """
+    """Delete one or more keys from Redis."""
     valid_keys = [k for k in keys if k]
     if not valid_keys:
         return True
@@ -117,18 +133,16 @@ async def cache_delete(*keys: str) -> bool:
         return False
 
     try:
-        cmd = ["DEL"] + valid_keys
+        cmd = ["DEL", *valid_keys]
         resp = await client.post("/", json=cmd)
         return resp.status_code == 200
-    except Exception as exc:
+    except _CACHE_ERRORS as exc:
         logger.warning(f"Upstash DEL exception for {keys}: {exc}")
         return False
 
 
 async def cache_delete_pattern(pattern: str) -> bool:
-    """
-    Find and delete all keys matching pattern (e.g. 'user:42:*').
-    """
+    """Find and delete all keys matching pattern (e.g. 'user:42:*')."""
     client = get_redis_client()
     if not client:
         return False
@@ -140,6 +154,6 @@ async def cache_delete_pattern(pattern: str) -> bool:
             if keys and isinstance(keys, list):
                 return await cache_delete(*keys)
         return True
-    except Exception as exc:
+    except _CACHE_ERRORS as exc:
         logger.warning(f"Upstash pattern delete exception for {pattern}: {exc}")
         return False

@@ -3,7 +3,7 @@ from datetime import datetime, date
 from typing import Optional
 
 
-# --- Food Item Schemas ---
+# === Food Item Schemas ===
 
 class FoodItemBase(BaseModel):
     name: str
@@ -20,7 +20,7 @@ class FoodItemResponse(FoodItemBase):
     model_config = ConfigDict(from_attributes=True)
 
 
-# --- Meal Schemas ---
+# === Meal Schemas ===
 
 class MealCreate(BaseModel):
     raw_input: str = Field(..., min_length=1, max_length=500, description="What did you eat? e.g. '2 eggs, 1 toast, black coffee'")
@@ -67,7 +67,7 @@ class MealResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-# --- Daily Summary ---
+# === Daily Summary ===
 
 class RecentFoodItem(BaseModel):
     name: str
@@ -103,7 +103,7 @@ class DailySummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-# --- Meal Recommendations ---
+# === Meal Recommendations ===
 
 class MealRecommendationOption(BaseModel):
     dish_name: str
