@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -8,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -24,6 +25,7 @@ import {
   CloseIcon,
   CheckCircleIcon,
   MoonIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
 } from "@/components/ui/Icons";
 import CalorieRing, { getCalorieTargetStatus } from "@/components/CalorieRing";
@@ -58,6 +60,23 @@ function formatLocalDateKey(d) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function parseValidDateParam(param) {
+  if (!param || typeof param !== "string") return null;
+  const trimmed = param.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const [y, m, d] = trimmed.split("-").map(Number);
+  const parsed = new Date(y, m - 1, d, 12, 0, 0);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== y ||
+    parsed.getMonth() !== m - 1 ||
+    parsed.getDate() !== d
+  ) {
+    return null;
+  }
+  return formatLocalDateKey(parsed);
 }
 
 function subscribeNoop() {
@@ -99,8 +118,9 @@ function AndroidPlayIcon({ size = 20 }) {
   );
 }
 
-export default function HomePage() {
+function HomePageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const { hasAccess, refreshSubscription, requireAccess, handleApiError } =
@@ -109,7 +129,16 @@ export default function HomePage() {
   const todayKey = useSyncExternalStore(subscribeNoop, getClientTodayKey, () => "");
   const clientHour = useSyncExternalStore(subscribeNoop, getClientHourSnapshot, () => 12);
 
+  const rawDateParam = searchParams.get("date");
+  const validatedDateParam = useMemo(
+    () => parseValidDateParam(rawDateParam),
+    [rawDateParam]
+  );
+  const selectedDateStr = validatedDateParam || todayKey;
+  const isToday = !selectedDateStr || selectedDateStr === todayKey;
+
   const [summary, setSummary] = useState(null);
+  const [loadedDate, setLoadedDate] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [userSettings, setUserSettings] = useState(null);
@@ -134,8 +163,9 @@ export default function HomePage() {
   const previewDialogRef = useRef(null);
   const pressedOutsidePreviewRef = useRef(false);
   const hasCheckedOnboardingRef = useRef(false);
-  const isDataLoadingRef = useRef(false);
   const initialLoadedRef = useRef(false);
+  const lastLoadedDateRef = useRef(null);
+  const loadSeqRef = useRef(0);
   const lastUserIdRef = useRef(user?.id);
 
   const mealType = selectedMealType || getInitialMealTypeFromHour(clientHour);
@@ -174,86 +204,109 @@ export default function HomePage() {
     }
   }, [previewImage]);
 
-  const loadData = useCallback(async () => {
-    if (!isAuthenticated || isDataLoadingRef.current) return;
-    isDataLoadingRef.current = true;
-    const dateStr = formatLocalDateKey(new Date());
+  const loadData = useCallback(
+    async (targetDateOverride) => {
+      if (!isAuthenticated) return;
+      const dateStr =
+        parseValidDateParam(targetDateOverride) ||
+        selectedDateStr ||
+        formatLocalDateKey(new Date());
+      const currentTodayKey = formatLocalDateKey(new Date());
+      const targetIsToday = dateStr === currentTodayKey;
+      const seq = ++loadSeqRef.current;
 
-    try {
-      setLoadError(null);
-      const sumData = await getDailySummary(dateStr);
-      setSummary(sumData);
+      try {
+        setLoadError(null);
+        const sumData = await getDailySummary(dateStr);
+        if (seq !== loadSeqRef.current) return;
+        setSummary(sumData);
+        setLoadedDate(dateStr);
 
-      const settingsPromise = getSettings()
-        .then((settings) => {
-          setUserSettings(settings);
-          if (!hasCheckedOnboardingRef.current) {
-            hasCheckedOnboardingRef.current = true;
-            if (!settings?.height_cm || !settings?.weight_kg) {
-              setWizardOpen(true);
-            } else if (!settings?.selected_meal_plan && hasAccess) {
-              setPlanSelectorOpen(true);
-            }
-          }
-          return settings;
-        })
-        .catch(() => null);
-
-      const adherencePromise = getAdherenceStats()
-        .then((stats) => {
-          setAdherenceStats(stats);
-          return stats;
-        })
-        .catch(() => null);
-
-      await Promise.all([settingsPromise, adherencePromise]);
-      setLoading(false);
-
-      const secondary = [
-        getWeightHistory(30)
-          .then(setWeightData)
-          .catch(() => null),
-      ];
-
-      if (hasAccess) {
-        secondary.push(
-          (async () => {
-            try {
-              const dismissed = localStorage.getItem("briefing_dismissed_date");
-              const legacyDismissed = localStorage.getItem(
-                "corecontrol_briefing_dismissed_date"
-              );
-              if (dismissed === dateStr || legacyDismissed === dateStr) {
-                setBriefingDismissed(true);
-                return;
+        const settingsPromise = getSettings()
+          .then((settings) => {
+            if (seq !== loadSeqRef.current) return settings;
+            setUserSettings(settings);
+            if (!hasCheckedOnboardingRef.current) {
+              hasCheckedOnboardingRef.current = true;
+              if (!settings?.height_cm || !settings?.weight_kg) {
+                setWizardOpen(true);
+              } else if (!settings?.selected_meal_plan && hasAccess) {
+                setPlanSelectorOpen(true);
               }
-              const briefingRes = await getMorningBriefing();
-              if (briefingRes && briefingRes.visible && briefingRes.briefing) {
-                setMorningBriefing(briefingRes);
-              }
-            } catch (bErr) {
-              handleApiError(bErr);
             }
-          })()
+            return settings;
+          })
+          .catch(() => null);
+
+        const adherencePromise = getAdherenceStats()
+          .then((stats) => {
+            if (seq !== loadSeqRef.current) return stats;
+            setAdherenceStats(stats);
+            return stats;
+          })
+          .catch(() => null);
+
+        await Promise.all([settingsPromise, adherencePromise]);
+        if (seq !== loadSeqRef.current) return;
+        setLoading(false);
+
+        const secondary = [
+          getWeightHistory(30)
+            .then((w) => {
+              if (seq === loadSeqRef.current) setWeightData(w);
+            })
+            .catch(() => null),
+        ];
+
+        if (targetIsToday && hasAccess) {
+          secondary.push(
+            (async () => {
+              try {
+                const dismissed = localStorage.getItem("briefing_dismissed_date");
+                const legacyDismissed = localStorage.getItem(
+                  "corecontrol_briefing_dismissed_date"
+                );
+                if (dismissed === dateStr || legacyDismissed === dateStr) {
+                  if (seq === loadSeqRef.current) setBriefingDismissed(true);
+                  return;
+                }
+                const briefingRes = await getMorningBriefing();
+                if (
+                  seq === loadSeqRef.current &&
+                  briefingRes &&
+                  briefingRes.visible &&
+                  briefingRes.briefing
+                ) {
+                  setMorningBriefing(briefingRes);
+                }
+              } catch (bErr) {
+                if (seq === loadSeqRef.current) handleApiError(bErr);
+              }
+            })()
+          );
+        }
+
+        await Promise.all(secondary);
+      } catch (err) {
+        if (seq !== loadSeqRef.current) return;
+        handleApiError(err);
+        setLoadError(
+          err?.message ||
+            "Unable to connect to server. Please check your internet connection."
         );
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
-
-      await Promise.all(secondary);
-    } catch (err) {
-      handleApiError(err);
-      setLoadError(
-        err?.message ||
-          "Unable to connect to server. Please check your internet connection."
-      );
-    } finally {
-      setLoading(false);
-      isDataLoadingRef.current = false;
-    }
-  }, [isAuthenticated, hasAccess, handleApiError]);
+    },
+    [isAuthenticated, hasAccess, handleApiError, selectedDateStr]
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
       initialLoadedRef.current = false;
+      lastLoadedDateRef.current = null;
       hasCheckedOnboardingRef.current = false;
       lastUserIdRef.current = null;
       return;
@@ -261,16 +314,21 @@ export default function HomePage() {
     const currentId = user?.id || user?.uid || user?.email || null;
     if (currentId && lastUserIdRef.current !== currentId) {
       initialLoadedRef.current = false;
+      lastLoadedDateRef.current = null;
       hasCheckedOnboardingRef.current = false;
       lastUserIdRef.current = currentId;
     }
   }, [isAuthenticated, user?.id, user?.uid, user?.email]);
 
   useEffect(() => {
-    if (!isAuthenticated || initialLoadedRef.current) return;
+    if (!isAuthenticated || !selectedDateStr) return;
+    if (initialLoadedRef.current && lastLoadedDateRef.current === selectedDateStr) {
+      return;
+    }
     initialLoadedRef.current = true;
-    void loadData();
-  }, [isAuthenticated, loadData]);
+    lastLoadedDateRef.current = selectedDateStr;
+    void loadData(selectedDateStr);
+  }, [isAuthenticated, selectedDateStr, loadData]);
 
   // Active meal plan parsing
   const activePlan = useMemo(() => {
@@ -443,7 +501,7 @@ export default function HomePage() {
         title: "Meal Plan Activated",
         message: `${planOrSettings?.title || "Your custom meal plan"} is now active.`,
       });
-      await loadData();
+      await loadData(selectedDateStr);
     } catch (err) {
       if (
         handleApiError(
@@ -484,11 +542,11 @@ export default function HomePage() {
 
     setSubmitting(true);
     try {
-      const dateStr = formatLocalDateKey(new Date());
+      const dateStr = selectedDateStr || formatLocalDateKey(new Date());
       const created = await logMeal(trimmed, mealType, dateStr);
       setRawInput("");
       triggerConfettiReward();
-      await loadData();
+      await loadData(dateStr);
       showToast({
         type: "success",
         title: "Meal Logged",
@@ -522,10 +580,10 @@ export default function HomePage() {
     const mealTypeLower = (plannedMeal.meal_type || "lunch").toLowerCase();
     try {
       setLoggingPlannedMeal(mealTypeLower);
-      const dateStr = formatLocalDateKey(new Date());
+      const dateStr = selectedDateStr || formatLocalDateKey(new Date());
       await logMeal(plannedMeal.dish_name, mealTypeLower, dateStr);
       triggerConfettiReward();
-      await loadData();
+      await loadData(dateStr);
       showToast({
         type: "success",
         title: "Planned Meal Logged",
@@ -559,7 +617,7 @@ export default function HomePage() {
     }
     try {
       await deleteMeal(mealId);
-      await loadData();
+      await loadData(selectedDateStr);
       showToast("Meal removed from diary.");
     } catch (err) {
       if (
@@ -614,7 +672,7 @@ export default function HomePage() {
       return;
     }
     if (!ensureGoalsConfigured()) return;
-    const dateParam = todayKey || formatLocalDateKey(new Date());
+    const dateParam = selectedDateStr || todayKey || formatLocalDateKey(new Date());
     router.push(`/scan?date=${dateParam}`);
   };
 
@@ -626,17 +684,26 @@ export default function HomePage() {
   const calPercent = calorieTarget.percent;
 
   const dateLabel = useMemo(() => {
-    if (!todayKey) return "Today";
-    const [y, m, d] = todayKey.split("-").map(Number);
+    if (!selectedDateStr) return "Today";
+    const [y, m, d] = selectedDateStr.split("-").map(Number);
     const localDate = new Date(y, m - 1, d, 12, 0, 0);
     return localDate.toLocaleDateString("en-US", {
       weekday: "short",
       month: "short",
       day: "numeric",
     });
-  }, [todayKey]);
+  }, [selectedDateStr]);
 
-  const activityHref = todayKey ? `/activity?date=${todayKey}` : "/activity";
+  const activityHref = selectedDateStr
+    ? `/activity?date=${selectedDateStr}`
+    : "/activity";
+
+  const isMealsLoading =
+    !loadError &&
+    (loading ||
+      (Boolean(selectedDateStr) &&
+        loadedDate !== null &&
+        loadedDate !== selectedDateStr));
 
   if (authLoading || !isAuthenticated) {
     return (
@@ -683,6 +750,19 @@ export default function HomePage() {
       </header>
 
       <div className={styles.scrollContainer}>
+        {/* Historical Date Drilldown Banner */}
+        {!isToday ? (
+          <div className={styles.viewingDateBanner} role="region" aria-label="Selected date">
+            <span className={styles.viewingDateText}>
+              Viewing {dateLabel}
+            </span>
+            <Link href="/" className={styles.backToTodayLink}>
+              <ChevronLeftIcon size={14} color="#FFFFFF" />
+              <span>Back to Today</span>
+            </Link>
+          </div>
+        ) : null}
+
         {/* Connection Error Banner */}
         {loadError ? (
           <div className={styles.errorBannerContainer} role="alert">
@@ -693,7 +773,11 @@ export default function HomePage() {
                 <p className={styles.errorBannerSubtitle}>{loadError}</p>
               </div>
             </div>
-            <button type="button" className={styles.retryButton} onClick={loadData}>
+            <button
+              type="button"
+              className={styles.retryButton}
+              onClick={() => loadData(selectedDateStr)}
+            >
               Tap to Retry
             </button>
           </div>
@@ -897,7 +981,7 @@ export default function HomePage() {
             <span className={styles.fitFooterLeft}>
               <span className={styles.fitStatusDot} />
               <span className={styles.fitFooterHint}>
-                {summary?.meal_count || 0} meals logged today • Tap for detailed analytics
+                {summary?.meal_count || 0} meals logged {isToday ? "today" : `on ${dateLabel}`} • Tap for detailed analytics
               </span>
             </span>
             <ChevronRightIcon size={15} color="var(--color-primary)" />
@@ -905,7 +989,7 @@ export default function HomePage() {
         </section>
 
         {/* Today's Planned Meals Horizontal Carousel */}
-        {activePlan?.meals?.length > 0 ? (
+        {isToday && activePlan?.meals?.length > 0 ? (
           <section className={styles.plannedMealsContainer} aria-label="Today's Planned Meals">
             <div className={styles.plannedHeaderRow}>
               <div className={styles.plannedTitleCol}>
@@ -1055,7 +1139,7 @@ export default function HomePage() {
         ) : null}
 
         {/* Morning Welcome Feedback & Improvements Card */}
-        {morningBriefing && !briefingDismissed ? (
+        {isToday && morningBriefing && !briefingDismissed ? (
           <MorningBriefingCard
             briefingData={morningBriefing}
             onDismiss={() => {
@@ -1073,16 +1157,19 @@ export default function HomePage() {
         ) : null}
 
         {/* Missed Meal Alert Banner */}
-        <MissedMealBanner
-          user={user}
-          userSettings={userSettings}
-          summary={summary}
-          isToday={true}
-          onLogMeal={handleTriggerMealLog}
-        />
+        {isToday ? (
+          <MissedMealBanner
+            user={user}
+            userSettings={userSettings}
+            summary={summary}
+            isToday={isToday}
+            onLogMeal={handleTriggerMealLog}
+          />
+        ) : null}
 
         {/* Quick Log Meal Card */}
-        <Card variant="default" padding="lg" className={styles.quickLogCard}>
+        {isToday ? (
+          <Card variant="default" padding="lg" className={styles.quickLogCard}>
           <form onSubmit={handleLogMeal}>
             <div className={styles.quickLogHeaderRow}>
               <div className={styles.quickLogHeaderLeft}>
@@ -1162,10 +1249,10 @@ export default function HomePage() {
                 const itemMealType = (item.meal_type || mealType).toLowerCase();
                 try {
                   setSubmitting(true);
-                  const dateStr = formatLocalDateKey(new Date());
+                  const dateStr = selectedDateStr || formatLocalDateKey(new Date());
                   const created = await logMeal(item.name, itemMealType, dateStr);
                   triggerConfettiReward();
-                  await loadData();
+                  await loadData(dateStr);
                   showToast({
                     type: "success",
                     title: "Meal Logged",
@@ -1219,6 +1306,7 @@ export default function HomePage() {
             </div>
           </form>
         </Card>
+        ) : null}
 
         {/* Logged Meals List */}
         <section className={styles.card} aria-label="Logged Meals">
@@ -1231,8 +1319,10 @@ export default function HomePage() {
             />
           </div>
 
-          {loading ? (
-            <div className={styles.mealsSkeleton}>Loading today&apos;s meals...</div>
+          {isMealsLoading ? (
+            <div className={styles.mealsSkeleton}>
+              {isToday ? "Loading today's meals..." : `Loading meals for ${dateLabel}...`}
+            </div>
           ) : !summary?.meals?.length ? (
             <div className={styles.emptyBox}>
               <PlateUtensilsIcon size={36} color="var(--color-text-tertiary)" />
@@ -1243,7 +1333,7 @@ export default function HomePage() {
               <MealCard
                 key={m.id}
                 meal={m}
-                isToday={true}
+                isToday={isToday}
                 onDelete={handleDeleteMeal}
                 onPreviewImage={setPreviewImage}
                 onUpdateItemPortion={handleUpdateItemPortion}
@@ -1258,14 +1348,16 @@ export default function HomePage() {
           target="_blank"
           rel="noopener noreferrer"
           className={styles.androidAppCard}
-          aria-label="Get CoreControl for Android — Download on Google Play"
+          aria-label="Get CoreControl for Android — Download on Google Play for a more personalized experience"
         >
           <span className={styles.androidIconWrap}>
             <AndroidPlayIcon size={20} />
           </span>
           <span className={styles.androidTextCol}>
             <span className={styles.androidTitle}>Get CoreControl for Android</span>
-            <span className={styles.androidSubtitle}>Download on Google Play</span>
+            <span className={styles.androidSubtitle}>
+              Download on Google Play for a more personalized experience
+            </span>
           </span>
           <span className={styles.androidActionPill}>
             <span>Get App</span>
@@ -1364,6 +1456,7 @@ export default function HomePage() {
         meal={selectedPlannedMealModal}
         selectedPlan={activePlan}
         userSettings={userSettings}
+        isToday={isToday}
         isAlreadyLogged={isPlannedMealLogged(selectedPlannedMealModal)}
         isLogging={
           loggingPlannedMeal ===
@@ -1373,5 +1466,22 @@ export default function HomePage() {
         onClose={() => setSelectedPlannedMealModal(null)}
       />
     </main>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className={styles.page}>
+          <div className={styles.loaderState}>
+            <div className={styles.loaderSpinner} />
+            <span>Loading CoreControl...</span>
+          </div>
+        </main>
+      }
+    >
+      <HomePageContent />
+    </Suspense>
   );
 }

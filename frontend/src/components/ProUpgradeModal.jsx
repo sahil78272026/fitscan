@@ -547,7 +547,7 @@ export default function ProUpgradeModal({
         : hoursRemaining > 0
           ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Subscribe anytime for uninterrupted Pro access.`
           : effectiveReason ||
-            "Upgrade to CoreControl Pro for unlimited AI meal scanning, Health Coach, and meal planning.";
+            "Upgrade to CoreControl Pro for unlimited AI meal scanning, macro analytics, and meal planning.";
 
   const handleBackdropClick = (e) => {
     if (hardWall || loading) return;
@@ -669,8 +669,8 @@ export default function ProUpgradeModal({
                 <SparkleIcon size={16} color="var(--color-primary)" />
               </div>
               <div className={styles.featureText}>
-                <strong>Instant AI Photo Nutritionist & Coach</strong>
-                <p>High-accuracy plate scanning and personalized AI coaching guidance.</p>
+                <strong>Instant AI Photo Nutritionist</strong>
+                <p>High-accuracy visual scanning for complex plates, mixed dishes, and ingredients.</p>
               </div>
             </div>
 

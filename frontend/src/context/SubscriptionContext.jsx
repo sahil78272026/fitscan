@@ -47,7 +47,6 @@ const SKIP_SUB_FETCH_ROUTES = new Set([
 const HARD_WALL_WORKSPACE_ROUTES = new Set([
   "/",
   "/meal-plan",
-  "/coach",
   "/progress",
   "/scan",
   "/activity",

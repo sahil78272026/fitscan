@@ -585,7 +585,7 @@ export default function ProfilePage() {
                   className={styles.upgradeBtnTrigger}
                   onClick={() =>
                     openPaywall(
-                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights."
+                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, meal planning, and insights."
                     )
                   }
                 >
@@ -920,7 +920,7 @@ export default function ProfilePage() {
                   onClick={() => {
                     setSubscriptionModalOpen(false);
                     openPaywall(
-                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights."
+                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, meal planning, and insights."
                     );
                   }}
                 >

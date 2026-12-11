@@ -250,7 +250,7 @@ function MealDetailContent({
       text += ` ${i + 1}. ${st}\n`;
     });
 
-    text += "\nShared via CoreControl · AI Nutrition Coach\n";
+    text += "\nShared via CoreControl\n";
 
     try {
       if (typeof navigator !== "undefined" && navigator.share) {

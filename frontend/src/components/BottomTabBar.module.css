@@ -19,7 +19,7 @@
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-floating-bar);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   align-items: center;
   padding: 6px 8px;
 }
@@ -61,34 +61,6 @@
   background: var(--color-tab-active-pill, #EDF4E8);
   border-color: var(--color-primary-border);
   box-shadow: 0 1px 4px rgba(46, 107, 52, 0.16);
-}
-
-.coachItem {
-  position: relative;
-}
-
-.coachFloatingBtn {
-  width: 52px;
-  height: 52px;
-  border-radius: 9999px;
-  margin-top: -22px;
-  background: var(--color-primary);
-  border: 3px solid var(--color-surface);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 14px rgba(46, 107, 52, 0.28);
-  transition: transform 0.2s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.coachItem:hover .coachFloatingBtn {
-  transform: translateY(-2px);
-}
-
-.coachFloatingBtnActive {
-  background: var(--color-surface-dark, #1C3D24);
-  border-color: var(--color-primary-light, #EDF4E8);
-  transform: scale(1.06);
 }
 
 .profileAvatar {

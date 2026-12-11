@@ -1,0 +1,1151 @@
+.main {
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  padding-bottom: 56px;
+}
+
+.loaderState {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.loaderSpinner {
+  width: 30px;
+  height: 30px;
+  border: 2.5px solid var(--color-primary-light);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Sticky Subheader: Upgrade Banner + Period Tabs + Date Selector */
+.stickyHeader {
+  position: sticky;
+  top: 56px;
+  z-index: 20;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.stickyInner {
+  max-width: var(--container-max, 560px);
+  margin: 0 auto;
+}
+
+.upgradeBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--color-primary-light);
+  border-bottom: 1px solid var(--color-primary-border);
+  padding: 10px 16px;
+}
+
+.upgradeBannerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.upgradeBannerTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.upgradeBannerSub {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.upgradeBannerBtn {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease;
+}
+
+.upgradeBannerBtn:hover {
+  background: var(--color-primary-hover);
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tabItem {
+  padding: 12px 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tabItem:hover {
+  color: var(--color-text-primary);
+}
+
+.tabItemActive {
+  color: var(--color-primary);
+  font-weight: 700;
+  border-bottom-color: var(--color-primary);
+}
+
+.dateSelectorRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 12px;
+}
+
+.dateNavBtn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dateNavBtn:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+}
+
+.dateCenterInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.dateTitle {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 3px;
+}
+
+.subMetricVal {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* Content Feed */
+.container {
+  max-width: var(--container-max, 560px);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* Error / Retry Card */
+.errorCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--color-danger-subtle);
+  border: 1px solid rgba(217, 93, 78, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.errorCardLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.errorCardText {
+  min-width: 0;
+}
+
+.errorCardTitle {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.errorCardSub {
+  display: block;
+  font-size: 12px;
+  color: var(--color-danger-text);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.retryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.inlineSyncNotice {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+/* 3-Column Stats Banner */
+.statsRow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 14px 12px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.statBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 4px;
+}
+
+.statVal {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.statValPrimary {
+  color: var(--color-primary);
+}
+
+.statValDanger {
+  color: var(--color-danger-text);
+}
+
+.statLbl {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.statDivider {
+  width: 1px;
+  height: 26px;
+  background: var(--color-border);
+}
+
+/* Chart Container */
+.chartContainer {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chartTooltip {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 6px 12px;
+  margin: 0 auto 12px;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.chartTooltipVal {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.hourlyChartWrap {
+  position: relative;
+}
+
+.gridLinesContainer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 124px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.gridLineRow {
+  display: flex;
+  align-items: center;
+}
+
+.gridLabel {
+  width: 36px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-align: right;
+  line-height: 1;
+}
+
+.gridLine {
+  flex: 1;
+  height: 1px;
+  background: var(--color-border-subtle);
+  margin-left: 8px;
+}
+
+.gridLineBase {
+  background: var(--color-border);
+}
+
+.barsArea {
+  position: relative;
+  z-index: 1;
+  height: 124px;
+  margin-left: 44px;
+  margin-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end;
+  gap: 2px;
+  padding-bottom: 2px;
+}
+
+.barCol {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.barTrack {
+  width: 7px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--color-gauge-track);
+  border-radius: 4px;
+  overflow: hidden;
+  transition: background-color 0.15s ease;
+}
+
+.barTrackSelected {
+  background: var(--color-primary-light);
+  box-shadow: 0 0 0 1px var(--color-primary-border);
+}
+
+.barFill {
+  width: 100%;
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+  background: var(--color-primary);
+  transition: height 0.25s var(--ease-out-expo), background-color 0.15s ease;
+}
+
+.barFillSelected {
+  background: var(--color-primary-dark);
+}
+
+.xAxisRow {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  margin-left: 44px;
+  margin-right: 4px;
+  margin-top: 8px;
+}
+
+.xLabelCol {
+  display: flex;
+  justify-content: center;
+}
+
+.xLabel {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+/* Week Chart */
+.weeklyChartArea {
+  min-height: 146px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.weeklyCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.weeklyVal {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  margin-bottom: 4px;
+}
+
+.weeklyTrack {
+  width: 14px;
+  height: 84px;
+  background: var(--color-gauge-track);
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.weeklyFill {
+  width: 100%;
+  border-radius: 6px;
+  background: var(--color-primary);
+  transition: height 0.25s var(--ease-out-expo);
+}
+
+.weeklyFillOver {
+  background: var(--color-danger-text);
+}
+
+.weeklyDayName {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  margin-top: 6px;
+}
+
+.weeklyDayNum {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+/* Month Section */
+.monthSectionContainer {
+  width: 100%;
+}
+
+.monthHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.monthHeaderTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.compactToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.compactToggleBtn:hover {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-border);
+}
+
+.calendarGridWrapper {
+  margin-top: 4px;
+}
+
+.monthlyChartArea {
+  min-height: 146px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.monthlyCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 52px;
+}
+
+.monthlyVal {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  margin-bottom: 4px;
+}
+
+.monthlyTrack {
+  width: 20px;
+  height: 84px;
+  background: var(--color-gauge-track);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.monthlyFill {
+  width: 100%;
+  border-radius: 8px;
+  background: var(--color-primary);
+  transition: height 0.25s var(--ease-out-expo);
+}
+
+.monthlyLabel {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin-top: 8px;
+}
+
+/* All-Day Macro Breakdown */
+.macroBreakdownCard {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.macroCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.macroCardTitle {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.macroCardSubTitle {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+.macroRatioBadge {
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.stackedMacroBar {
+  height: 8px;
+  border-radius: 4px;
+  display: flex;
+  overflow: hidden;
+  background: var(--color-gauge-track);
+  margin-bottom: 14px;
+}
+
+.stackedMacroSegment {
+  height: 100%;
+}
+
+.macroRowsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.macroDetailRow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.macroDetailHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.macroLabelWithIcon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.macroDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.macroDetailName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.macroDetailCalSub {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.macroDetailValues {
+  font-size: 12px;
+}
+
+.macroDetailCurrent {
+  font-weight: 700;
+}
+
+.macroDetailGoal {
+  color: var(--color-text-secondary);
+}
+
+.macroBarTrack {
+  height: 6px;
+  background: var(--color-gauge-track);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.macroBarFill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.25s var(--ease-out-expo);
+}
+
+/* Section Heading & Filter Pills */
+.sectionHeader {
+  margin-bottom: 10px;
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.mealFilterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mealFilterPill {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mealFilterPill:hover {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+}
+
+.mealFilterPillActive {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* Activity / Meal / History Cards */
+.emptyMealBox {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.emptyMealText {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.activityCard {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.activityMealCard {
+  border: 1.5px solid var(--color-primary-border);
+}
+
+.activityCardExpanded {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.activityHistoryCard {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.activityHistoryCard:hover {
+  border-color: var(--color-primary-border);
+  transform: translateY(-1px);
+}
+
+.activityRowFlex {
+  display: flex;
+  align-items: center;
+}
+
+.mealHeaderTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.activityIconBox {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.activityIconText {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.activityMealThumbContainer {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  margin-right: 12px;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.activityMealThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.activityMealThumbBadge {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  background: var(--color-surface-overlay);
+  color: var(--color-text-on-primary);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.activityDetails {
+  flex: 1;
+  min-width: 0;
+}
+
+.activityTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.activityTime {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+}
+
+.activityChevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.activityName {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.activityMeta {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+.activityArrowBox {
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Expanded Meal Details */
+.expandedDetailsContainer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.expandedImageBannerContainer {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  padding: 0;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.expandedImageBanner {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+}
+
+.expandedImageOverlay {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(24, 38, 25, 0.72);
+  color: var(--color-text-on-primary);
+  border-radius: 12px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.expandedMacroRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.expandedMacroPill {
+  background: var(--color-surface-elevated);
+  border-radius: 10px;
+  padding: 7px 8px;
+  text-align: center;
+  border: 1px solid var(--color-border);
+}
+
+.expandedMacroPillProtein {
+  border-color: rgba(217, 93, 78, 0.32);
+  background: var(--color-protein-subtle);
+}
+
+.expandedMacroPillCarbs {
+  border-color: rgba(59, 130, 196, 0.32);
+  background: var(--color-carbs-subtle);
+}
+
+.expandedMacroPillFat {
+  border-color: rgba(223, 160, 53, 0.32);
+  background: var(--color-fat-subtle);
+}
+
+.expandedMacroLabel {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.expandedMacroVal {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.expandedFoodItemsBox {
+  background: var(--color-surface-elevated);
+  border-radius: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+}
+
+.expandedFoodItemsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.expandedFoodItemsTitle {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.expandedFoodItemsCount {
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.expandedFoodItemRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.expandedFoodItemLeft {
+  flex: 1;
+  min-width: 0;
+}
+
+.expandedFoodItemNameRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.expandedFoodItemName {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.expandedFoodItemPortion {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.expandedFoodItemPortionEditable {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.expandedFoodItemPortionEditable:hover {
+  border-color: var(--color-primary);
+}
+
+.expandedFoodItemMacros {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.expandedFoodItemCals {
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.singleItemNote {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.singleItemNoteText {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* Lightbox Photo Dialog */
+.imageDialog {
+  margin: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  padding: 12px;
+  width: min(calc(100vw - 24px), 520px);
+  max-height: 85dvh;
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+
+.imageDialog:not([open]) {
+  display: none;
+}
+
+.imageModalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imageModalClose {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imageModalImg {
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+}

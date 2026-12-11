@@ -21,9 +21,9 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CoachSparkIcon,
   MealsTabIcon,
   SparkleIcon,
+  TargetIcon,
 } from "@/components/ui/Icons";
 import styles from "./page.module.css";
 
@@ -386,21 +386,21 @@ function WelcomeOnboardingContent() {
                   </div>
                   <h1 className={styles.welcomeTitle}>CoreControl</h1>
                   <p className={styles.welcomeSubtitle}>
-                    Personalized nutrition, budget-smart meal plans, and an
-                    account-aware AI Health Coach.
+                    Personalized nutrition, budget-smart meal plans, and daily
+                    macro &amp; streak insights.
                   </p>
                 </div>
 
                 <div className={styles.featureList}>
                   <div className={styles.featureRow}>
                     <div className={styles.featureIconBox}>
-                      <CoachSparkIcon size={18} color="var(--color-primary)" />
+                      <TargetIcon size={18} color="var(--color-primary)" />
                     </div>
                     <div className={styles.featureTextCol}>
-                      <h2 className={styles.featureTitle}>AI Health Coach</h2>
+                      <h2 className={styles.featureTitle}>Smart Macro &amp; Streak Insights</h2>
                       <p className={styles.featureDesc}>
-                        Ask questions about your macros, trends, or log meals in
-                        one tap.
+                        Track daily calories, macro balance, streaks, and weight
+                        trends in one place.
                       </p>
                     </div>
                   </div>
@@ -447,7 +447,7 @@ function WelcomeOnboardingContent() {
                         Get the Android App
                       </div>
                       <div className={styles.playStoreSub}>
-                        Download CoreControl on Google Play
+                        Download on Google Play for a more personalized experience
                       </div>
                     </div>
                     <ChevronRightIcon

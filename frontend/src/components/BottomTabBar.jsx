@@ -6,7 +6,6 @@ import { useAuth } from "@/context/AuthContext";
 import {
   TodayTabIcon,
   MealsTabIcon,
-  CoachTabIcon,
   ProgressTabIcon,
   ProfileTabIcon,
 } from "@/components/ui/Icons";
@@ -25,7 +24,6 @@ const HIDDEN_ROUTES = new Set([
 const TABS = [
   { href: "/", label: "Today", key: "today" },
   { href: "/meal-plan", label: "Meals", key: "meals" },
-  { href: "/coach", label: "Coach", key: "coach", isCenterFab: true },
   { href: "/progress", label: "Progress", key: "progress" },
   { href: "/profile", label: "Profile", key: "profile" },
 ];
@@ -48,32 +46,6 @@ export default function BottomTabBar() {
         {TABS.map((tab) => {
           const isActive =
             tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
-
-          if (tab.isCenterFab) {
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={`${styles.navItem} ${styles.coachItem}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <span
-                  className={`${styles.coachFloatingBtn} ${
-                    isActive ? styles.coachFloatingBtnActive : ""
-                  }`}
-                >
-                  <CoachTabIcon size={23} color="#FFFFFF" />
-                </span>
-                <span
-                  className={`${styles.navLabel} ${
-                    isActive ? styles.navLabelActive : ""
-                  }`}
-                >
-                  {tab.label}
-                </span>
-              </Link>
-            );
-          }
 
           const iconColor = isActive
             ? "var(--color-primary)"
