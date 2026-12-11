@@ -511,7 +511,7 @@ export default function ProUpgradeModal({
                           <input
                             type="text"
                             className={styles.couponInput}
-                            placeholder="Enter promo code (e.g. TESTFREE)"
+                            placeholder="Enter promo code"
                             value={couponCode}
                             onChange={(e) => {
                               redeemAttemptRef.current = null;
@@ -533,19 +533,6 @@ export default function ProUpgradeModal({
                             disabled={!couponCode.trim() || validatingCoupon}
                           >
                             {validatingCoupon ? "Checking..." : "Apply"}
-                          </button>
-                        </div>
-                        <div className={styles.promoQuickRow}>
-                          <button
-                            type="button"
-                            className={styles.promoQuickBtn}
-                            onClick={() => {
-                              setCouponCode("TESTFREE");
-                              handleApplyCoupon("TESTFREE");
-                            }}
-                            disabled={validatingCoupon}
-                          >
-                            Apply Early-Bird Code: TESTFREE
                           </button>
                         </div>
                       </>

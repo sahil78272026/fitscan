@@ -123,7 +123,7 @@ function HomePageContent() {
   const searchParams = useSearchParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { showToast } = useToast();
-  const { hasAccess, refreshSubscription, requireAccess, handleApiError } =
+  const { hasAccess, subResolved, refreshSubscription, requireAccess, handleApiError } =
     useSubscription();
 
   const todayKey = useSyncExternalStore(subscribeNoop, getClientTodayKey, () => "");
@@ -230,7 +230,7 @@ function HomePageContent() {
               hasCheckedOnboardingRef.current = true;
               if (!settings?.height_cm || !settings?.weight_kg) {
                 setWizardOpen(true);
-              } else if (!settings?.selected_meal_plan && hasAccess) {
+              } else if (!settings?.selected_meal_plan) {
                 setPlanSelectorOpen(true);
               }
             }
@@ -1423,7 +1423,7 @@ function HomePageContent() {
       </dialog>
 
       {/* Onboarding Wizard Modal */}
-      {wizardOpen ? (
+      {wizardOpen && subResolved && hasAccess ? (
         <OnboardingWizard
           isOpen={wizardOpen}
           visible={wizardOpen}
@@ -1435,7 +1435,7 @@ function HomePageContent() {
       ) : null}
 
       {/* AI Meal Plan Selector Modal */}
-      {planSelectorOpen ? (
+      {planSelectorOpen && subResolved && hasAccess ? (
         <MealPlanSelector
           isOpen={planSelectorOpen}
           visible={planSelectorOpen}

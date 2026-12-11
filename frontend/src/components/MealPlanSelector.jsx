@@ -595,10 +595,18 @@ export default function MealPlanSelector({
   onBackToWizard,
   onClose,
 }) {
-  const open = Boolean(isOpen && visible);
+  const { hasAccess, subResolved } = useSubscription();
+  const isBlockedByExpiredTrial = Boolean(subResolved && !hasAccess);
+  const open = Boolean(isOpen && visible && !isBlockedByExpiredTrial);
   const [selectingId, setSelectingId] = useState(null);
   const dialogRef = useRef(null);
   const titleId = useId();
+
+  useEffect(() => {
+    if (isBlockedByExpiredTrial && isOpen && visible) {
+      onClose?.();
+    }
+  }, [isBlockedByExpiredTrial, isOpen, visible, onClose]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
