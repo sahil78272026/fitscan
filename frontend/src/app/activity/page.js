@@ -1231,9 +1231,9 @@ function ActivityContent() {
           {!hasAccess ? (
             <div className={styles.upgradeBanner}>
               <div className={styles.upgradeBannerText}>
-                <p className={styles.upgradeBannerTitle}>CoreControl Pro</p>
+                <p className={styles.upgradeBannerTitle}>Continue on the FitScan App</p>
                 <p className={styles.upgradeBannerSub}>
-                  Upgrade to unlock full meal logging and nutrition insights.
+                  Download the Android app to continue or upgrade for full nutrition insights.
                 </p>
               </div>
               <button
@@ -1241,11 +1241,11 @@ function ActivityContent() {
                 className={styles.upgradeBannerBtn}
                 onClick={() =>
                   openUpgradeModal(
-                    "Upgrade to CoreControl Pro to unlock full meal logging and nutrition insights."
+                    "Your 7-day web trial has ended. Download the FitScan app on Google Play to continue or upgrade."
                   )
                 }
               >
-                Upgrade to Pro
+                Get App
               </button>
             </div>
           ) : null}

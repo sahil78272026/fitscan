@@ -15,7 +15,18 @@ import {
   setOnTrialExpiredHandler,
 } from "@/lib/api";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
-import { AlertTriangleIcon, RefreshIcon } from "@/components/ui/Icons";
+import { AlertTriangleIcon, CloseIcon, RefreshIcon } from "@/components/ui/Icons";
+
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.fitscan.wellness";
+
+function getTodayDateKey() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 const PAID_TIERS = new Set([
   "pro",
@@ -143,6 +154,7 @@ export function SubscriptionProvider({ children }) {
   const [subError, setSubError] = useState(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [paywallReason, setPaywallReason] = useState(null);
+  const [dismissedNudgeKey, setDismissedNudgeKey] = useState(null);
 
   const activeUserIdRef = useRef(userId);
   const requestSeqRef = useRef(0);
@@ -150,6 +162,34 @@ export function SubscriptionProvider({ children }) {
 
   useEffect(() => {
     activeUserIdRef.current = userId;
+  }, [userId]);
+
+  const todayDateKey = getTodayDateKey();
+  const nudgeStorageKey = userId ? `fitscan_web_app_nudge_date_${userId}` : null;
+  let nudgeDismissedToday = !userId || typeof window === "undefined";
+  if (!nudgeDismissedToday) {
+    if (dismissedNudgeKey === `${userId}:${todayDateKey}`) {
+      nudgeDismissedToday = true;
+    } else {
+      try {
+        nudgeDismissedToday =
+          localStorage.getItem(nudgeStorageKey) === todayDateKey;
+      } catch {
+        nudgeDismissedToday = false;
+      }
+    }
+  }
+
+  const dismissAppNudgeForToday = useCallback(() => {
+    if (!userId) return;
+    const today = getTodayDateKey();
+    setDismissedNudgeKey(`${userId}:${today}`);
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(`fitscan_web_app_nudge_date_${userId}`, today);
+    } catch {
+      // Ignore storage failures
+    }
   }, [userId]);
 
   const subResolved = Boolean(canFetch && resolvedUserId === userId);
@@ -256,7 +296,8 @@ export function SubscriptionProvider({ children }) {
     const unsubscribe = setOnTrialExpiredHandler((event) => {
       if (!activeUserIdRef.current) return;
       setPaywallReason(
-        event?.error?.message || "Your 7-day free trial has ended. Upgrade to continue."
+        event?.error?.message ||
+          "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
       );
       setShowUpgradeModal(true);
       void refreshSubscription({ force: true });
@@ -309,7 +350,8 @@ export function SubscriptionProvider({ children }) {
         return true;
       }
       openUpgradeModal(
-        reason || "Your 7-day free trial has ended. Upgrade to continue."
+        reason ||
+          "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
       );
       return false;
     },
@@ -322,7 +364,7 @@ export function SubscriptionProvider({ children }) {
         openUpgradeModal(
           reason ||
             err?.message ||
-            "Your 7-day free trial has ended. Upgrade to continue."
+            "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
         );
         void refreshSubscription({ force: true });
         return true;
@@ -407,6 +449,17 @@ export function SubscriptionProvider({ children }) {
     ]
   );
 
+  const showTrialAppNudge = Boolean(
+    canFetch &&
+      isWorkspaceRoute &&
+      subResolved &&
+      !subError &&
+      isTrialActive &&
+      !isPro &&
+      !hardWallActive &&
+      !nudgeDismissedToday
+  );
+
   return (
     <SubscriptionContext.Provider value={contextValue}>
       {canFetch && subError && isWorkspaceRoute ? (
@@ -458,6 +511,81 @@ export function SubscriptionProvider({ children }) {
               <RefreshIcon size={13} color="var(--color-primary)" />
               <span>Retry</span>
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {showTrialAppNudge ? (
+        <div
+          role="region"
+          aria-label="Download the FitScan Android app"
+          style={{
+            background: "var(--color-primary-light, #EDF4E8)",
+            borderBottom: "1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22))",
+            padding: "10px 16px",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: "560px",
+              margin: "0 auto",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "var(--color-text-primary)",
+                lineHeight: 1.35,
+              }}
+            >
+              {daysRemaining <= 1
+                ? "Final day of your web trial — download the FitScan app for a more personalized experience."
+                : `${daysRemaining} days left in your trial — get the FitScan app on Google Play for a more personalized experience.`}
+            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+              <a
+                href={PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "6px 12px",
+                  borderRadius: "9999px",
+                  background: "var(--color-primary)",
+                  color: "var(--color-text-on-primary)",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  textDecoration: "none",
+                }}
+              >
+                Get App
+              </a>
+              <button
+                type="button"
+                onClick={dismissAppNudgeForToday}
+                aria-label="Dismiss app download reminder for today"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "9999px",
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface)",
+                  color: "var(--color-text-secondary)",
+                  cursor: "pointer",
+                }}
+              >
+                <CloseIcon size={14} />
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

@@ -3,16 +3,8 @@
 import { useState, useCallback, useRef, useEffect, useId } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import {
-  validateCoupon,
-  redeemCoupon,
-  getPricingPlans,
-  createPaymentOrder,
-  verifyPaymentSignature,
-  deleteAccount,
-} from "@/lib/api";
+import { validateCoupon, redeemCoupon, deleteAccount } from "@/lib/api";
 import { auth, deleteUser } from "@/lib/firebase";
-import { loadRazorpayScript } from "@/lib/razorpay";
 import SafeActionModal from "@/components/SafeActionModal";
 import {
   CrownIcon,
@@ -29,10 +21,8 @@ import {
 } from "@/components/ui/Icons";
 import styles from "./ProUpgradeModal.module.css";
 
-const PLAN_PRICES = {
-  annual: 999,
-  monthly: 149,
-};
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.fitscan.wellness";
 
 function generateIdempotencyKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -66,14 +56,12 @@ export default function ProUpgradeModal({
   onSuccess,
   onSignOut,
   onDeleteAccount,
-  showDirectCheckout: _showDirectCheckout = false,
 }) {
   const open = Boolean(isOpen ?? visible);
   const router = useRouter();
   const { user: authUser, token, login, logout } = useAuth();
   const effectiveUser = userProp || authUser;
 
-  const [billingCycle, setBillingCycle] = useState("annual");
   const [promoExpanded, setPromoExpanded] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -82,7 +70,6 @@ export default function ProUpgradeModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successNotice, setSuccessNotice] = useState(null);
-  const [backendPlans, setBackendPlans] = useState({});
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
@@ -90,15 +77,11 @@ export default function ProUpgradeModal({
   const titleId = useId();
   const applyCouponInFlightRef = useRef(false);
   const redeemInFlightRef = useRef(false);
-  const paymentInFlightRef = useRef(false);
-  const verifyInFlightRef = useRef(false);
   const deleteAccountInFlightRef = useRef(false);
   const completedRef = useRef(false);
   const closeTimerRef = useRef(null);
   const isMountedRef = useRef(true);
   const redeemAttemptRef = useRef(null);
-  const orderAttemptRef = useRef(null);
-  const verifyAttemptRef = useRef(null);
 
   const isPro = ["pro", "premium", "lifetime"].includes(
     (currentTier || "free").toLowerCase()
@@ -114,16 +97,8 @@ export default function ProUpgradeModal({
   const effectiveReason = paywallReason || reason || null;
   const effectiveEmail = (effectiveUser?.email || auth?.currentUser?.email || "").trim();
 
-  const basePrice =
-    backendPlans[billingCycle]?.amount_rupees ?? PLAN_PRICES[billingCycle] ?? 999;
-  const annualAmount = backendPlans.annual?.amount_rupees ?? PLAN_PRICES.annual;
-  const monthlyAmount = backendPlans.monthly?.amount_rupees ?? PLAN_PRICES.monthly;
-  const planId = billingCycle === "annual" ? "pro_annual" : "pro_monthly";
-
   const discountPercent = appliedCoupon?.discount_percentage || 0;
   const isHundredPercent = discountPercent === 100;
-  const discountAmount = Math.round(basePrice * (discountPercent / 100));
-  const payableAmount = isHundredPercent ? 0 : Math.max(0, basePrice - discountAmount);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -138,42 +113,16 @@ export default function ProUpgradeModal({
 
   useEffect(() => {
     redeemAttemptRef.current = null;
-    orderAttemptRef.current = null;
     if (!open) {
       if (closeTimerRef.current) {
         clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
-      verifyAttemptRef.current = null;
       applyCouponInFlightRef.current = false;
       redeemInFlightRef.current = false;
-      paymentInFlightRef.current = false;
-      verifyInFlightRef.current = false;
       completedRef.current = false;
     }
-  }, [open, planId, appliedCoupon?.code]);
-
-  // Fetch dynamic pricing plans when modal opens
-  useEffect(() => {
-    if (!open || isPro) return undefined;
-    let active = true;
-    getPricingPlans()
-      .then((res) => {
-        if (!active || !Array.isArray(res?.plans)) return;
-        const mapped = {};
-        for (const p of res.plans) {
-          if (p?.id === "pro_annual" || p?.id === "annual") mapped.annual = p;
-          else if (p?.id === "pro_monthly" || p?.id === "monthly") mapped.monthly = p;
-        }
-        setBackendPlans(mapped);
-      })
-      .catch(() => {
-        // Static fallback prices remain active
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, isPro]);
+  }, [open, appliedCoupon?.code]);
 
   // Manage native <dialog> top-layer presentation
   useEffect(() => {
@@ -194,29 +143,23 @@ export default function ProUpgradeModal({
   }, [open, deleteAccountModalOpen]);
 
   const handleClose = useCallback(() => {
-    if (hardWall) return;
+    if (hardWall || loading) return;
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
     redeemAttemptRef.current = null;
-    orderAttemptRef.current = null;
-    verifyAttemptRef.current = null;
     applyCouponInFlightRef.current = false;
     redeemInFlightRef.current = false;
-    paymentInFlightRef.current = false;
-    verifyInFlightRef.current = false;
     completedRef.current = false;
     onClose?.();
-  }, [hardWall, onClose]);
+  }, [hardWall, loading, onClose]);
 
   const handleApplyCoupon = useCallback(
     async (overrideCode = null) => {
       if (
         applyCouponInFlightRef.current ||
         redeemInFlightRef.current ||
-        paymentInFlightRef.current ||
-        verifyInFlightRef.current ||
         completedRef.current
       ) {
         return;
@@ -233,18 +176,17 @@ export default function ProUpgradeModal({
       setValidatingCoupon(true);
       setCouponError(null);
       try {
-        const result = await validateCoupon(cleanCode, billingCycle);
+        const result = await validateCoupon(cleanCode, "annual");
         if (!isMountedRef.current) return;
         if (result?.valid || result?.is_valid) {
           redeemAttemptRef.current = null;
-          orderAttemptRef.current = null;
           setAppliedCoupon(result);
           setCouponCode(cleanCode);
           setPromoExpanded(true);
           setError(null);
         } else {
           setAppliedCoupon(null);
-          setCouponError(result?.message || "This promo code is not valid for this plan.");
+          setCouponError(result?.message || "This promo code is not valid.");
         }
       } catch (err) {
         if (!isMountedRef.current) return;
@@ -257,15 +199,12 @@ export default function ProUpgradeModal({
         }
       }
     },
-    [couponCode, billingCycle]
+    [couponCode]
   );
 
   const handleRemoveCoupon = useCallback(() => {
-    if (redeemInFlightRef.current || paymentInFlightRef.current || verifyInFlightRef.current) {
-      return;
-    }
+    if (redeemInFlightRef.current) return;
     redeemAttemptRef.current = null;
-    orderAttemptRef.current = null;
     setAppliedCoupon(null);
     setCouponCode("");
     setCouponError(null);
@@ -273,17 +212,17 @@ export default function ProUpgradeModal({
 
   const handleRedeemFreeAccess = useCallback(async () => {
     if (!appliedCoupon || !isHundredPercent) return;
-    if (redeemInFlightRef.current || paymentInFlightRef.current || completedRef.current) return;
+    if (redeemInFlightRef.current || completedRef.current) return;
 
     redeemInFlightRef.current = true;
     setLoading(true);
     setError(null);
     const idempotencyKey = getOrCreateAttemptKey(
       redeemAttemptRef,
-      `${planId}:${appliedCoupon.code}`
+      `pro_annual:${appliedCoupon.code}`
     );
     try {
-      const redeemResult = await redeemCoupon(appliedCoupon.code, billingCycle, idempotencyKey);
+      const redeemResult = await redeemCoupon(appliedCoupon.code, "annual", idempotencyKey);
       if (!isMountedRef.current) return;
       completedRef.current = true;
       redeemAttemptRef.current = null;
@@ -320,161 +259,8 @@ export default function ProUpgradeModal({
   }, [
     appliedCoupon,
     isHundredPercent,
-    planId,
-    billingCycle,
     token,
     effectiveUser,
-    login,
-    onSuccess,
-    hardWall,
-    onClose,
-  ]);
-
-  const handleRazorpayPayment = useCallback(async () => {
-    if (
-      paymentInFlightRef.current ||
-      verifyInFlightRef.current ||
-      redeemInFlightRef.current ||
-      completedRef.current
-    ) {
-      return;
-    }
-
-    paymentInFlightRef.current = true;
-    setLoading(true);
-    setError(null);
-    const orderScope = `${planId}:${appliedCoupon?.code || ""}`;
-    const orderIdempotencyKey = getOrCreateAttemptKey(orderAttemptRef, orderScope);
-
-    try {
-      const scriptLoaded = await loadRazorpayScript();
-      if (!scriptLoaded) {
-        throw new Error(
-          "Unable to connect to payment checkout. Please check your internet connection."
-        );
-      }
-
-      const order = await createPaymentOrder(
-        planId,
-        appliedCoupon?.code || null,
-        orderIdempotencyKey
-      );
-
-      const keyId = order.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      const options = {
-        key: keyId,
-        amount: order.amount,
-        currency: order.currency || "INR",
-        name: "FitScan CoreControl",
-        description: `${billingCycle === "annual" ? "Annual" : "Monthly"} Pro Subscription`,
-        order_id: order.razorpay_order_id,
-        prefill: {
-          name: effectiveUser?.name || "",
-          email: effectiveUser?.email || "",
-          contact: effectiveUser?.phone || "",
-        },
-        theme: {
-          color: "#2E6B34",
-        },
-        handler: async function (response) {
-          if (verifyInFlightRef.current || completedRef.current) return;
-          verifyInFlightRef.current = true;
-          const verifyScope = `${response.razorpay_order_id || ""}:${response.razorpay_payment_id || ""}`;
-          const verifyIdempotencyKey = getOrCreateAttemptKey(verifyAttemptRef, verifyScope);
-          try {
-            if (isMountedRef.current) setLoading(true);
-            const verifyRes = await verifyPaymentSignature(
-              {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              },
-              verifyIdempotencyKey
-            );
-            if (!isMountedRef.current) return;
-
-            if (verifyRes?.success) {
-              completedRef.current = true;
-              orderAttemptRef.current = null;
-              verifyAttemptRef.current = null;
-              if (token && effectiveUser) {
-                login({
-                  token,
-                  user: {
-                    ...effectiveUser,
-                    subscription_tier: "pro",
-                    is_subscription_active: true,
-                  },
-                });
-              }
-              setSuccessNotice("Payment verified! CoreControl Pro activated.");
-              if (onSuccess) await onSuccess(verifyRes);
-              if (!hardWall) {
-                if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-                closeTimerRef.current = setTimeout(() => {
-                  closeTimerRef.current = null;
-                  if (isMountedRef.current) {
-                    onClose?.();
-                  }
-                }, 1100);
-              }
-            } else {
-              setError("Payment verification failed. Please contact support.");
-            }
-          } catch (verifyErr) {
-            if (verifyErr?.status === 409) {
-              verifyAttemptRef.current = null;
-            }
-            if (isMountedRef.current) {
-              setError(verifyErr?.message || "Payment verification failed.");
-            }
-          } finally {
-            verifyInFlightRef.current = false;
-            paymentInFlightRef.current = false;
-            if (isMountedRef.current) setLoading(false);
-          }
-        },
-        modal: {
-          ondismiss: function () {
-            if (verifyInFlightRef.current) return;
-            paymentInFlightRef.current = false;
-            if (!completedRef.current) {
-              orderAttemptRef.current = null;
-              verifyAttemptRef.current = null;
-            }
-            if (isMountedRef.current) setLoading(false);
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", function (failResponse) {
-        if (verifyInFlightRef.current) return;
-        paymentInFlightRef.current = false;
-        orderAttemptRef.current = null;
-        verifyAttemptRef.current = null;
-        if (isMountedRef.current) {
-          setError(failResponse.error?.description || "Payment failed. Please try again.");
-          setLoading(false);
-        }
-      });
-      rzp.open();
-    } catch (err) {
-      if (err?.status === 409) {
-        orderAttemptRef.current = null;
-      }
-      paymentInFlightRef.current = false;
-      if (isMountedRef.current) {
-        setError(err?.message || "Failed to initialize payment.");
-        setLoading(false);
-      }
-    }
-  }, [
-    planId,
-    appliedCoupon,
-    billingCycle,
-    effectiveUser,
-    token,
     login,
     onSuccess,
     hardWall,
@@ -541,16 +327,16 @@ export default function ProUpgradeModal({
     ? "Your membership gives you full AI intelligence and unlimited operations."
     : hardWall
       ? effectiveReason ||
-        "Your 7-day free trial has ended. Upgrade to CoreControl Pro to continue."
+        "Your 7-day web trial has ended. Download the FitScan app on Google Play to continue or upgrade."
       : daysRemaining > 0
-        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining. Subscribe anytime for uninterrupted Pro access.`
+        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining. Download the FitScan app for a more personalized experience.`
         : hoursRemaining > 0
-          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Subscribe anytime for uninterrupted Pro access.`
+          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Download the FitScan app for a more personalized experience.`
           : effectiveReason ||
-            "Upgrade to CoreControl Pro for unlimited AI meal scanning, macro analytics, and meal planning.";
+            "Download the FitScan app on Google Play to continue or upgrade for a more personalized experience.";
 
   const handleBackdropClick = (e) => {
-    if (hardWall || loading) return;
+    if (hardWall || loading || deletingAccount) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const rect = dialog.getBoundingClientRect();
@@ -571,7 +357,7 @@ export default function ProUpgradeModal({
         className={`${styles.dialog} ${hardWall ? styles.dialogHardWall : ""}`}
         aria-labelledby={titleId}
         onCancel={(e) => {
-          if (hardWall || loading) {
+          if (hardWall || loading || deletingAccount) {
             e.preventDefault();
             return;
           }
@@ -585,7 +371,7 @@ export default function ProUpgradeModal({
               type="button"
               className={styles.closeBtn}
               onClick={handleClose}
-              aria-label="Close upgrade modal"
+              aria-label="Close app download modal"
             >
               <CloseIcon size={16} />
             </button>
@@ -613,8 +399,8 @@ export default function ProUpgradeModal({
               {isPro
                 ? "CoreControl Pro Active"
                 : hardWall
-                  ? "Continue with CoreControl Pro"
-                  : "Unlock CoreControl Pro"}
+                  ? "Continue on the FitScan App"
+                  : "Get the FitScan Android App"}
             </h1>
             <p className={styles.subtitle}>{trialSubtitle}</p>
           </div>
@@ -623,8 +409,8 @@ export default function ProUpgradeModal({
             <div className={styles.suspendedBanner} role="alert">
               <strong>Subscription On Hold — Payment Issue</strong>
               <p>
-                Your subscription is currently paused due to a billing issue. Complete checkout or
-                update your payment method to restore Pro access.
+                Your subscription is currently paused due to a billing issue. Open the FitScan
+                Android app on Google Play to update your payment method and restore access.
               </p>
             </div>
           ) : null}
@@ -680,153 +466,96 @@ export default function ProUpgradeModal({
               </div>
               <div className={styles.featureText}>
                 <strong>Streak Protection & Full History</strong>
-                <p>Permanent calendar logs, PDF meal plan exports, and automated grocery lists.</p>
+                <p>Permanent calendar logs, daily reminders, and Health Connect sync on Android.</p>
               </div>
             </div>
           </div>
 
           {!isPro ? (
             <>
-              <div className={styles.plansSection} role="radiogroup" aria-label="Subscription plans">
-                <p className={styles.plansSectionLabel}>Choose Your Plan</p>
-
+              <div className={styles.promoWrapper}>
                 <button
                   type="button"
-                  role="radio"
-                  aria-checked={billingCycle === "annual"}
-                  className={`${styles.planCard} ${
-                    billingCycle === "annual" ? styles.planCardSelected : ""
-                  }`}
-                  onClick={() => setBillingCycle("annual")}
+                  className={styles.promoToggleBtn}
+                  onClick={() => setPromoExpanded((prev) => !prev)}
                 >
-                  <div className={styles.planCardTopRow}>
-                    <div className={styles.planTitleRow}>
-                      <span className={styles.planName}>Annual Pro</span>
-                      <span className={styles.bestValueBadge}>BEST VALUE</span>
-                    </div>
-                    <span
-                      className={`${styles.radioOuter} ${
-                        billingCycle === "annual" ? styles.radioOuterSelected : ""
-                      }`}
-                    >
-                      {billingCycle === "annual" ? <span className={styles.radioInner} /> : null}
-                    </span>
-                  </div>
-                  <div className={styles.planPrice}>₹{annualAmount} / year</div>
-                  <div className={styles.planSubtext}>
-                    Only ₹{Math.round(annualAmount / 12)}/month. Billed annually.
-                  </div>
+                  <TagIcon size={14} color="var(--color-primary)" />
+                  <span>{promoExpanded ? "Hide promo code" : "Have a promo code?"}</span>
                 </button>
 
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={billingCycle === "monthly"}
-                  className={`${styles.planCard} ${
-                    billingCycle === "monthly" ? styles.planCardSelected : ""
-                  }`}
-                  onClick={() => setBillingCycle("monthly")}
-                >
-                  <div className={styles.planCardTopRow}>
-                    <div className={styles.planTitleRow}>
-                      <span className={styles.planName}>Monthly Pro</span>
-                    </div>
-                    <span
-                      className={`${styles.radioOuter} ${
-                        billingCycle === "monthly" ? styles.radioOuterSelected : ""
-                      }`}
-                    >
-                      {billingCycle === "monthly" ? <span className={styles.radioInner} /> : null}
-                    </span>
-                  </div>
-                  <div className={styles.planPrice}>₹{monthlyAmount} / month</div>
-                  <div className={styles.planSubtext}>Flexible monthly billing.</div>
-                </button>
-
-                <div className={styles.promoWrapper}>
-                  <button
-                    type="button"
-                    className={styles.promoToggleBtn}
-                    onClick={() => setPromoExpanded((prev) => !prev)}
-                  >
-                    <TagIcon size={14} color="var(--color-primary)" />
-                    <span>{promoExpanded ? "Hide promo code" : "Have a promo code?"}</span>
-                  </button>
-
-                  {promoExpanded ? (
-                    <div className={styles.couponSection}>
-                      {appliedCoupon ? (
-                        <div className={styles.appliedCouponRow}>
-                          <span className={styles.appliedPill}>
-                            <CheckIcon size={14} color="var(--color-primary)" />
-                            <span>
-                              {appliedCoupon.code} (
-                              {appliedCoupon.discount_percentage === 100
-                                ? "100% OFF — Free Pro Access"
-                                : `${appliedCoupon.discount_percentage}% OFF`}
-                              )
-                            </span>
+                {promoExpanded ? (
+                  <div className={styles.couponSection}>
+                    {appliedCoupon ? (
+                      <div className={styles.appliedCouponRow}>
+                        <span className={styles.appliedPill}>
+                          <CheckIcon size={14} color="var(--color-primary)" />
+                          <span>
+                            {appliedCoupon.code} (
+                            {isHundredPercent
+                              ? "100% OFF — Free Pro Access"
+                              : `${discountPercent}% OFF in Android app`}
+                            )
                           </span>
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.removeCouponBtn}
+                          onClick={handleRemoveCoupon}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className={styles.couponInputRow}>
+                          <input
+                            type="text"
+                            className={styles.couponInput}
+                            placeholder="Enter promo code (e.g. TESTFREE)"
+                            value={couponCode}
+                            onChange={(e) => {
+                              redeemAttemptRef.current = null;
+                              setCouponCode(e.target.value.toUpperCase());
+                              setCouponError(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleApplyCoupon();
+                              }
+                            }}
+                            disabled={validatingCoupon}
+                          />
                           <button
                             type="button"
-                            className={styles.removeCouponBtn}
-                            onClick={handleRemoveCoupon}
+                            className={styles.applyCouponBtn}
+                            onClick={() => handleApplyCoupon()}
+                            disabled={!couponCode.trim() || validatingCoupon}
                           >
-                            Remove
+                            {validatingCoupon ? "Checking..." : "Apply"}
                           </button>
                         </div>
-                      ) : (
-                        <>
-                          <div className={styles.couponInputRow}>
-                            <input
-                              type="text"
-                              className={styles.couponInput}
-                              placeholder="Enter promo code (e.g. TESTFREE)"
-                              value={couponCode}
-                              onChange={(e) => {
-                                redeemAttemptRef.current = null;
-                                setCouponCode(e.target.value.toUpperCase());
-                                setCouponError(null);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleApplyCoupon();
-                                }
-                              }}
-                              disabled={validatingCoupon}
-                            />
-                            <button
-                              type="button"
-                              className={styles.applyCouponBtn}
-                              onClick={() => handleApplyCoupon()}
-                              disabled={!couponCode.trim() || validatingCoupon}
-                            >
-                              {validatingCoupon ? "Checking..." : "Apply"}
-                            </button>
-                          </div>
-                          <div className={styles.promoQuickRow}>
-                            <button
-                              type="button"
-                              className={styles.promoQuickBtn}
-                              onClick={() => {
-                                setCouponCode("TESTFREE");
-                                handleApplyCoupon("TESTFREE");
-                              }}
-                              disabled={validatingCoupon}
-                            >
-                              Apply Early-Bird Code: TESTFREE
-                            </button>
-                          </div>
-                        </>
-                      )}
+                        <div className={styles.promoQuickRow}>
+                          <button
+                            type="button"
+                            className={styles.promoQuickBtn}
+                            onClick={() => {
+                              setCouponCode("TESTFREE");
+                              handleApplyCoupon("TESTFREE");
+                            }}
+                            disabled={validatingCoupon}
+                          >
+                            Apply Early-Bird Code: TESTFREE
+                          </button>
+                        </div>
+                      </>
+                    )}
 
-                      {couponError ? (
-                        <p className={styles.couponError}>{couponError}</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
+                    {couponError ? (
+                      <p className={styles.couponError}>{couponError}</p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               <div className={styles.actionSection}>
@@ -840,23 +569,23 @@ export default function ProUpgradeModal({
                     {loading ? "Activating Pro..." : "Activate Promo Access (Free)"}
                   </button>
                 ) : (
-                  <button
-                    type="button"
+                  <a
+                    href={PLAY_STORE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className={styles.upgradeBtn}
-                    onClick={handleRazorpayPayment}
-                    disabled={loading}
                   >
-                    {loading
-                      ? "Opening Checkout..."
-                      : appliedCoupon
-                        ? `Upgrade to Pro — ₹${payableAmount} (${discountPercent}% OFF)`
-                        : `Upgrade to Pro — ₹${payableAmount}`}
-                  </button>
+                    Download on Google Play
+                  </a>
                 )}
 
                 <p className={styles.guaranteeNote}>
                   <LockIcon size={13} color="var(--color-text-tertiary)" />
-                  <span>Secured checkout • Instant Pro activation & unlimited AI features</span>
+                  <span>
+                    {appliedCoupon && !isHundredPercent
+                      ? `Apply ${appliedCoupon.code} (${discountPercent}% OFF) when upgrading in the Android app.`
+                      : "Sign in with the same account in the Android app to continue or upgrade."}
+                  </span>
                 </p>
               </div>
             </>

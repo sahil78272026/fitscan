@@ -144,6 +144,8 @@ export async function fetchRevenueCatPackages() {
       pkg,
       productId: prod.identifier || null,
       priceString: prod.priceString || null,
+      price: typeof prod.price === 'number' ? prod.price : null,
+      currencyCode: prod.currencyCode || null,
       title: prod.title || null,
       description: prod.description || null,
     };

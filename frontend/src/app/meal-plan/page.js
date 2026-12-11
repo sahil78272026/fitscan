@@ -507,7 +507,7 @@ export default function MealPlanPage() {
             <div className={styles.upgradeBannerText}>
               <p className={styles.upgradeBannerTitle}>CoreControl Pro Required</p>
               <p className={styles.upgradeBannerSub}>
-                Subscribe to customize meal slots, log planned meals, and export PDF plans.
+                Subscribe in the FitScan app to customize meal slots, log planned meals, and export PDF plans.
               </p>
             </div>
             <button
@@ -515,11 +515,11 @@ export default function MealPlanPage() {
               className={styles.upgradeBannerBtn}
               onClick={() =>
                 openUpgradeModal(
-                  "Upgrade to CoreControl Pro to customize meal slots and log meals."
+                  "Download the FitScan app on Google Play to customize meal slots, log meals, or upgrade."
                 )
               }
             >
-              Upgrade
+              Get App
             </button>
           </div>
         ) : null}

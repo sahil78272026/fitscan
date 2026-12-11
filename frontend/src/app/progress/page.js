@@ -279,11 +279,11 @@ export default function ProgressPage() {
               className={styles.upgradeBannerBtn}
               onClick={() =>
                 openUpgradeModal(
-                  "Upgrade to CoreControl Pro to log weight entries."
+                  "Download the FitScan app on Google Play to log weight entries or upgrade."
                 )
               }
             >
-              Upgrade
+              Get App
             </button>
           </div>
         ) : null}

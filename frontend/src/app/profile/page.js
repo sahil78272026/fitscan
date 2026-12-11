@@ -585,11 +585,11 @@ export default function ProfilePage() {
                   className={styles.upgradeBtnTrigger}
                   onClick={() =>
                     openPaywall(
-                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, meal planning, and insights."
+                      "Download the FitScan app on Google Play for a more personalized experience."
                     )
                   }
                 >
-                  <span>Upgrade</span>
+                  <span>Get App</span>
                   <ChevronRightIcon size={12} color="#FFFFFF" />
                 </button>
               </div>
@@ -920,11 +920,11 @@ export default function ProfilePage() {
                   onClick={() => {
                     setSubscriptionModalOpen(false);
                     openPaywall(
-                      "Upgrade to CoreControl Pro for unlimited AI meal scanning, meal planning, and insights."
+                      "Download the FitScan app on Google Play to continue or upgrade."
                     );
                   }}
                 >
-                  Upgrade to Pro
+                  Download FitScan App
                 </Button>
               ) : null}
 

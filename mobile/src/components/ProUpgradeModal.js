@@ -148,9 +148,25 @@ function RefreshIcon({ size = 18, color = colors.primary || '#2E6B34' }) {
 }
 
 const PLAN_PRICES = {
-  annual: 999,
-  monthly: 149,
+  annual: 1199,
+  monthly: 299,
 };
+
+function formatCurrencyWhole(amount, currencyCode = 'INR') {
+  const rounded = Math.round(Number(amount) || 0);
+  if (!currencyCode || currencyCode === 'INR') {
+    return `₹${rounded.toLocaleString('en-IN')}`;
+  }
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: currencyCode,
+      maximumFractionDigits: 0,
+    }).format(rounded);
+  } catch {
+    return `${currencyCode} ${rounded}`;
+  }
+}
 
 export default function ProUpgradeModal({
   visible,
@@ -333,12 +349,16 @@ export default function ProUpgradeModal({
           mapped[PLAY_SUBSCRIPTION_SKUS.annual] = {
             pkg: packages.annual.pkg,
             displayPrice: packages.annual.priceString,
+            price: packages.annual.price,
+            currencyCode: packages.annual.currencyCode,
           };
         }
         if (packages?.monthly) {
           mapped[PLAY_SUBSCRIPTION_SKUS.monthly] = {
             pkg: packages.monthly.pkg,
             displayPrice: packages.monthly.priceString,
+            price: packages.monthly.price,
+            currencyCode: packages.monthly.currencyCode,
           };
         }
         setPlayProducts(mapped);
@@ -564,20 +584,30 @@ export default function ProUpgradeModal({
 
   if (!visible) return null;
 
-  // Base price for selected plan
-  const basePrice =
-    backendPlans[billingCycle]?.amount_rupees ?? PLAN_PRICES[billingCycle] ?? 999;
-
   const annualProduct = playProducts[PLAY_SUBSCRIPTION_SKUS.annual] || null;
   const monthlyProduct = playProducts[PLAY_SUBSCRIPTION_SKUS.monthly] || null;
 
-  const annualFallbackAmount = backendPlans.annual?.amount_rupees ?? PLAN_PRICES.annual;
-  const monthlyFallbackAmount = backendPlans.monthly?.amount_rupees ?? PLAN_PRICES.monthly;
+  const annualAmount = annualProduct?.price ?? PLAN_PRICES.annual;
+  const monthlyAmount = monthlyProduct?.price ?? PLAN_PRICES.monthly;
+  const currencyCode =
+    annualProduct?.currencyCode || monthlyProduct?.currencyCode || 'INR';
+
+  // Base price for selected plan
+  const basePrice = billingCycle === 'annual' ? annualAmount : monthlyAmount;
 
   const annualPriceLabel =
-    annualProduct?.displayPrice || `Rs. ${annualFallbackAmount} / year`;
+    annualProduct?.displayPrice || `${formatCurrencyWhole(PLAN_PRICES.annual)} / year`;
   const monthlyPriceLabel =
-    monthlyProduct?.displayPrice || `Rs. ${monthlyFallbackAmount} / month`;
+    monthlyProduct?.displayPrice || `${formatCurrencyWhole(PLAN_PRICES.monthly)} / month`;
+
+  const monthlyPerDay = Math.max(1, Math.round(monthlyAmount / 30));
+  const annualPerMonth = Math.max(1, Math.round(annualAmount / 12));
+  const annualAtMonthlyCost = Math.round(monthlyAmount * 12);
+  const annualSavingsAmount = Math.max(0, annualAtMonthlyCost - annualAmount);
+  const annualDiscountPct =
+    annualAtMonthlyCost > 0
+      ? Math.round((annualSavingsAmount / annualAtMonthlyCost) * 100)
+      : 0;
 
   // Compute final payable amount after coupon
   let finalAmount = basePrice;
@@ -1027,7 +1057,9 @@ export default function ProUpgradeModal({
                         <View style={styles.planTitleRow}>
                           <Text style={styles.planName}>Annual Pro</Text>
                           <View style={styles.bestValueBadge}>
-                            <Text style={styles.bestValueBadgeText}>BEST VALUE</Text>
+                            <Text style={styles.bestValueBadgeText}>
+                              {annualDiscountPct > 0 ? `SAVE ${annualDiscountPct}%` : 'BEST VALUE'}
+                            </Text>
                           </View>
                         </View>
                         <View
@@ -1041,9 +1073,23 @@ export default function ProUpgradeModal({
                           )}
                         </View>
                       </View>
-                      <Text style={styles.planPrice}>{annualPriceLabel}</Text>
+                      <View style={styles.planPriceRow}>
+                        <Text style={styles.planPrice}>{annualPriceLabel}</Text>
+                        {annualSavingsAmount > 0 && (
+                          <Text style={styles.planComparePrice}>
+                            {formatCurrencyWhole(annualAtMonthlyCost, currencyCode)}/yr
+                          </Text>
+                        )}
+                      </View>
                       <Text style={styles.planSubtext}>
-                        Billed annually via Google Play. Cancel anytime.
+                        Only {formatCurrencyWhole(annualPerMonth, currencyCode)}/month
+                        {annualSavingsAmount > 0
+                          ? ` · Save ${formatCurrencyWhole(annualSavingsAmount, currencyCode)} vs monthly`
+                          : ''}
+                        . Billed annually via Google Play.
+                      </Text>
+                      <Text style={styles.habitPositioningText}>
+                        Building a habit goes a long way.
                       </Text>
                       {renderOfferBadge(annualProduct)}
                     </TouchableOpacity>
@@ -1076,7 +1122,7 @@ export default function ProUpgradeModal({
                       </View>
                       <Text style={styles.planPrice}>{monthlyPriceLabel}</Text>
                       <Text style={styles.planSubtext}>
-                        Flexible monthly billing via Google Play.
+                        Only ~{formatCurrencyWhole(monthlyPerDay, currencyCode)}/day · Flexible monthly billing via Google Play.
                       </Text>
                       {renderOfferBadge(monthlyProduct)}
                     </TouchableOpacity>
@@ -1621,15 +1667,34 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: colors.primary || '#2E6B34',
   },
+  planPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    marginBottom: 2,
+  },
   planPrice: {
     fontSize: 18,
     fontWeight: '800',
     color: colors.primary || '#2E6B34',
     marginBottom: 2,
   },
+  planComparePrice: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted || '#8B9A8B',
+    textDecorationLine: 'line-through',
+  },
   planSubtext: {
     fontSize: 12,
     color: colors.textSecondary || '#667766',
+    lineHeight: 17,
+  },
+  habitPositioningText: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary || '#2E6B34',
   },
   offerBadge: {
     alignSelf: 'flex-start',
