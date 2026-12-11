@@ -1,129 +1,202 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  ACTIVITIES,
+  BUDGETS,
+  DIETS,
+  GOALS,
+  calculateNutritionPlan,
+  calculateStepWeight,
+  clampWeight,
+  convertCmToFtIn,
+  convertWeightUnit,
+  sanitizeWeightInput,
+} from "@/lib/nutritionCalc";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+} from "@/components/ui/Icons";
 import styles from "./OnboardingWizard.module.css";
 
-const GOALS = [
-  { id: "fat_loss", label: "Fat Loss & Conditioning", desc: "Burn body fat while preserving lean muscle mass", tag: "20% Deficit • High Protein" },
-  { id: "muscle_building", label: "Muscle Building & Hypertrophy", desc: "Build lean muscle mass with surplus protein", tag: "12% Surplus • High Protein" },
-  { id: "weight_loss", label: "Steady Weight Loss", desc: "Consistent caloric deficit for sustainable scale reduction", tag: "15% Deficit • Moderate Protein" },
-  { id: "muscle_maintain", label: "Maintenance & Athletic Tone", desc: "Maintain current weight and optimize energy", tag: "Energy Balance" },
-];
+const getGoalName = (id) =>
+  GOALS.find((item) => item.id === id)?.label.split("&")[0].trim() || "Goal";
+const getDietName = (id) =>
+  DIETS.find((item) => item.id === id)?.label || "Diet";
+const getBudgetName = (id) =>
+  BUDGETS.find((item) => item.id === id)?.label.split(" ")[0] || "Budget";
 
-const DIETS = [
-  { id: "veg", label: "Vegetarian", desc: "Plant foods, lentils, dairy & legumes" },
-  { id: "non_veg", label: "Non-Vegetarian", desc: "Chicken, fish, eggs & dairy" },
-  { id: "eggetarian", label: "Eggetarian", desc: "Vegetarian plus eggs" },
-  { id: "vegan", label: "Vegan", desc: "100% plant-based, no dairy or eggs" },
-];
+function OnboardingWizardBody({
+  effectiveInitial,
+  handleSave,
+  handleClose,
+  titleId,
+}) {
+  const initialWeight = effectiveInitial?.weight_kg
+    ? Number(effectiveInitial.weight_kg)
+    : 70;
 
-const BUDGETS = [
-  { id: "low_budget", label: "Pocket Friendly", desc: "Budget staples: Chana, Rajma, Eggs, Rice & Seasonal Veggies", cost: "₹100–140/day" },
-  { id: "moderate", label: "Balanced Moderate", desc: "Everyday variety: Paneer, Oats, Milk, Tofu, Local Chicken", cost: "₹180–250/day" },
-  { id: "flexible", label: "Performance & Gourmet", desc: "High protein & gourmet: Whey, Fish, Nuts, Avocados", cost: "₹300+/day" },
-];
-
-const ACTIVITIES = [
-  { id: "sedentary", title: "Sedentary", desc: "Desk job, little to no workout", schedule: "0–1 workouts/wk" },
-  { id: "light", title: "Lightly Active", desc: "1–2 workouts or brisk walks/week", schedule: "1–2 workouts/wk" },
-  { id: "moderate", title: "Moderately Active", desc: "3–5 regular workout days/week", schedule: "3–5 workouts/wk" },
-  { id: "very_active", title: "Very Active", desc: "6+ intense workouts/heavy training", schedule: "6+ workouts/wk" },
-];
-
-const getGoalName = (id) => GOALS.find((item) => item.id === id)?.label.split("&")[0].trim() || "Goal";
-const getDietName = (id) => DIETS.find((item) => item.id === id)?.label || "Diet";
-const getBudgetName = (id) => BUDGETS.find((item) => item.id === id)?.label.split(" ")[0] || "Budget";
-
-export default function OnboardingWizard({ initialSettings, onComplete, onCancel }) {
   const [step, setStep] = useState(1);
-  const [goalType, setGoalType] = useState(initialSettings?.goal_type || "fat_loss");
-  const [dietType, setDietType] = useState(initialSettings?.diet_type || "veg");
-  const [budgetTier, setBudgetTier] = useState(initialSettings?.budget_tier || "moderate");
-  const [weightKg, setWeightKg] = useState(initialSettings?.weight_kg || 70);
-  const [heightCm, setHeightCm] = useState(initialSettings?.height_cm || 170);
-  const [age, setAge] = useState(initialSettings?.age || 25);
-  const [gender, setGender] = useState(initialSettings?.gender || "male");
-  const [activityLevel, setActivityLevel] = useState(initialSettings?.activity_level || "moderate");
+  const [goalType, setGoalType] = useState(
+    effectiveInitial?.goal_type || "fat_loss"
+  );
+  const [dietType, setDietType] = useState(
+    effectiveInitial?.diet_type || "veg"
+  );
+  const [budgetTier, setBudgetTier] = useState(
+    effectiveInitial?.budget_tier || "moderate"
+  );
+  const [activityLevel, setActivityLevel] = useState(
+    effectiveInitial?.activity_level || "moderate"
+  );
+  const [age, setAge] = useState(
+    effectiveInitial?.age ? Number(effectiveInitial.age) : 25
+  );
+  const [gender, setGender] = useState(effectiveInitial?.gender || "male");
+  const [heightCm, setHeightCm] = useState(
+    effectiveInitial?.height_cm ? Number(effectiveInitial.height_cm) : 170
+  );
+  const [weightKg, setWeightKg] = useState(initialWeight);
   const [weightUnit, setWeightUnit] = useState("kg");
+  const [weightInput, setWeightInput] = useState(String(initialWeight));
   const [heightUnit, setHeightUnit] = useState("cm");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  const [prevSettings, setPrevSettings] = useState(initialSettings);
-  if (initialSettings !== prevSettings) {
-    setPrevSettings(initialSettings);
-    if (initialSettings) {
-      if (initialSettings.goal_type) setGoalType(initialSettings.goal_type);
-      if (initialSettings.diet_type) setDietType(initialSettings.diet_type);
-      if (initialSettings.budget_tier) setBudgetTier(initialSettings.budget_tier);
-      if (initialSettings.weight_kg) setWeightKg(initialSettings.weight_kg);
-      if (initialSettings.height_cm) setHeightCm(initialSettings.height_cm);
-      if (initialSettings.age) setAge(initialSettings.age);
-      if (initialSettings.gender) setGender(initialSettings.gender);
-      if (initialSettings.activity_level) setActivityLevel(initialSettings.activity_level);
+  const bodyRef = useRef(null);
+  const autoAdvanceTimerRef = useRef(null);
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceTimerRef.current) {
+        clearTimeout(autoAdvanceTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleStep = (nextStep) => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
     }
-  }
+    autoAdvanceTimerRef.current = setTimeout(() => {
+      setStep(nextStep);
+    }, 160);
+  };
 
   const handleSelectGoal = (id) => {
     setGoalType(id);
-    setTimeout(() => {
-      setStep(2);
-    }, 180);
+    scheduleStep(2);
   };
 
   const handleSelectDiet = (id) => {
     setDietType(id);
-    setTimeout(() => {
-      setStep(3);
-    }, 180);
+    scheduleStep(3);
   };
 
   const handleSelectBudget = (id) => {
     setBudgetTier(id);
-    setTimeout(() => {
-      setStep(4);
-    }, 180);
+    scheduleStep(4);
   };
 
-  const handleNext = () => {
-    if (step < 4) setStep(step + 1);
-  };
-
-  const handleBack = () => {
-    if (step > 1) setStep(step - 1);
-  };
-
-  // Weight display & handlers
-  const displayWeight = weightUnit === "kg" ? weightKg : Math.round(weightKg * 2.20462 * 10) / 10;
-
+  // Weight handlers
   const handleWeightChange = (val) => {
-    const num = parseFloat(val);
-    if (isNaN(num)) return;
-    if (weightUnit === "kg") {
-      setWeightKg(Math.max(30, Math.min(250, num)));
-    } else {
-      setWeightKg(Math.max(30, Math.min(250, Math.round((num / 2.20462) * 10) / 10)));
+    if (val === "") {
+      setWeightInput("");
+      return;
+    }
+    const sanitized = sanitizeWeightInput(val);
+    if (!/^[0-9]*\.?[0-9]?$/.test(sanitized)) return;
+    setWeightInput(sanitized);
+
+    const num = parseFloat(sanitized);
+    if (!Number.isNaN(num) && num > 0) {
+      if (weightUnit === "kg") {
+        setWeightKg(Math.round(num * 10) / 10);
+      } else {
+        setWeightKg(convertWeightUnit(num, "lbs", "kg"));
+      }
     }
   };
 
-  const stepWeight = (delta) => {
+  const handleWeightBlur = () => {
+    const num = parseFloat(weightInput);
     if (weightUnit === "kg") {
-      setWeightKg((prev) => Math.max(30, Math.min(250, Math.round((Number(prev) + delta) * 10) / 10)));
+      const clamped = clampWeight(
+        Number.isNaN(num) || num <= 0 ? weightKg : num,
+        "kg"
+      );
+      setWeightKg(clamped);
+      setWeightInput(String(clamped));
     } else {
-      const currentLbs = weightKg * 2.20462;
-      const newLbs = Math.max(66, Math.min(550, currentLbs + delta));
-      setWeightKg(Math.round((newLbs / 2.20462) * 10) / 10);
+      const fallbackLbs = convertWeightUnit(weightKg, "kg", "lbs");
+      const clamped = clampWeight(
+        Number.isNaN(num) || num <= 0 ? fallbackLbs : num,
+        "lbs"
+      );
+      setWeightKg(convertWeightUnit(clamped, "lbs", "kg"));
+      setWeightInput(String(clamped));
     }
   };
 
-  // Height display & handlers
-  const feet = Math.floor(heightCm / 30.48);
-  const inches = Math.round((heightCm % 30.48) / 2.54);
+  const stepWeight = (delta = 0.5) => {
+    const current = parseFloat(weightInput);
+    const effectiveCurrent =
+      !Number.isNaN(current) && current > 0
+        ? current
+        : weightUnit === "kg"
+          ? weightKg
+          : convertWeightUnit(weightKg, "kg", "lbs");
+    const stepped = calculateStepWeight(effectiveCurrent, delta, weightUnit);
+    if (weightUnit === "kg") {
+      setWeightKg(stepped);
+      setWeightInput(String(stepped));
+    } else {
+      setWeightKg(convertWeightUnit(stepped, "lbs", "kg"));
+      setWeightInput(String(stepped));
+    }
+  };
+
+  const handleUnitToggle = (targetUnit) => {
+    if (targetUnit === weightUnit) return;
+    const parsed = parseFloat(weightInput);
+    if (targetUnit === "lbs") {
+      const currentKg =
+        !Number.isNaN(parsed) && parsed > 0
+          ? clampWeight(parsed, "kg")
+          : weightKg;
+      setWeightKg(currentKg);
+      setWeightInput(String(convertWeightUnit(currentKg, "kg", "lbs")));
+      setWeightUnit("lbs");
+    } else {
+      const currentLbs =
+        !Number.isNaN(parsed) && parsed > 0
+          ? clampWeight(parsed, "lbs")
+          : convertWeightUnit(weightKg, "kg", "lbs");
+      const kgVal = clampWeight(
+        convertWeightUnit(currentLbs, "lbs", "kg"),
+        "kg"
+      );
+      setWeightKg(kgVal);
+      setWeightInput(String(kgVal));
+      setWeightUnit("kg");
+    }
+  };
+
+  // Height handlers
+  const { feet, inches } = convertCmToFtIn(heightCm);
 
   const handleHeightFtChange = (newFt, newIn) => {
     const ft = Math.max(3, Math.min(7, parseInt(newFt, 10) || 0));
     const inc = Math.max(0, Math.min(11, parseInt(newIn, 10) || 0));
-    const totalCm = Math.round(ft * 30.48 + inc * 2.54);
-    setHeightCm(Math.max(100, Math.min(240, totalCm)));
+    setHeightCm(
+      Math.max(100, Math.min(240, Math.round(ft * 30.48 + inc * 2.54)))
+    );
   };
 
   const stepHeight = (delta) => {
@@ -131,483 +204,796 @@ export default function OnboardingWizard({ initialSettings, onComplete, onCancel
   };
 
   const stepFeet = (delta) => {
-    const newFt = Math.max(3, Math.min(7, feet + delta));
-    handleHeightFtChange(newFt, inches);
+    handleHeightFtChange(Math.max(3, Math.min(7, feet + delta)), inches);
   };
 
   const stepInches = (delta) => {
-    const totalInches = feet * 12 + inches + delta;
-    const clampedInches = Math.max(36, Math.min(95, totalInches)); // 3'0" to 7'11"
-    const newFt = Math.floor(clampedInches / 12);
-    const newIn = clampedInches % 12;
-    handleHeightFtChange(newFt, newIn);
+    const clamped = Math.max(36, Math.min(95, feet * 12 + inches + delta));
+    handleHeightFtChange(Math.floor(clamped / 12), clamped % 12);
   };
 
-  // Age step
   const stepAge = (delta) => {
     setAge((prev) => Math.max(12, Math.min(99, Number(prev) + delta)));
   };
 
-  // Live metabolic and BMI calculation
-  const liveStats = useMemo(() => {
-    const w = parseFloat(weightKg) || 70;
-    const h = parseFloat(heightCm) || 170;
-    const a = parseInt(age, 10) || 25;
+  const calcResults = useMemo(
+    () =>
+      calculateNutritionPlan({
+        goalType,
+        weightKg,
+        heightCm,
+        age,
+        gender,
+        activityLevel,
+      }),
+    [weightKg, heightCm, age, gender, activityLevel, goalType]
+  );
 
-    // BMI
-    const hMeter = h / 100;
-    const bmiVal = w / (hMeter * hMeter);
-    let bmiCategory = "Normal";
-    let bmiColor = "#34d399";
-    if (bmiVal < 18.5) {
-      bmiCategory = "Underweight";
-      bmiColor = "#60a5fa";
-    } else if (bmiVal >= 25 && bmiVal < 30) {
-      bmiCategory = "Overweight";
-      bmiColor = "#fbbf24";
-    } else if (bmiVal >= 30) {
-      bmiCategory = "Obese";
-      bmiColor = "#f87171";
-    }
-
-    // BMR (Mifflin-St Jeor)
-    const bmr = gender === "male"
-      ? 10 * w + 6.25 * h - 5 * a + 5
-      : 10 * w + 6.25 * h - 5 * a - 161;
-
-    const mults = { sedentary: 1.2, light: 1.375, moderate: 1.55, very_active: 1.725 };
-    const tdee = Math.round(bmr * (mults[activityLevel] || 1.55));
-
-    // Target based on goal
-    let target = tdee;
-    let goalLabel = "Maintenance Calories";
-    if (goalType === "fat_loss") {
-      target = Math.round(tdee * 0.8);
-      goalLabel = "Target for Fat Loss (-20%)";
-    } else if (goalType === "weight_loss") {
-      target = Math.round(tdee * 0.85);
-      goalLabel = "Target for Weight Loss (-15%)";
-    } else if (goalType === "muscle_building") {
-      target = Math.round(tdee * 1.12);
-      goalLabel = "Target for Muscle Building (+12%)";
-    }
-
-    return {
-      bmi: bmiVal.toFixed(1),
-      bmiCategory,
-      bmiColor,
-      tdee,
-      target,
-      goalLabel,
-    };
-  }, [weightKg, heightCm, age, gender, activityLevel, goalType]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitError("");
     setSubmitting(true);
     try {
-      await onComplete({
+      const parsedInput = parseFloat(weightInput);
+      const finalKg =
+        weightUnit === "kg"
+          ? !Number.isNaN(parsedInput) && parsedInput > 0
+            ? parsedInput
+            : weightKg
+          : !Number.isNaN(parsedInput) && parsedInput > 0
+            ? convertWeightUnit(parsedInput, "lbs", "kg")
+            : weightKg;
+      const clampedKg = clampWeight(finalKg, "kg");
+
+      const payload = {
         goal_type: goalType,
         diet_type: dietType,
         budget_tier: budgetTier,
-        weight_kg: Number(weightKg),
-        height_cm: Number(heightCm),
-        age: Number(age),
-        gender: gender,
-        activity_level: activityLevel
-      });
+        activity_level: activityLevel,
+        age: parseInt(age, 10) || 25,
+        gender,
+        height_cm: parseFloat(heightCm) || 170,
+        weight_kg: clampedKg,
+      };
+
+      await handleSave?.(payload);
     } catch (err) {
-      console.error(err);
+      setSubmitError(err?.message || "Failed to save onboarding goals");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className={styles.wizardOverlay}>
-      <div className={styles.wizardContainer}>
-        {/* Header & Step Bar */}
-        <div className={styles.wizardHeader}>
-          <div className={styles.brandTitle}>
-            <span className={styles.brandIcon}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
-              </svg>
-            </span>
-            <span className={styles.brandText}>CoreControl Personalization</span>
-          </div>
-          {onCancel && (
-            <button className={styles.closeBtn} onClick={onCancel} title="Close">✕</button>
-          )}
+    <div className={styles.wizardContainer}>
+      <div className={styles.modalHeader}>
+        <div>
+          <h1 id={titleId} className={styles.headerTitle}>
+            Fitness Profile &amp; Goals
+          </h1>
+          <div className={styles.headerSub}>Step {step} of 4</div>
         </div>
+        {handleClose ? (
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={handleClose}
+            disabled={submitting}
+            aria-label="Close fitness profile wizard"
+          >
+            <CloseIcon size={16} />
+          </button>
+        ) : null}
+      </div>
 
-        {/* Step Progress Bar */}
-        <div className={styles.stepProgressContainer}>
-          <div className={styles.stepTrack}>
-            <div className={styles.stepFill} style={{ width: `${(step / 4) * 100}%` }} />
-          </div>
-          <div className={styles.stepLabels}>
-            <span
-              className={`${step >= 1 ? styles.activeStepLabel : ""} ${step > 1 ? styles.completedStepLabel : ""}`}
-              onClick={() => step > 1 && setStep(1)}
-              style={step > 1 ? { cursor: "pointer" } : undefined}
-            >
-              {step > 1 ? `Goal (${getGoalName(goalType)})` : "1. Goal"}
-            </span>
-            <span
-              className={`${step >= 2 ? styles.activeStepLabel : ""} ${step > 2 ? styles.completedStepLabel : ""}`}
-              onClick={() => step > 2 && setStep(2)}
-              style={step > 2 ? { cursor: "pointer" } : undefined}
-            >
-              {step > 2 ? `Diet (${getDietName(dietType)})` : "2. Diet"}
-            </span>
-            <span
-              className={`${step >= 3 ? styles.activeStepLabel : ""} ${step > 3 ? styles.completedStepLabel : ""}`}
-              onClick={() => step > 3 && setStep(3)}
-              style={step > 3 ? { cursor: "pointer" } : undefined}
-            >
-              {step > 3 ? `Budget (${getBudgetName(budgetTier)})` : "3. Budget"}
-            </span>
-            <span className={step >= 4 ? styles.activeStepLabel : ""}>
-              4. Body Metrics
-            </span>
-          </div>
+      <div className={styles.progressSection}>
+        <div
+          className={styles.progressTrack}
+          role="progressbar"
+          aria-valuenow={(step / 4) * 100}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className={styles.progressFill}
+            style={{ width: `${(step / 4) * 100}%` }}
+          />
         </div>
+        <div className={styles.stepLabelsRow}>
+          <button
+            type="button"
+            onClick={() => step > 1 && setStep(1)}
+            disabled={step <= 1}
+            className={`${styles.stepTab} ${
+              step === 1 ? styles.stepTabActive : ""
+            } ${step > 1 ? `${styles.stepTabCompleted} ${styles.stepTabClickable}` : ""}`}
+          >
+            {step > 1 ? `1. ${getGoalName(goalType)}` : "1. Goal"}
+          </button>
 
-        {/* Step Content */}
-        <div className={styles.wizardBody}>
-          {/* SCREEN 1: GOAL */}
-          {step === 1 && (
-            <div className={styles.stepSlide}>
-              <h2 className={styles.stepTitle}>What is your primary fitness goal?</h2>
-              <p className={styles.stepSubtitle}>Calorie and macro targets align with this goal.</p>
-              
-              <div className={styles.cardGrid2}>
-                {GOALS.map((g) => (
-                  <div
+          <button
+            type="button"
+            onClick={() => step > 2 && setStep(2)}
+            disabled={step <= 2}
+            className={`${styles.stepTab} ${
+              step === 2 ? styles.stepTabActive : ""
+            } ${step > 2 ? `${styles.stepTabCompleted} ${styles.stepTabClickable}` : ""}`}
+          >
+            {step > 2 ? `2. ${getDietName(dietType)}` : "2. Diet"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => step > 3 && setStep(3)}
+            disabled={step <= 3}
+            className={`${styles.stepTab} ${
+              step === 3 ? styles.stepTabActive : ""
+            } ${step > 3 ? `${styles.stepTabCompleted} ${styles.stepTabClickable}` : ""}`}
+          >
+            {step > 3 ? `3. ${getBudgetName(budgetTier)}` : "3. Budget"}
+          </button>
+
+          <span
+            className={`${styles.stepTab} ${
+              step === 4 ? styles.stepTabActive : ""
+            }`}
+          >
+            4. Profile
+          </span>
+        </div>
+      </div>
+
+      <div ref={bodyRef} className={styles.wizardBody}>
+        {/* STEP 1: GOALS */}
+        {step === 1 ? (
+          <div className={styles.stepSlide}>
+            <h2 className={styles.screenTitle}>
+              What is your primary fitness goal?
+            </h2>
+            <p className={styles.screenSubtitle}>
+              Your daily calorie and macronutrient targets will align with this
+              objective.
+            </p>
+            <div className={styles.cardList}>
+              {GOALS.map((g) => {
+                const isSelected = goalType === g.id;
+                return (
+                  <button
                     key={g.id}
-                    className={`${styles.optionCard} ${goalType === g.id ? styles.selectedCard : ""}`}
+                    type="button"
+                    className={`${styles.cardItem} ${
+                      isSelected ? styles.cardItemActive : ""
+                    }`}
                     onClick={() => handleSelectGoal(g.id)}
+                    aria-pressed={isSelected}
                   >
-                    <div className={styles.cardHeader}>
-                      <span className={styles.cardLabel}>{g.label}</span>
-                      <span className={styles.cardTag}>{g.tag}</span>
+                    <div className={styles.cardTopRow}>
+                      <span
+                        className={`${styles.cardLabel} ${
+                          isSelected ? styles.cardLabelActive : ""
+                        }`}
+                      >
+                        {g.label}
+                      </span>
+                      <span
+                        className={`${styles.cardTag} ${
+                          isSelected ? styles.cardTagActive : ""
+                        }`}
+                      >
+                        {g.tag}
+                      </span>
                     </div>
                     <p className={styles.cardDesc}>{g.desc}</p>
-                  </div>
-                ))}
-              </div>
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
+        ) : null}
 
-          {/* SCREEN 2: DIET PREFERENCE */}
-          {step === 2 && (
-            <div className={styles.stepSlide}>
-              <h2 className={styles.stepTitle}>What is your dietary preference?</h2>
-              <p className={styles.stepSubtitle}>Meal plans strictly follow your dietary choices.</p>
-              
-              <div className={styles.cardGrid2}>
-                {DIETS.map((d) => (
-                  <div
+        {/* STEP 2: DIET */}
+        {step === 2 ? (
+          <div className={styles.stepSlide}>
+            <h2 className={styles.screenTitle}>
+              What is your dietary preference?
+            </h2>
+            <p className={styles.screenSubtitle}>
+              Meal plans and recommendations will only include foods compatible
+              with your choice.
+            </p>
+            <div className={styles.cardList}>
+              {DIETS.map((d) => {
+                const isSelected = dietType === d.id;
+                return (
+                  <button
                     key={d.id}
-                    className={`${styles.optionCard} ${dietType === d.id ? styles.selectedCard : ""}`}
+                    type="button"
+                    className={`${styles.cardItem} ${
+                      isSelected ? styles.cardItemActive : ""
+                    }`}
                     onClick={() => handleSelectDiet(d.id)}
+                    aria-pressed={isSelected}
                   >
-                    <span className={styles.cardLabel}>{d.label}</span>
+                    <div className={styles.cardTopRow}>
+                      <span
+                        className={`${styles.cardLabel} ${
+                          isSelected ? styles.cardLabelActive : ""
+                        }`}
+                      >
+                        {d.label}
+                      </span>
+                      {isSelected ? (
+                        <CheckIcon size={16} color="var(--color-primary)" />
+                      ) : null}
+                    </div>
                     <p className={styles.cardDesc}>{d.desc}</p>
-                  </div>
-                ))}
-              </div>
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
+        ) : null}
 
-          {/* SCREEN 3: BUDGET TIER */}
-          {step === 3 && (
-            <div className={styles.stepSlide}>
-              <h2 className={styles.stepTitle}>What is your daily food budget preference?</h2>
-              <p className={styles.stepSubtitle}>Meal options optimized for local ingredient costs.</p>
-              
-              <div className={styles.cardGrid3}>
-                {BUDGETS.map((b) => (
-                  <div
+        {/* STEP 3: BUDGET */}
+        {step === 3 ? (
+          <div className={styles.stepSlide}>
+            <h2 className={styles.screenTitle}>
+              Select your daily grocery budget
+            </h2>
+            <p className={styles.screenSubtitle}>
+              We will tailor recipes and ingredients to fit your everyday
+              spending range.
+            </p>
+            <div className={styles.cardList}>
+              {BUDGETS.map((b) => {
+                const isSelected = budgetTier === b.id;
+                return (
+                  <button
                     key={b.id}
-                    className={`${styles.optionCard} ${budgetTier === b.id ? styles.selectedCard : ""}`}
+                    type="button"
+                    className={`${styles.cardItem} ${
+                      isSelected ? styles.cardItemActive : ""
+                    }`}
                     onClick={() => handleSelectBudget(b.id)}
+                    aria-pressed={isSelected}
                   >
-                    <span className={styles.cardLabel}>{b.label}</span>
-                    <span className={styles.costBadge}>{b.cost}</span>
+                    <div className={styles.cardTopRow}>
+                      <span
+                        className={`${styles.cardLabel} ${
+                          isSelected ? styles.cardLabelActive : ""
+                        }`}
+                      >
+                        {b.label}
+                      </span>
+                      <span
+                        className={`${styles.cardTag} ${
+                          isSelected ? styles.cardTagActive : ""
+                        }`}
+                      >
+                        {b.cost}
+                      </span>
+                    </div>
                     <p className={styles.cardDesc}>{b.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* STEP 4: BODY PROFILE & ACTIVITY */}
+        {step === 4 ? (
+          <div className={styles.stepSlide}>
+            <h2 className={styles.screenTitle}>Your Body Profile &amp; Activity</h2>
+            <p className={styles.screenSubtitle}>
+              Used to compute your daily energy expenditure and precision macro
+              targets.
+            </p>
+
+            {/* Biological Sex & Age */}
+            <div className={styles.metricCard}>
+              <h3 className={styles.cardSectionTitle}>Biological Sex &amp; Age</h3>
+
+              <div className={styles.genderRow}>
+                {["male", "female"].map((g) => {
+                  const active = gender === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      className={`${styles.genderBtn} ${
+                        active ? styles.genderBtnActive : ""
+                      }`}
+                      onClick={() => setGender(g)}
+                      aria-pressed={active}
+                    >
+                      {g === "male" ? "Male" : "Female"}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className={styles.stepperRowBetween}>
+                <label
+                  htmlFor="wizard-age-input"
+                  className={styles.inputFieldLabel}
+                >
+                  Age
+                </label>
+                <div className={styles.stepperControl}>
+                  <button
+                    type="button"
+                    className={styles.stepperBtn}
+                    onClick={() => stepAge(-1)}
+                    aria-label="Decrease age"
+                  >
+                    -
+                  </button>
+                  <div className={styles.stepperValWrapper}>
+                    <input
+                      id="wizard-age-input"
+                      type="number"
+                      className={styles.stepperInput}
+                      value={age}
+                      onChange={(e) => {
+                        setAge(
+                          Math.max(
+                            12,
+                            Math.min(99, parseInt(e.target.value, 10) || 25)
+                          )
+                        );
+                      }}
+                      min={12}
+                      max={99}
+                    />
+                    <span className={styles.stepperUnit}>years</span>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    className={styles.stepperBtn}
+                    onClick={() => stepAge(1)}
+                    aria-label="Increase age"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             </div>
-          )}
 
-          {/* SCREEN 4: BODY METRICS */}
-          {step === 4 && (
-            <form onSubmit={handleSubmit} className={styles.stepSlide}>
-              <h2 className={styles.stepTitle}>Your Body Profile & Activity</h2>
-              <p className={styles.stepSubtitle}>Calculates daily energy expenditure and targets.</p>
+            {/* Height & Current Weight */}
+            <div className={styles.metricCard}>
+              <h3 className={styles.cardSectionTitle}>
+                Height &amp; Current Weight
+              </h3>
 
-              <div className={styles.metricsFormGrid}>
-                {/* Weight Input */}
-                <div className={styles.metricCardBox}>
-                  <div className={styles.metricHeader}>
-                    <label className={styles.inputLabel}>Current Weight</label>
-                    <div className={styles.unitToggleGroup}>
+              <div className={styles.metricSubSection}>
+                <div className={styles.metricHeaderRow}>
+                  <label
+                    htmlFor="wizard-weight-input"
+                    className={styles.inputFieldLabel}
+                  >
+                    Current Weight
+                  </label>
+                  <div className={styles.unitToggleGroup}>
+                    {["kg", "lbs"].map((u) => (
                       <button
+                        key={u}
                         type="button"
-                        className={`${styles.unitToggleBtn} ${weightUnit === "kg" ? styles.unitActive : ""}`}
-                        onClick={() => setWeightUnit("kg")}
+                        className={`${styles.unitToggleBtn} ${
+                          weightUnit === u ? styles.unitToggleBtnActive : ""
+                        }`}
+                        onClick={() => handleUnitToggle(u)}
+                        aria-pressed={weightUnit === u}
                       >
-                        kg
+                        {u}
                       </button>
-                      <button
-                        type="button"
-                        className={`${styles.unitToggleBtn} ${weightUnit === "lbs" ? styles.unitActive : ""}`}
-                        onClick={() => setWeightUnit("lbs")}
-                      >
-                        lbs
-                      </button>
-                    </div>
-                  </div>
-                  <div className={styles.stepperContainer}>
-                    <button type="button" className={styles.stepBtn} onClick={() => stepWeight(weightUnit === "kg" ? -1 : -2)}>
-                      –
-                    </button>
-                    <div className={styles.stepperValueWrapper}>
-                      <input
-                        type="number"
-                        className={styles.stepperInput}
-                        value={displayWeight}
-                        onChange={(e) => handleWeightChange(e.target.value)}
-                        step={weightUnit === "kg" ? "0.5" : "1"}
-                        min="30"
-                        max="500"
-                        required
-                      />
-                      <span className={styles.stepperUnitLabel}>{weightUnit}</span>
-                    </div>
-                    <button type="button" className={styles.stepBtn} onClick={() => stepWeight(weightUnit === "kg" ? 1 : 2)}>
-                      +
-                    </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Height Input */}
-                <div className={styles.metricCardBox}>
-                  <div className={styles.metricHeader}>
-                    <label className={styles.inputLabel}>Height</label>
-                    <div className={styles.unitToggleGroup}>
-                      <button
-                        type="button"
-                        className={`${styles.unitToggleBtn} ${heightUnit === "cm" ? styles.unitActive : ""}`}
-                        onClick={() => setHeightUnit("cm")}
-                      >
-                        cm
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.unitToggleBtn} ${heightUnit === "ft" ? styles.unitActive : ""}`}
-                        onClick={() => setHeightUnit("ft")}
-                      >
-                        ft/in
-                      </button>
-                    </div>
+                <div className={styles.stepperControl}>
+                  <button
+                    type="button"
+                    className={styles.stepperBtn}
+                    onClick={() => stepWeight(-0.5)}
+                    aria-label="Decrease weight"
+                  >
+                    -
+                  </button>
+                  <div className={styles.stepperValWrapper}>
+                    <input
+                      id="wizard-weight-input"
+                      type="text"
+                      inputMode="decimal"
+                      className={styles.stepperInput}
+                      value={weightInput}
+                      onChange={(e) => handleWeightChange(e.target.value)}
+                      onBlur={handleWeightBlur}
+                      maxLength={5}
+                    />
+                    <span className={styles.stepperUnit}>{weightUnit}</span>
                   </div>
+                  <button
+                    type="button"
+                    className={styles.stepperBtn}
+                    onClick={() => stepWeight(0.5)}
+                    aria-label="Increase weight"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
 
-                  {heightUnit === "cm" ? (
-                    <div className={styles.stepperContainer}>
-                      <button type="button" className={styles.stepBtn} onClick={() => stepHeight(-1)}>
-                        –
+              <div
+                className={`${styles.metricSubSection} ${styles.metricSubSectionSpaced}`}
+              >
+                <div className={styles.metricHeaderRow}>
+                  <label
+                    htmlFor="wizard-height-input"
+                    className={styles.inputFieldLabel}
+                  >
+                    Height
+                  </label>
+                  <div className={styles.unitToggleGroup}>
+                    {["cm", "ft"].map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        className={`${styles.unitToggleBtn} ${
+                          heightUnit === u ? styles.unitToggleBtnActive : ""
+                        }`}
+                        onClick={() => setHeightUnit(u)}
+                        aria-pressed={heightUnit === u}
+                      >
+                        {u === "cm" ? "cm" : "ft / in"}
                       </button>
-                      <div className={styles.stepperValueWrapper}>
+                    ))}
+                  </div>
+                </div>
+
+                {heightUnit === "cm" ? (
+                  <div className={styles.stepperControl}>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => stepHeight(-1)}
+                      aria-label="Decrease height"
+                    >
+                      -
+                    </button>
+                    <div className={styles.stepperValWrapper}>
+                      <input
+                        id="wizard-height-input"
+                        type="number"
+                        className={styles.stepperInput}
+                        value={heightCm}
+                        onChange={(e) =>
+                          setHeightCm(
+                            Math.max(
+                              100,
+                              Math.min(240, parseInt(e.target.value, 10) || 170)
+                            )
+                          )
+                        }
+                        min={100}
+                        max={240}
+                      />
+                      <span className={styles.stepperUnit}>cm</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => stepHeight(1)}
+                      aria-label="Increase height"
+                    >
+                      +
+                    </button>
+                  </div>
+                ) : (
+                  <div className={styles.ftInRow}>
+                    <div className={styles.ftInCol}>
+                      <button
+                        type="button"
+                        className={styles.stepperMiniBtn}
+                        onClick={() => stepFeet(-1)}
+                        aria-label="Decrease feet"
+                      >
+                        -
+                      </button>
+                      <div className={styles.stepperValWrapper}>
                         <input
                           type="number"
-                          className={styles.stepperInput}
-                          value={heightCm}
-                          onChange={(e) => setHeightCm(Math.max(100, Math.min(240, parseInt(e.target.value, 10) || 170)))}
-                          min="100"
-                          max="240"
-                          required
+                          className={styles.ftInput}
+                          value={feet}
+                          onChange={(e) =>
+                            handleHeightFtChange(e.target.value, inches)
+                          }
+                          min={3}
+                          max={7}
+                          aria-label="Height feet"
                         />
-                        <span className={styles.stepperUnitLabel}>cm</span>
+                        <span className={styles.stepperUnit}>ft</span>
                       </div>
-                      <button type="button" className={styles.stepBtn} onClick={() => stepHeight(1)}>
+                      <button
+                        type="button"
+                        className={styles.stepperMiniBtn}
+                        onClick={() => stepFeet(1)}
+                        aria-label="Increase feet"
+                      >
                         +
                       </button>
                     </div>
-                  ) : (
-                    <div className={styles.ftInRow}>
-                      <div className={styles.ftInStepperBox}>
-                        <button type="button" className={styles.miniStepBtn} onClick={() => stepFeet(-1)}>
-                          –
-                        </button>
-                        <div className={styles.stepperValueWrapper}>
-                          <input
-                            type="number"
-                            className={styles.ftInput}
-                            value={feet}
-                            onChange={(e) => handleHeightFtChange(e.target.value, inches)}
-                            min="3"
-                            max="7"
-                            required
-                          />
-                          <span className={styles.stepperUnitLabel}>ft</span>
-                        </div>
-                        <button type="button" className={styles.miniStepBtn} onClick={() => stepFeet(1)}>
-                          +
-                        </button>
+
+                    <div className={styles.ftInCol}>
+                      <button
+                        type="button"
+                        className={styles.stepperMiniBtn}
+                        onClick={() => stepInches(-1)}
+                        aria-label="Decrease inches"
+                      >
+                        -
+                      </button>
+                      <div className={styles.stepperValWrapper}>
+                        <input
+                          type="number"
+                          className={styles.ftInput}
+                          value={inches}
+                          onChange={(e) =>
+                            handleHeightFtChange(feet, e.target.value)
+                          }
+                          min={0}
+                          max={11}
+                          aria-label="Height inches"
+                        />
+                        <span className={styles.stepperUnit}>in</span>
                       </div>
-
-                      <div className={styles.ftInStepperBox}>
-                        <button type="button" className={styles.miniStepBtn} onClick={() => stepInches(-1)}>
-                          –
-                        </button>
-                        <div className={styles.stepperValueWrapper}>
-                          <input
-                            type="number"
-                            className={styles.ftInput}
-                            value={inches}
-                            onChange={(e) => handleHeightFtChange(feet, e.target.value)}
-                            min="0"
-                            max="11"
-                            required
-                          />
-                          <span className={styles.stepperUnitLabel}>in</span>
-                        </div>
-                        <button type="button" className={styles.miniStepBtn} onClick={() => stepInches(1)}>
-                          +
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className={styles.stepperMiniBtn}
+                        onClick={() => stepInches(1)}
+                        aria-label="Increase inches"
+                      >
+                        +
+                      </button>
                     </div>
-                  )}
-                </div>
-
-                {/* Age Input */}
-                <div className={styles.metricCardBox}>
-                  <label className={styles.inputLabel}>Age</label>
-                  <div className={styles.stepperContainer}>
-                    <button type="button" className={styles.stepBtn} onClick={() => stepAge(-1)}>
-                      –
-                    </button>
-                    <div className={styles.stepperValueWrapper}>
-                      <input
-                        type="number"
-                        className={styles.stepperInput}
-                        value={age}
-                        onChange={(e) => setAge(Math.max(12, Math.min(99, parseInt(e.target.value, 10) || 25)))}
-                        min="12"
-                        max="99"
-                        required
-                      />
-                      <span className={styles.stepperUnitLabel}>years</span>
-                    </div>
-                    <button type="button" className={styles.stepBtn} onClick={() => stepAge(1)}>
-                      +
-                    </button>
                   </div>
-                </div>
-
-                {/* Gender Segmented Button */}
-                <div className={styles.metricCardBox}>
-                  <label className={styles.inputLabel}>Biological Sex</label>
-                  <div className={styles.genderPillGroup}>
-                    <button
-                      type="button"
-                      className={`${styles.genderPill} ${gender === "male" ? styles.genderActive : ""}`}
-                      onClick={() => setGender("male")}
-                    >
-                      Male
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.genderPill} ${gender === "female" ? styles.genderActive : ""}`}
-                      onClick={() => setGender("female")}
-                    >
-                      Female
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
+            </div>
 
-              {/* Activity Level Cards */}
-              <div className={styles.activitySection}>
-                <label className={styles.inputLabel}>Weekly Activity Level</label>
-                <div className={styles.activityGrid}>
-                  {ACTIVITIES.map((act) => (
+            {/* Weekly Activity Level */}
+            <div className={styles.metricCard}>
+              <h3 className={styles.cardSectionTitle}>Weekly Activity Level</h3>
+              <p className={styles.cardSectionSub}>
+                Select the category matching your average weekly exercise
+              </p>
+
+              <div className={styles.activityList}>
+                {ACTIVITIES.map((act) => {
+                  const isSelected = activityLevel === act.id;
+                  return (
                     <button
                       key={act.id}
                       type="button"
-                      className={`${styles.activityCard} ${activityLevel === act.id ? styles.activityActive : ""}`}
+                      className={`${styles.activityItem} ${
+                        isSelected ? styles.activityItemActive : ""
+                      }`}
                       onClick={() => setActivityLevel(act.id)}
+                      aria-pressed={isSelected}
                     >
-                      <div className={styles.activityInfo}>
-                        <span className={styles.activityTitle}>{act.title} ({act.schedule})</span>
-                        <span className={styles.activityDesc}>{act.desc}</span>
+                      <div className={styles.activityTopRow}>
+                        <span
+                          className={`${styles.activityTitle} ${
+                            isSelected ? styles.activityTitleActive : ""
+                          }`}
+                        >
+                          {act.title}
+                        </span>
+                        <span className={styles.activityRight}>
+                          <span
+                            className={`${styles.activityPill} ${
+                              isSelected ? styles.activityPillActive : ""
+                            }`}
+                          >
+                            {act.schedule}
+                          </span>
+                          {isSelected ? (
+                            <CheckIcon size={14} color="var(--color-primary)" />
+                          ) : null}
+                        </span>
                       </div>
-                      {activityLevel === act.id && <span className={styles.checkMark}>✓</span>}
+                      <span className={styles.activityDesc}>{act.desc}</span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
-
-              {/* Live Preview Calorie & BMI Card */}
-              <div className={styles.liveCalculationBox}>
-                <div className={styles.liveHeader}>
-                  <span className={styles.liveTitle}>Estimated Daily Nutrition Target</span>
-                  <span className={styles.bmiPill} style={{ backgroundColor: `${liveStats.bmiColor}20`, color: liveStats.bmiColor }}>
-                    BMI: {liveStats.bmi} ({liveStats.bmiCategory})
-                  </span>
-                </div>
-                <div className={styles.liveMetricsRow}>
-                  <div className={styles.liveMetricCol}>
-                    <span className={styles.liveMetricLabel}>Est. Daily Maintenance</span>
-                    <span className={styles.liveMetricValue}>~{liveStats.tdee.toLocaleString()} kcal/day</span>
-                  </div>
-                  <div className={styles.liveDivider} />
-                  <div className={styles.liveMetricCol}>
-                    <span className={styles.liveMetricLabel}>Target Calorie Goal</span>
-                    <span className={styles.liveTargetValue}>~{liveStats.target.toLocaleString()} kcal/day</span>
-                    <span className={styles.liveGoalTag}>{liveStats.goalLabel}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.legalDisclaimerBox}>
-                <strong>Health & Medical Disclaimer:</strong> CoreControl generates AI meal suggestions and macro estimates for general wellness and educational purposes only. CoreControl is not a licensed medical provider and does not provide medical nutrition therapy. Consult a physician before beginning any diet program.
-              </div>
-
-              <div className={styles.wizardFooter}>
-                <button type="button" className={styles.backBtn} onClick={handleBack}>
-                  ← Back
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={submitting}>
-                  {submitting
-                    ? "Calculating & Saving..."
-                    : "Generate Custom Meal Plans"}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Wizard Navigation Footer for Steps 1-3 */}
-          {step < 4 && (
-            <div className={styles.wizardFooter}>
-              {step > 1 ? (
-                <button type="button" className={styles.backBtn} onClick={handleBack}>
-                  ← Back
-                </button>
-              ) : (
-                <div />
-              )}
-              <button type="button" className={styles.primaryBtn} onClick={handleNext}>
-                Next Step →
-              </button>
             </div>
-          )}
-        </div>
+
+            {/* Live Nutrition Target Preview */}
+            <div className={styles.previewBox}>
+              <div className={styles.previewTopRow}>
+                <span className={styles.previewHeading}>
+                  Estimated Daily Target
+                </span>
+                <span className={styles.previewGoalBadge}>
+                  {calcResults.goalLabel}
+                </span>
+              </div>
+
+              <div className={styles.previewCalorieVal}>
+                {calcResults.target.toLocaleString()}{" "}
+                <span className={styles.previewCalorieUnit}>kcal / day</span>
+              </div>
+
+              <div className={styles.macroSplitRow}>
+                <div className={styles.macroSplitItem}>
+                  <span
+                    className={`${styles.macroSplitNum} ${styles.macroProtein}`}
+                  >
+                    {calcResults.proteinG}g
+                  </span>
+                  <span className={styles.macroSplitLabel}>Protein</span>
+                </div>
+                <div className={styles.macroDivider} />
+                <div className={styles.macroSplitItem}>
+                  <span
+                    className={`${styles.macroSplitNum} ${styles.macroCarbs}`}
+                  >
+                    {calcResults.carbsG}g
+                  </span>
+                  <span className={styles.macroSplitLabel}>Carbs</span>
+                </div>
+                <div className={styles.macroDivider} />
+                <div className={styles.macroSplitItem}>
+                  <span className={`${styles.macroSplitNum} ${styles.macroFat}`}>
+                    {calcResults.fatG}g
+                  </span>
+                  <span className={styles.macroSplitLabel}>Fat</span>
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.legalDisclaimerBox}>
+              <strong>Health &amp; Medical Disclaimer:</strong> CoreControl
+              generates AI meal suggestions and macro estimates for general
+              wellness and educational purposes only. Consult a healthcare
+              professional before beginning any diet program.
+            </div>
+
+            {submitError ? (
+              <div className={styles.errorBanner} role="alert">
+                {submitError}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Bottom Bar */}
+      <div className={styles.bottomBar}>
+        {step > 1 ? (
+          <button
+            type="button"
+            className={styles.backBtn}
+            onClick={() => setStep(step - 1)}
+            disabled={submitting}
+          >
+            <ChevronLeftIcon size={16} />
+            <span>Back</span>
+          </button>
+        ) : (
+          <div className={styles.spacer} />
+        )}
+
+        {step < 4 ? (
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => setStep(step + 1)}
+          >
+            <span>Continue</span>
+            <ChevronRightIcon size={16} color="var(--color-text-on-primary)" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={handleSubmit}
+            disabled={submitting}
+          >
+            {submitting ? (
+              <>
+                <span className={styles.spinner} aria-hidden="true" />
+                <span>Saving Goals...</span>
+              </>
+            ) : (
+              "Save Goals & Continue"
+            )}
+          </button>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function OnboardingWizard({
+  isOpen = true,
+  visible = true,
+  initialSettings,
+  initialGoals,
+  onComplete,
+  onSave,
+  onCancel,
+  onClose,
+}) {
+  const open = Boolean(isOpen && visible);
+  const effectiveInitial = initialSettings ?? initialGoals;
+  const handleSave = onComplete ?? onSave;
+  const handleClose = onCancel ?? onClose;
+
+  const dialogRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Fallback in non-DOM environments
+        }
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleBackdropClick = (e) => {
+    if (!handleClose) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const clickedOutside =
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom;
+    if (clickedOutside) {
+      handleClose();
+    }
+  };
+
+  const settingsKey = JSON.stringify({
+    g: effectiveInitial?.goal_type || "",
+    d: effectiveInitial?.diet_type || "",
+    b: effectiveInitial?.budget_tier || "",
+    a: effectiveInitial?.activity_level || "",
+    w: effectiveInitial?.weight_kg || "",
+    h: effectiveInitial?.height_cm || "",
+    age: effectiveInitial?.age || "",
+    sex: effectiveInitial?.gender || "",
+  });
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={() => handleClose?.()}
+      onClick={handleBackdropClick}
+    >
+      <OnboardingWizardBody
+        key={settingsKey}
+        effectiveInitial={effectiveInitial}
+        handleSave={handleSave}
+        handleClose={handleClose}
+        titleId={titleId}
+      />
+    </dialog>
   );
 }

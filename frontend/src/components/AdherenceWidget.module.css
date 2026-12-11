@@ -1,217 +1,192 @@
 .card {
-  background: var(--color-surface, #221D17);
-  border: 1px solid var(--color-border, #3A3128);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  transition: all 0.2s ease;
+  background: var(--color-surface);
+  border-radius: var(--radius-xl, 20px);
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .topRow {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
 .streakBadge {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  background: linear-gradient(135deg, rgba(232, 160, 32, 0.18) 0%, rgba(199, 80, 47, 0.12) 100%);
-  border: 1px solid rgba(232, 160, 32, 0.35);
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-  color: var(--color-warning, #E8A020);
-  font-weight: 700;
-  font-size: 0.95rem;
+  gap: 10px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-primary-border);
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+
+.streakTextCol {
+  display: flex;
+  flex-direction: column;
 }
 
 .streakNumber {
-  font-size: 1.1rem;
-  font-weight: 800;
-}
-
-.scoreGroup {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.scoreRingContainer {
-  position: relative;
-  width: 48px;
-  height: 48px;
-}
-
-.scoreSvg {
-  transform: rotate(-90deg);
-  width: 48px;
-  height: 48px;
-}
-
-.scoreCircleBg {
-  fill: none;
-  stroke: var(--color-border, #3A3128);
-  stroke-width: 4;
-}
-
-.scoreCircleFg {
-  fill: none;
-  stroke: var(--color-primary, #E8A020);
-  stroke-width: 4;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s ease;
-}
-
-.scoreValueText {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 0.75rem;
+  font-size: 16px;
   font-weight: 700;
-  color: var(--color-text-primary, #F4ECDD);
+  color: var(--color-primary);
+  line-height: 1.2;
 }
 
-.scoreLabelGroup {
+.streakSub {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  line-height: 1.25;
+}
+
+.scoreBox {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
 }
 
-.scoreTitle {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-text-primary, #F4ECDD);
+.scoreVal {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.15;
 }
 
-.scoreSubtitle {
-  font-size: 0.75rem;
-  color: var(--color-text-secondary, #A79A85);
-}
-
-/* 7-Day Grid */
-.gridSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.gridHeader {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-text-tertiary, #706555);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.dayDotsRow {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.5rem;
-}
-
-.dayColumn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.dayName {
-  font-size: 0.75rem;
-  color: var(--color-text-secondary, #A79A85);
+.scoreLbl {
+  font-size: 11px;
+  color: var(--color-text-secondary);
   font-weight: 500;
 }
 
-.dayDot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
+.section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sectionTitle {
+  font-size: 13px;
   font-weight: 700;
-  transition: transform 0.2s ease;
+  color: var(--color-text-primary);
+  margin-bottom: 10px;
 }
 
-.dayDot.on_target {
-  background: rgba(123, 160, 91, 0.2);
-  color: var(--color-success, #7BA05B);
-  border: 1px solid rgba(123, 160, 91, 0.4);
+.gridRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 
-.dayDot.close {
-  background: rgba(232, 160, 32, 0.2);
-  color: var(--color-warning, #E8A020);
-  border: 1px solid rgba(232, 160, 32, 0.4);
-}
-
-.dayDot.off_target {
-  background: rgba(199, 80, 47, 0.2);
-  color: var(--color-danger, #C7502F);
-  border: 1px solid rgba(199, 80, 47, 0.4);
-}
-
-.dayDot.no_log {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--color-text-tertiary, #706555);
-  border: 1px solid var(--color-border, #3A3128);
-}
-
-/* Badges Section */
-.badgesSection {
+.dayCol {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 5px;
+}
+
+.dayName {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.statusBadge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.statusSymbol {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.status_on_target {
+  background: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.status_close {
+  background: var(--color-fat);
+  color: #FFFFFF;
+}
+
+.status_off_target {
+  background: var(--color-protein);
+  color: #FFFFFF;
+}
+
+.status_no_log {
+  background: var(--color-border);
+  color: var(--color-text-secondary);
 }
 
 .badgesGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
 }
 
 .badgeCard {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--color-border, #3A3128);
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.75rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  opacity: 0.5;
-  filter: grayscale(80%);
-  transition: all 0.2s ease;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  transition: border-color 0.18s ease, transform 0.18s ease;
 }
 
-.badgeCard.unlocked {
-  background: var(--color-primary-glow, rgba(232, 160, 32, 0.12));
-  border-color: rgba(232, 160, 32, 0.35);
-  opacity: 1;
-  filter: grayscale(0%);
+.badgeUnlocked {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-border);
 }
 
-.badgeIcon {
-  font-size: 1.25rem;
+.badgeLocked {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  opacity: 0.68;
+}
+
+.badgeIconBox {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .badgeInfo {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  flex: 1;
 }
 
 .badgeTitle {
-  font-size: 0.8rem;
+  font-size: 12px;
+  line-height: 1.35;
   font-weight: 700;
-  color: var(--color-text-primary, #F4ECDD);
+  color: var(--color-text-primary);
 }
 
-.badgeStatus {
-  font-size: 0.7rem;
-  color: var(--color-text-secondary, #A79A85);
+.badgeDesc {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.textMuted {
+  color: var(--color-text-muted);
 }

@@ -1,116 +1,114 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { Badge } from "@/components/ui";
+import {
+  CloseIcon,
+  EditIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+} from "@/components/ui/Icons";
+import { formatPortion } from "@/lib/formatPortion";
 import ConfirmDeleteMealModal from "./ConfirmDeleteMealModal";
+import PortionEditModal from "./PortionEditModal";
 import styles from "./MealCard.module.css";
 
-function formatPortion(quantity, unit) {
-  const num = typeof quantity === "number" ? quantity : parseFloat(quantity);
-  const hasQty = Number.isFinite(num) && num > 0;
-  const qtyStr = hasQty
-    ? Number.isInteger(num)
-      ? String(num)
-      : String(Number(num.toFixed(2)))
-    : "";
-  const rawUnit = typeof unit === "string" ? unit.trim() : "";
-  const lowerUnit = rawUnit.toLowerCase();
+const MEAL_TYPE_COLORS = {
+  breakfast: "#DFA035",
+  lunch: "#3B82C4",
+  dinner: "#8E5AB5",
+  snack: "#2E6B34",
+};
 
-  if (hasQty && rawUnit) {
-    if (lowerUnit === "grams" || lowerUnit === "gram" || lowerUnit === "gms" || lowerUnit === "gm" || lowerUnit === "g") {
-      return `${qtyStr}g`;
-    }
-    if (lowerUnit === "ml" || lowerUnit === "kg" || lowerUnit === "l") {
-      return `${qtyStr}${lowerUnit}`;
-    }
-    return `${qtyStr} ${rawUnit}`;
+export function getMealPriority(meal) {
+  if (meal?.criticality) {
+    const c = String(meal.criticality).toLowerCase();
+    if (c === "high") return { label: "Key Recovery", variant: "primary" };
+    if (c === "low") return { label: "Light Fuel", variant: "neutral" };
+    return { label: "Core Staple", variant: "protein" };
   }
-  if (rawUnit) return rawUnit;
-  if (hasQty) return `${qtyStr}×`;
-  return "";
+  const type = (meal?.meal_type || "").toLowerCase();
+  const protein = Number(meal?.total_protein || meal?.protein || 0);
+  const calories = Number(meal?.total_calories || meal?.calories || 0);
+
+  if (type === "dinner" || protein >= 35 || calories >= 550) {
+    return { label: "Key Recovery", variant: "primary" };
+  }
+  if (type === "snack" || calories < 300) {
+    return { label: "Light Snack", variant: "neutral" };
+  }
+  return { label: "Balanced", variant: "protein" };
 }
 
-function renderMealIcon(mealType) {
-  const type = (mealType || "").toLowerCase();
-  if (type === "breakfast") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2v6"/>
-        <path d="m4.93 10.93 4.24-4.24"/>
-        <path d="M2 18h20"/>
-        <path d="M20 18a8 8 0 0 0-16 0"/>
-      </svg>
-    );
-  }
-  if (type === "lunch") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="4"/>
-        <path d="M12 2v2"/>
-        <path d="M12 20v2"/>
-        <path d="m4.93 4.93 1.41 1.41"/>
-        <path d="m17.66 17.66 1.41 1.41"/>
-        <path d="M2 12h2"/>
-        <path d="M20 12h2"/>
-        <path d="m6.34 17.66-1.41 1.41"/>
-        <path d="m19.07 4.93-1.41 1.41"/>
-      </svg>
-    );
-  }
-  if (type === "dinner") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-      </svg>
-    );
-  }
-  if (type === "snack") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
-        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
-        <line x1="6" y1="2" x2="6" y2="4"/>
-        <line x1="10" y1="2" x2="10" y2="4"/>
-        <line x1="14" y1="2" x2="14" y2="4"/>
-      </svg>
-    );
-  }
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
-      <path d="M7 2v20"/>
-      <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
-    </svg>
-  );
+function subscribeStorage() {
+  return () => {};
 }
 
-export default function MealCard({ meal, onDelete, onUpdateItemPortion }) {
-  const [expanded, setExpanded] = useState(false);
+function getLocalCachedMealImage(mealId) {
+  if (typeof window === "undefined" || !mealId) return null;
+  const key = `fitscan_local_meal_img_${mealId}`;
+  try {
+    return sessionStorage.getItem(key) || localStorage.getItem(key) || null;
+  } catch {
+    return null;
+  }
+}
+
+export default function MealCard({
+  meal,
+  isToday = true,
+  onDelete,
+  onPreviewImage,
+  onUpdateItemPortion,
+  onUpdateMeal,
+  defaultExpanded = false,
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [deleting, setDeleting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [editingItemId, setEditingItemId] = useState(null);
-  const [editQty, setEditQty] = useState("");
-  const [savingPortion, setSavingPortion] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
 
-  const startEditPortion = (e, item) => {
-    e.stopPropagation();
-    if (!onUpdateItemPortion || !item?.id) return;
-    const q = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
-    setEditingItemId(item.id);
-    setEditQty(Number.isInteger(q) ? String(q) : String(Number(q.toFixed(2))));
-  };
+  const localUri = useSyncExternalStore(
+    subscribeStorage,
+    () => (meal && !meal.image_url && meal.id ? getLocalCachedMealImage(meal.id) : null),
+    () => null
+  );
 
-  const handleSavePortion = async (e, item) => {
-    e.stopPropagation();
-    const parsed = parseFloat(editQty);
-    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 10000 || savingPortion) return;
-    setSavingPortion(true);
-    try {
-      await onUpdateItemPortion(meal.id, item.id, Number(parsed.toFixed(2)));
-      setEditingItemId(null);
-    } finally {
-      setSavingPortion(false);
+  if (!meal) return null;
+
+  const handleUpdatePortion = onUpdateItemPortion ?? onUpdateMeal;
+  const activeImageUrl = meal.image_url || localUri;
+  const mealTypeKey = (meal.meal_type || "lunch").toLowerCase();
+  const categoryColor = MEAL_TYPE_COLORS[mealTypeKey] || "#2E6B34";
+
+  const dateVal = meal.logged_at || meal.created_at;
+  let mealTimeStr = "";
+  if (dateVal) {
+    const d = new Date(dateVal);
+    if (!Number.isNaN(d.getTime())) {
+      mealTimeStr = d.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
     }
-  };
+  }
+
+  const priority = getMealPriority(meal);
+  const protein = Math.max(0, Number(meal.total_protein || meal.protein || 0));
+  const carbs = Math.max(0, Number(meal.total_carbs || meal.carbs || 0));
+  const fat = Math.max(0, Number(meal.total_fat || meal.fat || 0));
+
+  const proteinCals = protein * 4;
+  const carbsCals = carbs * 4;
+  const fatCals = fat * 9;
+  const totalMacroCals = proteinCals + carbsCals + fatCals;
+
+  const proteinFlex = totalMacroCals > 0 ? Math.max(0.08, proteinCals / totalMacroCals) : 1;
+  const carbsFlex = totalMacroCals > 0 ? Math.max(0.08, carbsCals / totalMacroCals) : 1;
+  const fatFlex = totalMacroCals > 0 ? Math.max(0.08, fatCals / totalMacroCals) : 1;
+
+  const foodItems = Array.isArray(meal.food_items) ? meal.food_items : [];
 
   const handleDeleteClick = (e) => {
     e.stopPropagation();
@@ -118,6 +116,7 @@ export default function MealCard({ meal, onDelete, onUpdateItemPortion }) {
   };
 
   const handleConfirmDelete = async () => {
+    if (!onDelete) return;
     setDeleting(true);
     try {
       await onDelete(meal.id);
@@ -127,218 +126,207 @@ export default function MealCard({ meal, onDelete, onUpdateItemPortion }) {
     }
   };
 
-  const timeStr = new Date(meal.logged_at).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  const getMealPriority = (m) => {
-    const type = (m.meal_type || "").toLowerCase();
-    const protein = Number(m.total_protein) || 0;
-    const calories = Number(m.total_calories) || 0;
-    if (type === "dinner" || protein >= 35 || calories >= 550) return "high";
-    if (type === "snack" || calories < 300) return "low";
-    return "medium";
-  };
-
-  const priority = getMealPriority(meal);
-  const priorityClass =
-    priority === "high"
-      ? styles.cardPriorityHigh
-      : priority === "low"
-      ? styles.cardPriorityLow
-      : styles.cardPriorityMedium;
-
-  const priorityBadge =
-    priority === "high"
-      ? "Recovery Anchor"
-      : priority === "low"
-      ? "Snack"
-      : "Balanced";
-
   return (
-    <div
-      className={`${styles.card} ${priorityClass} ${expanded ? styles.expanded : ""} ${deleting ? styles.deleting : ""}`}
-      onClick={() => setExpanded(!expanded)}
+    <article
+      className={`${styles.card} ${deleting ? styles.deleting : ""}`}
+      style={{ borderLeftColor: categoryColor }}
     >
-      <div className={styles.header}>
-        <div className={styles.left}>
-          {meal.image_url ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={meal.image_url}
-              alt={meal.meal_type}
-              className={styles.mealThumb}
-            />
-          ) : (
-            <span className={styles.icon}>{renderMealIcon(meal.meal_type)}</span>
-          )}
-          <div className={styles.info}>
-            <div className={styles.typeRow}>
-              <span className={styles.mealType}>{meal.meal_type}</span>
-              <span className={styles.priorityBadge}>{priorityBadge}</span>
-            </div>
-            <div className={styles.glanceableMacros}>
-              P: {meal.total_protein || 0}g • C: {meal.total_carbs || 0}g • F: {meal.total_fat || 0}g
-            </div>
-            <span className={styles.time}>{timeStr}</span>
-          </div>
-        </div>
-        <div className={styles.right}>
-          <span className={styles.calories}>{meal.total_calories}</span>
-          <span className={styles.kcalLabel}>kcal</span>
-          {onDelete && (
+      <div
+        className={styles.cardHeaderArea}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        aria-label={`${meal.meal_type || "Meal"} card, tap to ${expanded ? "collapse" : "expand"}`}
+        onClick={() => setExpanded((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setExpanded((prev) => !prev);
+          }
+        }}
+      >
+        <div className={styles.topRow}>
+          {activeImageUrl ? (
             <button
-              className={styles.deleteBtn}
-              onClick={handleDeleteClick}
-              disabled={deleting}
-              title="Delete meal"
+              type="button"
+              className={styles.thumbWrapper}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPreviewImage?.(activeImageUrl);
+              }}
+              aria-label="View full meal photo"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3,6 5,6 21,6" />
-                <path d="M19,6v14a2,2,0,0,1-2,2H7a2,2,0,0,1-2-2V6m3,0V4a2,2,0,0,1,2-2h4a2,2,0,0,1,2,2v2" />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {expanded && (
-        <div className={styles.items}>
-          {meal.image_url && (
-            <div className={styles.imageContainer}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={meal.image_url}
-                alt={meal.raw_input || meal.meal_type}
-                className={styles.expandedImage}
+                src={activeImageUrl}
+                alt={meal.raw_input || meal.meal_type || "Meal"}
+                className={styles.thumb}
               />
+              <span className={styles.zoomBadge}>VIEW</span>
+            </button>
+          ) : (
+            <div
+              className={styles.typeBadgePlaceholder}
+              style={{ borderColor: `${categoryColor}55` }}
+            >
+              <span className={styles.typeBadgeLetter} style={{ color: categoryColor }}>
+                {mealTypeKey.charAt(0).toUpperCase()}
+              </span>
             </div>
           )}
-          <div className={styles.rawInput}>&ldquo;{meal.raw_input}&rdquo;</div>
 
-          {/* Macro breakdown summary */}
-          <div className={styles.macroSummaryRow}>
-            <span style={{ color: "#38BDF8" }}>P: {meal.total_protein || 0}g</span>
-            <span style={{ color: "#10B981" }}>C: {meal.total_carbs || 0}g</span>
-            <span style={{ color: "#F59E0B" }}>F: {meal.total_fat || 0}g</span>
+          <div className={styles.mainInfo}>
+            <div className={styles.badgeRow}>
+              <Badge
+                label={(meal.meal_type || "MEAL").toUpperCase()}
+                variant="primary"
+                size="sm"
+              />
+              <Badge label={priority.label} variant={priority.variant} size="sm" />
+              {mealTimeStr ? <span className={styles.timeText}>• {mealTimeStr}</span> : null}
+            </div>
+
+            <p className={`${styles.rawInputText} ${expanded ? styles.rawInputExpanded : ""}`}>
+              {meal.raw_input || "Logged Meal"}
+            </p>
+
+            <div className={styles.macroPillsRow}>
+              <span className={styles.macroPillProtein}>P: {protein}g</span>
+              <span className={styles.macroDivider}>·</span>
+              <span className={styles.macroPillCarbs}>C: {carbs}g</span>
+              <span className={styles.macroDivider}>·</span>
+              <span className={styles.macroPillFat}>F: {fat}g</span>
+            </div>
           </div>
 
-          {(meal.food_items || []).map((item) => {
-            const portionLabel = formatPortion(item.quantity, item.unit);
-            const isEditing = editingItemId === item.id;
-            const baseQty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
-            const parsedQty = parseFloat(editQty);
-            const ratio = isEditing && Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty / baseQty : 1;
-            const displayCalories = isEditing ? Math.max(0, Math.round((item.calories || 0) * ratio)) : item.calories;
-            const displayProtein = isEditing ? Number(((item.protein || 0) * ratio).toFixed(1)) : (item.protein || 0);
-            const displayCarbs = isEditing ? Number(((item.carbs || 0) * ratio).toFixed(1)) : (item.carbs || 0);
-            const displayFat = isEditing ? Number(((item.fat || 0) * ratio).toFixed(1)) : (item.fat || 0);
+          <div className={styles.rightCol}>
+            <span className={styles.calorieNumber}>
+              {meal.total_calories || meal.calories || 0}
+            </span>
+            <span className={styles.calorieUnit}>kcal</span>
 
-            return (
-              <div key={item.id} className={styles.foodItemWrapper} onClick={(e) => e.stopPropagation()}>
-                <div className={styles.foodItem}>
-                  <div className={styles.foodItemLeft}>
-                    <div className={styles.foodNameRow}>
-                      <span className={styles.foodName}>{item.name}</span>
-                      {portionLabel && (
-                        onUpdateItemPortion && item.id ? (
-                          <button
-                            type="button"
-                            className={`${styles.foodPortion} ${styles.foodPortionEditable}`}
-                            onClick={(e) => startEditPortion(e, item)}
-                            title="Adjust portion"
-                          >
-                            {portionLabel} ✎
-                          </button>
-                        ) : (
-                          <span className={styles.foodPortion}>{portionLabel}</span>
-                        )
-                      )}
-                    </div>
-                    <span className={styles.foodMacros}>
-                      P: {displayProtein}g · C: {displayCarbs}g · F: {displayFat}g
-                    </span>
-                  </div>
-                  <span className={styles.foodCalories}>{displayCalories} kcal</span>
-                </div>
-
-                {isEditing && (
-                  <div className={styles.portionEditor}>
-                    <div className={styles.portionQuickBtns}>
-                      {[0.5, 1, 1.5, 2].map((mult) => (
-                        <button
-                          key={mult}
-                          type="button"
-                          className={styles.portionQuickBtn}
-                          onClick={() => setEditQty(String(Number((baseQty * mult).toFixed(2))))}
-                        >
-                          {mult}×
-                        </button>
-                      ))}
-                    </div>
-                    <div className={styles.portionInputRow}>
-                      <input
-                        type="number"
-                        step="0.25"
-                        min="0.1"
-                        max="10000"
-                        className={styles.portionInput}
-                        value={editQty}
-                        onChange={(e) => setEditQty(e.target.value)}
-                      />
-                      <span className={styles.portionUnit}>{item.unit || "serving"}</span>
-                      <button
-                        type="button"
-                        className={styles.portionSaveBtn}
-                        onClick={(e) => handleSavePortion(e, item)}
-                        disabled={savingPortion || !Number.isFinite(parsedQty) || parsedQty <= 0}
-                      >
-                        {savingPortion ? "..." : "Save"}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.portionCancelBtn}
-                        onClick={() => setEditingItemId(null)}
-                        disabled={savingPortion}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
+            <div className={styles.actionIconRow}>
+              {isToday && onDelete ? (
+                <button
+                  type="button"
+                  onClick={handleDeleteClick}
+                  className={styles.deleteBtn}
+                  disabled={deleting}
+                  aria-label={`Delete meal ${meal.raw_input || ""}`}
+                  title="Delete meal"
+                >
+                  <CloseIcon size={12} color="var(--color-danger-text)" />
+                </button>
+              ) : null}
+              <span className={styles.expandChevron} aria-hidden="true">
+                {expanded ? (
+                  <ChevronUpIcon size={15} color="var(--color-text-secondary)" />
+                ) : (
+                  <ChevronDownIcon size={15} color="var(--color-text-secondary)" />
                 )}
-              </div>
-            );
-          })}
+              </span>
+            </div>
+          </div>
         </div>
-      )}
 
-      <div className={styles.expandHint}>
-        <svg
-          className={styles.chevron}
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="6,9 12,15 18,9" />
-        </svg>
+        <div className={styles.macroRatioBarContainer} aria-hidden="true">
+          <div
+            className={styles.macroBarSegment}
+            style={{ flexGrow: proteinFlex, backgroundColor: "var(--color-protein)" }}
+          />
+          <div
+            className={styles.macroBarSegment}
+            style={{ flexGrow: carbsFlex, backgroundColor: "var(--color-carbs)" }}
+          />
+          <div
+            className={styles.macroBarSegment}
+            style={{ flexGrow: fatFlex, backgroundColor: "var(--color-fat)" }}
+          />
+        </div>
       </div>
 
-      {showConfirmModal && (
-        <ConfirmDeleteMealModal
-          isOpen={showConfirmModal}
-          onClose={() => setShowConfirmModal(false)}
-          onConfirm={handleConfirmDelete}
-          meal={meal}
-          isDeleting={deleting}
-        />
-      )}
-    </div>
+      {expanded ? (
+        <div className={styles.expandedBody}>
+          {activeImageUrl ? (
+            <button
+              type="button"
+              className={styles.imageBannerContainer}
+              onClick={() => onPreviewImage?.(activeImageUrl)}
+              aria-label="View enlarged meal photo"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeImageUrl}
+                alt={meal.raw_input || meal.meal_type || "Meal"}
+                className={styles.imageBanner}
+              />
+              <span className={styles.imageBannerOverlay}>Tap to enlarge photo</span>
+            </button>
+          ) : null}
+
+          {foodItems.length > 0 ? (
+            <div className={styles.foodItemsBox}>
+              <div className={styles.foodItemsHeader}>
+                <span className={styles.foodItemsHeaderTitle}>ITEMIZED FOOD BREAKDOWN</span>
+                <span className={styles.foodItemsCount}>
+                  {foodItems.length} {foodItems.length === 1 ? "item" : "items"}
+                </span>
+              </div>
+
+              {foodItems.map((item, idx) => {
+                const portionLabel = formatPortion(item.quantity, item.unit);
+                const canEdit = Boolean(isToday && handleUpdatePortion && item.id);
+                return (
+                  <div key={item.id || idx} className={styles.foodItemRow}>
+                    <div className={styles.foodItemLeft}>
+                      <div className={styles.foodItemNameRow}>
+                        <span className={styles.foodItemName}>{item.name}</span>
+                        {portionLabel ? (
+                          canEdit ? (
+                            <button
+                              type="button"
+                              className={`${styles.foodItemPortion} ${styles.foodItemPortionEditable}`}
+                              onClick={() => setEditingItem(item)}
+                              aria-label={`Edit portion for ${item.name}`}
+                              title="Edit portion"
+                            >
+                              <span>{portionLabel}</span>
+                              <EditIcon size={11} color="var(--color-primary)" />
+                            </button>
+                          ) : (
+                            <span className={styles.foodItemPortion}>{portionLabel}</span>
+                          )
+                        ) : null}
+                      </div>
+                      <span className={styles.foodItemMacros}>
+                        P: {item.protein || 0}g · C: {item.carbs || 0}g · F: {item.fat || 0}g
+                      </span>
+                    </div>
+                    <span className={styles.foodItemCals}>{item.calories} kcal</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <PortionEditModal
+        visible={Boolean(editingItem)}
+        mealId={meal.id}
+        meal={meal}
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSave={handleUpdatePortion}
+      />
+
+      <ConfirmDeleteMealModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={handleConfirmDelete}
+        meal={meal}
+        isDeleting={deleting}
+      />
+    </article>
   );
 }

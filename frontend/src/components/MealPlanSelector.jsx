@@ -1,345 +1,664 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { getSuggestedMealPlans } from "@/lib/api";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { getSuggestedMealPlans, selectMealPlan } from "@/lib/api";
+import { useSubscription } from "@/hooks/useSubscription";
+import { useToast } from "@/context/ToastContext";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  SparkleIcon,
+} from "@/components/ui/Icons";
 import styles from "./MealPlanSelector.module.css";
 
 const AI_STEPS = [
   {
     step: "01",
-    title: "Analyzing Targets",
-    detail: "Evaluating calories, protein ratio, and fitness goals...",
+    title: "Analyzing Nutrition Targets",
+    detail: "Reading daily calories, protein split, and fitness goal...",
   },
   {
     step: "02",
-    title: "Filtering Diet",
-    detail: "Matching cuisine preferences, restrictions, and budget tier...",
+    title: "Filtering Dietary Preferences",
+    detail: "Matching cuisine styles, dietary restrictions, and budget tier...",
   },
   {
     step: "03",
-    title: "Balancing Meals",
+    title: "Balancing Daily Meals",
     detail: "Designing optimal portions for breakfast, lunch, and dinner...",
   },
   {
     step: "04",
-    title: "Auditing Macros",
-    detail: "Validating macro distribution and ingredient estimates...",
+    title: "Estimating Costs & Macros",
+    detail: "Auditing ingredient pricing and macronutrient distribution...",
   },
   {
     step: "05",
-    title: "Finalizing Plans",
-    detail: "Polishing menus and recipes for selection...",
+    title: "Finalizing 3 Custom Plans",
+    detail: "Polishing dish descriptions and recipes for your review...",
   },
 ];
 
-export default function MealPlanSelector({ initialPlans, onSelectPlan, onBackToWizard, onClose }) {
-  const [plans, setPlans] = useState(initialPlans?.plans || []);
-  const [loading, setLoading] = useState(!initialPlans?.plans?.length);
+function MealPlanSelectorBody({
+  initialPlans,
+  onSelectPlan,
+  onPlanSelected,
+  onBackToWizard,
+  onClose,
+  titleId,
+  selectingId,
+  setSelectingId,
+}) {
+  const { subResolved, requireAccess, handleApiError } = useSubscription();
+  const { showToast } = useToast();
+
+  const initialPlanList = Array.isArray(initialPlans?.plans)
+    ? initialPlans.plans
+    : [];
+
+  const [fetchedPlans, setFetchedPlans] = useState([]);
+  const [fetching, setFetching] = useState(() => initialPlanList.length === 0);
   const [error, setError] = useState(null);
-  const [selectingId, setSelectingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
+  const hasAttemptedFetchRef = useRef(false);
+
+  const plans = fetchedPlans.length > 0 ? fetchedPlans : initialPlanList;
+  const isLoading = fetching && plans.length === 0 && !error;
+
   const loadMealPlans = useCallback(async () => {
+    if (
+      subResolved &&
+      !requireAccess("Upgrade to CoreControl Pro to generate AI meal plans.")
+    ) {
+      setError("CoreControl Pro is required to generate AI meal plans.");
+      setFetching(false);
+      return;
+    }
+
+    hasAttemptedFetchRef.current = true;
+    setActiveStepIndex(0);
+    setFetching(true);
     setError(null);
-    setLoading(true);
     try {
       const data = await getSuggestedMealPlans();
-      setPlans(data.plans || []);
+      setFetchedPlans(Array.isArray(data?.plans) ? data.plans : []);
     } catch (err) {
-      setError(err.message || "Failed to load meal plans. Please try again.");
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to generate AI meal plans."
+        )
+      ) {
+        setError(
+          "Your 7-day free trial has ended. Upgrade to generate AI meal plans."
+        );
+        return;
+      }
+      setError(
+        err?.message || "Failed to generate AI meal plans. Please try again."
+      );
     } finally {
-      setLoading(false);
+      setFetching(false);
     }
-  }, []);
+  }, [subResolved, requireAccess, handleApiError]);
 
   useEffect(() => {
-    if (initialPlans?.plans?.length) return;
+    if (initialPlanList.length > 0 || hasAttemptedFetchRef.current) {
+      return;
+    }
     let ignore = false;
-    async function load() {
-      setError(null);
+    hasAttemptedFetchRef.current = true;
+
+    const run = async () => {
+      if (
+        subResolved &&
+        !requireAccess("Upgrade to CoreControl Pro to generate AI meal plans.")
+      ) {
+        if (!ignore) {
+          setError("CoreControl Pro is required to generate AI meal plans.");
+          setFetching(false);
+        }
+        return;
+      }
+
       try {
         const data = await getSuggestedMealPlans();
-        if (!ignore) setPlans(data.plans || []);
+        if (!ignore) {
+          setFetchedPlans(Array.isArray(data?.plans) ? data.plans : []);
+        }
       } catch (err) {
-        if (!ignore) setError(err.message || "Failed to load meal plans. Please try again.");
+        if (!ignore) {
+          if (
+            handleApiError(
+              err,
+              "Your 7-day free trial has ended. Upgrade to generate AI meal plans."
+            )
+          ) {
+            setError(
+              "Your 7-day free trial has ended. Upgrade to generate AI meal plans."
+            );
+          } else {
+            setError(
+              err?.message ||
+                "Failed to generate AI meal plans. Please try again."
+            );
+          }
+        }
       } finally {
-        if (!ignore) setLoading(false);
+        if (!ignore) {
+          setFetching(false);
+        }
       }
-    }
-    load();
+    };
+
+    run();
     return () => {
       ignore = true;
     };
-  }, [initialPlans]);
+  }, [initialPlanList.length, subResolved, requireAccess, handleApiError]);
 
-  // Step sequencer interval during AI generation
   useEffect(() => {
-    if (!loading) return;
+    if (!isLoading) return;
     const interval = setInterval(() => {
-      setActiveStepIndex((prev) => (prev < AI_STEPS.length - 1 ? prev + 1 : prev));
+      setActiveStepIndex((prev) =>
+        prev < AI_STEPS.length - 1 ? prev + 1 : prev
+      );
     }, 3600);
 
     return () => {
       clearInterval(interval);
-      setActiveStepIndex(0);
     };
-  }, [loading]);
+  }, [isLoading]);
 
-  const handleChoosePlan = async (plan) => {
-    setSelectingId(plan.plan_id || plan.title);
+  const handleChoosePlan = async (plan, idx) => {
+    if (
+      subResolved &&
+      !requireAccess("Upgrade to CoreControl Pro to activate a meal plan.")
+    ) {
+      return;
+    }
+
+    const planKey = plan.plan_id || plan.title || plan.plan_name || idx;
+    const planTitle =
+      plan.title || plan.plan_name || plan.name || `Meal Plan #${idx + 1}`;
+    setSelectingId(planKey);
+    setActionError(null);
     try {
-      await onSelectPlan(plan);
+      if (onSelectPlan) {
+        await onSelectPlan(plan);
+      } else if (onPlanSelected) {
+        const updated = await selectMealPlan(plan);
+        showToast({
+          type: "success",
+          title: "Meal Plan Activated",
+          message: `Activated: ${planTitle}`,
+        });
+        await onPlanSelected(updated);
+      }
     } catch (err) {
-      console.error(err);
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to activate a meal plan."
+        )
+      ) {
+        return;
+      }
+      setActionError(err?.message || "Failed to activate meal plan.");
     } finally {
       setSelectingId(null);
     }
   };
 
-  if (loading) {
-    const progressPercent = Math.min(
-      95,
-      Math.round(((activeStepIndex + 1) / AI_STEPS.length) * 100)
-    );
+  const progressPercent = Math.min(
+    95,
+    Math.round(((activeStepIndex + 1) / AI_STEPS.length) * 100)
+  );
 
-    return (
-      <div className={styles.selectorOverlay}>
-        <div className={styles.loadingContainer}>
-          <div className={styles.aiGlowIconWrapper}>
-            <div className={styles.aiGlowPulse} />
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary, #E8A020)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
-              <path d="M5 3v4"/>
-              <path d="M19 17v4"/>
-              <path d="M3 5h4"/>
-              <path d="M17 19h4"/>
-            </svg>
-          </div>
+  return (
+    <div className={styles.selectorShell}>
+      <div className={styles.modalHeader}>
+        <h1 id={titleId} className={styles.headerTitle}>
+          AI Meal Plan Generator
+        </h1>
+        <div className={styles.headerActions}>
+          {onBackToWizard && !isLoading ? (
+            <button
+              type="button"
+              className={styles.editTargetsBtn}
+              onClick={onBackToWizard}
+              disabled={Boolean(selectingId)}
+            >
+              Edit Targets
+            </button>
+          ) : null}
+          {onClose ? (
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={onClose}
+              disabled={Boolean(selectingId)}
+              aria-label="Close meal plan generator"
+            >
+              <CloseIcon size={16} />
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-          <h2 className={styles.loadingTitle}>Generating Meal Plans</h2>
-          <p className={styles.loadingSubtitle}>
-            Optimizing portions, macro splits, and ingredient targets.
-          </p>
-
-          {/* Progress Bar */}
-          <div className={styles.progressContainer}>
-            <div className={styles.progressHeader}>
-              <span className={styles.progressLabel}>
-                Step {activeStepIndex + 1} of {AI_STEPS.length}
-              </span>
-              <span className={styles.progressValue}>{progressPercent}%</span>
+      {isLoading ? (
+        <div className={styles.loadingScroll}>
+          <div className={styles.loadingInner}>
+            <div className={styles.glowIconWrapper}>
+              <div className={styles.glowPulse} aria-hidden="true" />
+              <SparkleIcon size={24} color="var(--color-primary)" />
             </div>
-            <div className={styles.progressBarTrack}>
+
+            <h2 className={styles.loadingTitle}>Crafting Your Meal Plans</h2>
+            <p className={styles.loadingSubtitle}>
+              Evaluating your target macros, preferences, and local ingredient
+              costs.
+            </p>
+
+            <div className={styles.progressContainer}>
+              <div className={styles.progressHeaderRow}>
+                <span className={styles.progressStepLbl}>
+                  Step {activeStepIndex + 1} of {AI_STEPS.length}
+                </span>
+                <span className={styles.progressPercentLbl}>
+                  {progressPercent}%
+                </span>
+              </div>
               <div
-                className={styles.progressBarFill}
-                style={{ width: `${progressPercent}%` }}
-              />
+                className={styles.progressBarTrack}
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={styles.progressBarFill}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
             </div>
+
+            <div className={styles.stepsList}>
+              {AI_STEPS.map((step, idx) => {
+                const isCompleted = idx < activeStepIndex;
+                const isCurrent = idx === activeStepIndex;
+
+                return (
+                  <div
+                    key={step.title}
+                    className={`${styles.stepItem} ${
+                      isCompleted ? styles.stepItemCompleted : ""
+                    } ${isCurrent ? styles.stepItemActive : ""}`}
+                  >
+                    <div className={styles.stepStatusIcon}>
+                      {isCompleted ? (
+                        <CheckIcon size={14} color="var(--color-success)" />
+                      ) : isCurrent ? (
+                        <span
+                          className={styles.stepMiniSpinner}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <span
+                          className={styles.pendingDot}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+
+                    <div className={styles.stepTextCol}>
+                      <div className={styles.stepTitleRow}>
+                        <span className={styles.stepNumberBadge}>
+                          {step.step}
+                        </span>
+                        <span
+                          className={`${styles.stepTitle} ${
+                            isCurrent ? styles.stepTitleActive : ""
+                          }`}
+                        >
+                          {step.title}
+                        </span>
+                      </div>
+                      {isCurrent ? (
+                        <p className={styles.stepDetailText}>{step.detail}</p>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className={styles.loadingFooterNote}>
+              Macro calculation usually takes 5–10 seconds
+            </p>
+          </div>
+        </div>
+      ) : error ? (
+        <div className={styles.errorContainer}>
+          <div className={styles.errorIconWrap}>
+            <AlertTriangleIcon size={24} color="var(--color-danger-text)" />
+          </div>
+          <h2 className={styles.errorTitle}>Generation Failed</h2>
+          <p className={styles.errorMsg}>{error}</p>
+
+          <div className={styles.errorActions}>
+            <button
+              type="button"
+              className={styles.retryBtn}
+              onClick={loadMealPlans}
+            >
+              Retry AI Generation
+            </button>
+
+            {onBackToWizard ? (
+              <button
+                type="button"
+                className={styles.dismissBtn}
+                onClick={onBackToWizard}
+              >
+                <ChevronLeftIcon size={16} />
+                <span>Edit Targets</span>
+              </button>
+            ) : null}
+
+            {onClose ? (
+              <button
+                type="button"
+                className={styles.dismissBtn}
+                onClick={onClose}
+              >
+                Keep Current Plan
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <div className={styles.scroll}>
+          <div className={styles.screenHeader}>
+            <span className={styles.stepPill}>Select Active Plan</span>
+            <h2 className={styles.screenTitle}>Choose Your Daily Meal Plan</h2>
+            <p className={styles.screenSubtitle}>
+              Based on your metrics &amp; budget, pick the schedule that best
+              fits your daily routine.
+            </p>
           </div>
 
-          {/* Step Sequencer List */}
-          <div className={styles.stepsList}>
-            {AI_STEPS.map((step, idx) => {
-              const isCompleted = idx < activeStepIndex;
-              const isCurrent = idx === activeStepIndex;
-              const isPending = idx > activeStepIndex;
+          {actionError ? (
+            <div className={styles.actionErrorBanner} role="alert">
+              {actionError}
+            </div>
+          ) : null}
+
+          <div className={styles.plansGrid}>
+            {plans.map((plan, idx) => {
+              const planKey =
+                plan.plan_id || plan.title || plan.plan_name || idx;
+              const isSelected = selectingId === planKey;
+              const mealsList = Array.isArray(plan.meals) ? plan.meals : [];
+              const planTitle =
+                plan.title ||
+                plan.plan_name ||
+                plan.name ||
+                `Meal Plan #${idx + 1}`;
+              const planCals = Math.round(
+                plan.daily_calories ??
+                  plan.total_calories ??
+                  mealsList.reduce(
+                    (acc, m) => acc + (Number(m.calories) || 0),
+                    0
+                  )
+              );
+              const planProtein = Math.round(
+                plan.protein_g ??
+                  plan.total_protein ??
+                  mealsList.reduce(
+                    (acc, m) => acc + (Number(m.protein) || 0),
+                    0
+                  )
+              );
+              const planCarbs = Math.round(
+                plan.carbs_g ??
+                  plan.total_carbs ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.carbs) || 0), 0)
+              );
+              const planFat = Math.round(
+                plan.fat_g ??
+                  plan.total_fat ??
+                  mealsList.reduce((acc, m) => acc + (Number(m.fat) || 0), 0)
+              );
 
               return (
-                <div
-                  key={step.title}
-                  className={`${styles.stepItem} ${
-                    isCompleted
-                      ? styles.stepCompleted
-                      : isCurrent
-                      ? styles.stepActive
-                      : styles.stepPending
-                  }`}
-                >
-                  <div className={styles.stepStatusIcon}>
-                    {isCompleted ? (
-                      <span className={styles.checkIcon}>✓</span>
-                    ) : isCurrent ? (
-                      <span className={styles.stepMiniSpinner} />
-                    ) : (
-                      <span className={styles.pendingDot} />
-                    )}
+                <article key={plan.plan_id || idx} className={styles.planCard}>
+                  <div>
+                    <div className={styles.planCardTop}>
+                      <div className={styles.planCardHeader}>
+                        <span className={styles.planBadge}>
+                          Plan #{idx + 1}
+                        </span>
+                        {plan.estimated_cost ? (
+                          <span className={styles.costBadge}>
+                            {plan.estimated_cost}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <h3 className={styles.planTitle}>{planTitle}</h3>
+                      {plan.tagline ? (
+                        <p className={styles.planTagline}>{plan.tagline}</p>
+                      ) : null}
+                    </div>
+
+                    <div className={styles.macroRow}>
+                      <div className={styles.macroBox}>
+                        <span
+                          className={`${styles.macroVal} ${styles.macroValCals}`}
+                        >
+                          {planCals}
+                        </span>
+                        <span className={styles.macroLbl}>Calories</span>
+                      </div>
+                      <div className={styles.macroBox}>
+                        <span
+                          className={`${styles.macroVal} ${styles.macroValProtein}`}
+                        >
+                          {planProtein}g
+                        </span>
+                        <span className={styles.macroLbl}>Protein</span>
+                      </div>
+                      <div className={styles.macroBox}>
+                        <span
+                          className={`${styles.macroVal} ${styles.macroValCarbs}`}
+                        >
+                          {planCarbs}g
+                        </span>
+                        <span className={styles.macroLbl}>Carbs</span>
+                      </div>
+                      <div className={styles.macroBox}>
+                        <span
+                          className={`${styles.macroVal} ${styles.macroValFat}`}
+                        >
+                          {planFat}g
+                        </span>
+                        <span className={styles.macroLbl}>Fat</span>
+                      </div>
+                    </div>
+
+                    <h4 className={styles.breakdownHeader}>
+                      Daily Meal Schedule
+                    </h4>
+                    <div className={styles.mealsContainer}>
+                      {mealsList.map((m, mIdx) => (
+                        <div key={mIdx} className={styles.mealItemBox}>
+                          <div className={styles.mealItemTopRow}>
+                            <span className={styles.mealTypePill}>
+                              {m.meal_type}
+                            </span>
+                            <span className={styles.mealCalsText}>
+                              {m.calories} kcal
+                            </span>
+                          </div>
+
+                          <h5 className={styles.dishNameText}>{m.dish_name}</h5>
+
+                          {Array.isArray(m.ingredients) &&
+                          m.ingredients.length > 0 ? (
+                            <ul className={styles.ingredientsList}>
+                              {m.ingredients.map((ing, ingIdx) => (
+                                <li
+                                  key={ingIdx}
+                                  className={styles.ingredientBullet}
+                                >
+                                  {ing}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : m.description ? (
+                            <p className={styles.descriptionText}>
+                              {m.description}
+                            </p>
+                          ) : null}
+
+                          <div className={styles.mealMacroRow}>
+                            <span>
+                              P:{" "}
+                              <strong className={styles.mealMacroStrong}>
+                                {m.protein}g
+                              </strong>
+                            </span>
+                            <span>
+                              C:{" "}
+                              <strong className={styles.mealMacroStrong}>
+                                {m.carbs}g
+                              </strong>
+                            </span>
+                            <span>
+                              F:{" "}
+                              <strong className={styles.mealMacroStrong}>
+                                {m.fat}g
+                              </strong>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className={styles.stepContent}>
-                    <div className={styles.stepTitleRow}>
-                      <span className={styles.stepNumberBadge}>{step.step}</span>
-                      <span className={styles.stepTitleText}>{step.title}</span>
-                    </div>
-                    {isCurrent && (
-                      <p className={styles.stepDetailText}>{step.detail}</p>
+                  <button
+                    type="button"
+                    className={styles.selectBtn}
+                    onClick={() => handleChoosePlan(plan, idx)}
+                    disabled={Boolean(selectingId)}
+                  >
+                    {isSelected ? (
+                      <>
+                        <span
+                          className={styles.btnSpinner}
+                          aria-hidden="true"
+                        />
+                        <span>Activating Plan...</span>
+                      </>
+                    ) : (
+                      "Activate This Meal Plan"
                     )}
-                  </div>
-                </div>
+                  </button>
+                </article>
               );
             })}
           </div>
 
-          <p className={styles.loadingFooterNote}>
-            Macro optimization usually takes 5–10 seconds
-          </p>
+          <div className={styles.disclaimerBox}>
+            <strong>Disclaimer:</strong> Nutritional targets are for general
+            guidance only. Consult a healthcare professional for clinical needs.
+          </div>
         </div>
-      </div>
-    );
-  }
+      )}
+    </div>
+  );
+}
 
-  if (error) {
-    return (
-      <div className={styles.selectorOverlay}>
-        <div className={styles.errorContainer}>
-          <div className={styles.errorIcon}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E05252" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
-          <h3 style={{ fontSize: "1.1rem", marginBottom: "0.85rem", lineHeight: "1.4" }}>
-            {error}
-          </h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", width: "100%", marginTop: "0.5rem" }}>
-            <button className={styles.retryBtn} onClick={loadMealPlans}>
-              Retry Generation
-            </button>
-            {onBackToWizard && (
-              <button
-                className={styles.changeMetricsBtn}
-                onClick={onBackToWizard}
-                style={{ width: "100%" }}
-              >
-                ← Back
-              </button>
-            )}
-            {onClose && (
-              <button
-                className={styles.changeMetricsBtn}
-                onClick={onClose}
-                style={{ width: "100%" }}
-              >
-                ✕ Close
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
+export default function MealPlanSelector({
+  isOpen = true,
+  visible = true,
+  initialPlans,
+  userGoals: _userGoals,
+  onSelectPlan,
+  onPlanSelected,
+  onBackToWizard,
+  onClose,
+}) {
+  const open = Boolean(isOpen && visible);
+  const [selectingId, setSelectingId] = useState(null);
+  const dialogRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Ignore in non-DOM test environments
+        }
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleBackdropClick = (e) => {
+    if (selectingId || !onClose) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const clickedOutside =
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom;
+    if (clickedOutside) {
+      onClose();
+    }
+  };
 
   return (
-    <div className={styles.selectorOverlay}>
-      <div className={styles.selectorContainer}>
-        {/* Header */}
-        <div className={styles.selectorHeader}>
-          <div>
-            <span className={styles.badge}>Step 5 • Select Active Plan</span>
-            <h2 className={styles.title}>Choose Your Daily Meal Plan</h2>
-            <p className={styles.subtitle}>
-              Select the plan that best fits your daily routine and budget.
-            </p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-            {onBackToWizard && (
-              <button className={styles.changeMetricsBtn} onClick={onBackToWizard}>
-                Edit Targets
-              </button>
-            )}
-            {onClose && (
-              <button
-                type="button"
-                className={styles.changeMetricsBtn}
-                onClick={onClose}
-                aria-label="Close"
-              >
-                ✕ Close
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 3 Meal Plan Cards Grid */}
-        <div className={styles.plansGrid}>
-          {plans.map((plan, idx) => {
-            const isSelected = selectingId === (plan.plan_id || plan.title);
-            return (
-              <div key={plan.plan_id || idx} className={styles.planCard}>
-                <div className={styles.cardTop}>
-                  <div className={styles.planBadge}>Plan #{idx + 1}</div>
-                  <h3 className={styles.planTitle}>{plan.title}</h3>
-                  <p className={styles.planTagline}>{plan.tagline}</p>
-                  <span className={styles.costBadge}>{plan.estimated_cost}</span>
-                </div>
-
-                {/* Macro Summary Pill */}
-                <div className={styles.macroPillGrid}>
-                  <div className={styles.macroStat}>
-                    <span className={styles.statVal}>{plan.daily_calories}</span>
-                    <span className={styles.statLbl}>kcal</span>
-                  </div>
-                  <div className={styles.macroStat}>
-                    <span className={styles.statVal}>{plan.protein_g}g</span>
-                    <span className={styles.statLbl}>Protein</span>
-                  </div>
-                  <div className={styles.macroStat}>
-                    <span className={styles.statVal}>{plan.carbs_g}g</span>
-                    <span className={styles.statLbl}>Carbs</span>
-                  </div>
-                  <div className={styles.macroStat}>
-                    <span className={styles.statVal}>{plan.fat_g}g</span>
-                    <span className={styles.statLbl}>Fat</span>
-                  </div>
-                </div>
-
-                {/* Meals Breakdown Preview */}
-                <div className={styles.mealsList}>
-                  <h4 className={styles.mealsListHeading}>Daily Meal Breakdown</h4>
-                  {plan.meals?.map((m, mIdx) => (
-                    <div key={mIdx} className={styles.mealItem}>
-                      <div className={styles.mealItemHeader}>
-                        <span className={styles.mealTypeBadge}>{m.meal_type}</span>
-                        <span className={styles.mealDishName}>{m.dish_name}</span>
-                      </div>
-
-                      {/* Bulleted Ingredients */}
-                      {m.ingredients && m.ingredients.length > 0 ? (
-                        <ul className={styles.ingredientsList}>
-                          {m.ingredients.map((ing, ingIdx) => (
-                            <li key={ingIdx} className={styles.ingredientItem}>
-                              • {ing}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : m.description ? (
-                        <p className={styles.mealDesc}>{m.description}</p>
-                      ) : null}
-
-                      <div className={styles.mealItemMacros}>
-                        <span>{m.calories} kcal</span> • <span>{m.protein}g P</span> • <span>{m.carbs}g C</span> • <span>{m.fat}g F</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Action Button */}
-                <button
-                  className={styles.selectPlanBtn}
-                  onClick={() => handleChoosePlan(plan)}
-                  disabled={isSelected}
-                >
-                  {isSelected ? "Activating Plan..." : "Activate Meal Plan"}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className={styles.legalDisclaimerBox}>
-          <strong>Disclaimer:</strong> AI suggestions and macro estimates are for general wellness and educational purposes only, not medical advice. Consult a healthcare provider for clinical needs.
-        </div>
-      </div>
-    </div>
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        if (selectingId) {
+          e.preventDefault();
+          return;
+        }
+        onClose?.();
+      }}
+      onClick={handleBackdropClick}
+    >
+      <MealPlanSelectorBody
+        key={open ? "open" : "closed"}
+        initialPlans={initialPlans}
+        onSelectPlan={onSelectPlan}
+        onPlanSelected={onPlanSelected}
+        onBackToWizard={onBackToWizard}
+        onClose={onClose}
+        titleId={titleId}
+        selectingId={selectingId}
+        setSelectingId={setSelectingId}
+      />
+    </dialog>
   );
 }

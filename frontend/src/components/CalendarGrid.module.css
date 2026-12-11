@@ -1,76 +1,67 @@
 .container {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  animation: slideDown 0.25s ease;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
 }
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: 12px;
 }
 
 .monthLabel {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-primary);
 }
 
 .navBtn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  background: transparent;
+  min-width: 36px;
+  min-height: 36px;
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
-  border-radius: 0.4rem;
-  color: var(--color-text-tertiary);
-  font-size: 1.2rem;
+  border-radius: 8px;
+  color: var(--color-text-primary);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .navBtn:hover {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  background: var(--color-primary-light);
 }
 
 .dayHeaders {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  margin-bottom: 0.5rem;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .dayHeader {
-  font-size: 0.65rem;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: var(--color-text-secondary);
   text-align: center;
-  padding: 0.3rem 0;
+  padding: 4px 0;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  gap: 4px;
+}
+
+.emptyCell {
+  height: 48px;
 }
 
 .cell {
@@ -78,33 +69,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 0.4rem 0.2rem;
+  gap: 2px;
+  height: 48px;
+  padding: 2px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
-  min-height: 44px;
+  font-family: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .cell:hover {
   background: var(--color-surface-elevated);
-  border-color: var(--color-border);
-}
-
-.cell.faded {
-  opacity: 0.25;
-}
-
-.cell.selected {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.cell.selected .cellNum,
-.cell.selected .cellCalories {
-  color: white;
+  border-color: var(--color-border-hover);
 }
 
 .cell.today:not(.selected) {
@@ -116,49 +94,106 @@
   font-weight: 700;
 }
 
-/* Status colors — subtle background tints */
-.cell.light:not(.selected) {
-  background: rgba(34, 197, 94, 0.08);
+.cell.selected {
+  background: var(--color-primary-light);
+  border: 1.5px solid var(--color-primary);
 }
 
-.cell.good:not(.selected) {
-  background: rgba(34, 197, 94, 0.15);
+.cell.selected .cellNum,
+.cell.selected .cellCalories {
+  color: var(--color-primary);
+  font-weight: 700;
 }
 
-.cell.over:not(.selected) {
-  background: rgba(239, 68, 68, 0.12);
+.cell.good {
+  background: var(--color-success-subtle);
+}
+
+.cell.good .cellCalories {
+  color: var(--color-success);
+}
+
+.cell.light {
+  background: var(--color-warning-subtle);
+}
+
+.cell.light .cellCalories {
+  color: var(--color-warning);
+}
+
+.cell.over {
+  background: var(--color-danger-subtle);
+}
+
+.cell.over .cellCalories {
+  color: var(--color-danger);
 }
 
 .cellNum {
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-text-primary);
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .cellCalories {
-  font-size: 0.55rem;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  line-height: 1;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  line-height: 1.1;
 }
 
-@media (max-width: 600px) {
+.cellPlaceholder {
+  height: 12px;
+}
+
+.legendRow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.legendDotSuccess {
+  background: var(--color-success);
+}
+
+.legendDotWarning {
+  background: var(--color-warning);
+}
+
+.legendDotDanger {
+  background: var(--color-danger);
+}
+
+.legendText {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+@media (max-width: 480px) {
   .container {
-    padding: 0.75rem 0.4rem;
-    border-radius: 0.85rem;
+    padding: 12px 10px;
   }
 
-  .cell {
-    padding: 0.25rem 0.05rem;
-    min-height: 38px;
-  }
-
-  .cellNum {
-    font-size: 0.72rem;
-  }
-
-  .cellCalories {
-    font-size: 0.5rem;
+  .cell,
+  .emptyCell {
+    height: 44px;
   }
 }

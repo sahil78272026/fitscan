@@ -2,298 +2,17 @@
   min-height: 100vh;
   background: var(--color-bg);
   color: var(--color-text-primary);
-  padding: 2rem var(--container-padding, 1.25rem) 5.5rem;
-  position: relative;
-  z-index: 1;
+  padding-bottom: 120px;
 }
 
 .container {
   width: 100%;
-  max-width: var(--container-max, 520px);
+  max-width: var(--container-max, 560px);
   margin: 0 auto;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-}
-
-/* Header */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.backBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-decoration: none;
-}
-
-.backBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--color-border-hover);
-}
-
-.pageTitle {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--color-text-primary);
-  margin: 0;
-}
-
-/* User Card */
-.userCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: #fff;
-  box-shadow: 0 4px 14px var(--color-primary-glow);
-}
-
-.userInfo {
-  flex: 1;
-}
-
-.userName {
-  font-size: 1.2rem;
-  font-weight: 700;
-  margin: 0 0 0.2rem 0;
-  color: var(--color-text-primary);
-}
-
-.userPhone {
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-/* Section Header */
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.sectionTitle {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Metrics Grid */
-.metricsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
-}
-
-.metricCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
-  padding: 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.metricLabel {
-  font-size: 0.75rem;
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-weight: 500;
-}
-
-.metricValue {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--color-accent);
-}
-
-/* Active Plan Card */
-.activePlanCard {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(167, 139, 250, 0.05) 100%);
-  border: 1px solid rgba(99, 102, 241, 0.3);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.planHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.planBadge {
-  background: rgba(99, 102, 241, 0.2);
-  color: var(--color-accent);
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.25rem 0.65rem;
-  border-radius: 9999px;
-  display: inline-block;
-  margin-bottom: 0.4rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.planTitle {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-text-primary);
-  margin: 0 0 0.25rem 0;
-}
-
-.planTagline {
-  font-size: 0.85rem;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-.macroPills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.macroPill {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-  padding: 0.35rem 0.65rem;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
-}
-
-.macroPill strong {
-  color: var(--color-primary);
-}
-
-/* Action Buttons */
-.actionBtnRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.primaryBtn {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
-  color: #fff;
-  border: none;
-  padding: 0.65rem 1.1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  box-shadow: 0 4px 12px var(--color-primary-glow);
-}
-
-.primaryBtn:hover {
-  opacity: 0.95;
-  transform: translateY(-1px);
-}
-
-.secondaryBtn {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  padding: 0.65rem 1.1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.secondaryBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--color-border-hover);
-}
-
-.logoutBtn {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--color-danger);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  padding: 0.7rem 1.1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.logoutBtn:hover {
-  background: rgba(239, 68, 68, 0.2);
-}
-
-.deleteAccountBtn {
-  background: rgba(248, 81, 73, 0.08);
-  color: #ff7b72;
-  border: 1px solid rgba(248, 81, 73, 0.35);
-  padding: 0.7rem 1.1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.deleteAccountBtn:hover {
-  background: rgba(248, 81, 73, 0.18);
-  border-color: #ff7b72;
+  gap: 16px;
 }
 
 .loader {
@@ -301,14 +20,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 50vh;
-  gap: 1rem;
+  min-height: 55vh;
+  gap: 12px;
   color: var(--color-text-secondary);
+  font-size: 14px;
 }
 
 .loaderSpinner {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 3px solid var(--color-border);
   border-top-color: var(--color-primary);
   border-radius: 50%;
@@ -321,213 +41,499 @@
   }
 }
 
-/* Subscription Tier & Rotation Badges */
-.userTopRow {
+/* User Card */
+.userCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatarImage {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+
+.avatarText {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.userInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.userHeaderRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 8px;
+}
+
+.userName {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proCrownBadge {
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.userPhone {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subStatusRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.subBadge {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.subBadgeTrial {
+  background: var(--color-info-subtle);
+  border-color: var(--color-info);
+  color: var(--color-info);
+}
+
+.subBadgeExpired {
+  background: var(--color-danger-subtle);
+  border-color: var(--color-danger);
+  color: var(--color-danger-text);
+}
+
+.upgradeBtnTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.upgradeBtnTrigger:hover {
+  background: var(--color-primary-hover);
+}
+
+/* Compact Subscription & Billing Card */
+.billingCompactCard {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.billingCompactCard:hover {
+  border-color: var(--color-primary-border);
+  transform: translateY(-1px);
+}
+
+.billingCompactLeft {
+  flex: 1;
+  min-width: 0;
+}
+
+.billingCompactTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.proBadgePill {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: #fff;
-  background: linear-gradient(135deg, #a855f7, #6366f1);
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  letter-spacing: 0.03em;
-  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.35);
-}
-
-.upgradeHeaderBtn {
-  font-size: 0.76rem;
+.billingTitle {
+  font-size: 14px;
   font-weight: 700;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  color: var(--color-text-primary);
 }
 
-.upgradeHeaderBtn:hover {
-  background: rgba(245, 158, 11, 0.22);
-  transform: translateY(-1px);
+.billingTierPill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.billingTierPillPro {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.billingTierPillTrial {
+  background: var(--color-info-subtle);
+  border-color: rgba(59, 130, 196, 0.35);
+  color: var(--color-info);
+}
+
+.billingTierPillExpired {
+  background: var(--color-danger-subtle);
+  border-color: rgba(217, 93, 78, 0.35);
+  color: var(--color-danger-text);
+}
+
+.billingStatusLine {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.billingCompactChevron {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+/* Active Plan Card */
+.activePlanCard {
+  display: flex;
+  flex-direction: column;
 }
 
 .planBadgeRow {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
-
-.rotationBadgePro {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #c084fc;
-  background: rgba(168, 85, 247, 0.15);
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgba(168, 85, 247, 0.3);
-}
-
-.rotationBadgeReady {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.12);
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-}
-
-.rotationBadgeCooldown {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.12);
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgba(245, 158, 11, 0.25);
-}
-
-.proPerksBtn {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(99, 102, 241, 0.18));
-  border: 1px solid rgba(168, 85, 247, 0.4);
-  color: #e9d5ff;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  font-weight: 700;
-  font-size: 0.88rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  width: 100%;
-  margin-top: 0.25rem;
-}
-
-.proPerksBtn:hover {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.3), rgba(99, 102, 241, 0.3));
-  border-color: #a855f7;
-  color: #fff;
-  transform: translateY(-1px);
-}
-
-.cooldownInlineHint {
-  font-size: 0.78rem;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px dashed rgba(245, 158, 11, 0.3);
-  padding: 0.45rem 0.75rem;
-  border-radius: 0.5rem;
-  line-height: 1.4;
-  width: 100%;
-}
-
-/* Morning Briefing Preferences Card */
-.briefingConfigCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.briefingToggleRow {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 
-.briefingSettingsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.85rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+.planTitle {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
 }
 
-.configField {
+.planTagline {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.macroPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.actionBtnStack {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 8px;
 }
 
-.configLabel {
-  font-size: 0.76rem;
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.planScheduleLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-primary-glow);
+  transition: background-color 0.18s ease, transform 0.15s ease;
+}
+
+.planScheduleLink:hover {
+  background: var(--color-primary-hover);
+}
+
+.planScheduleLink:active {
+  transform: scale(0.98);
+}
+
+/* Personal Metrics Grid */
+.sectionTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 10px;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.metricCard {
+  min-height: 70px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px !important;
+  border-radius: 12px !important;
+}
+
+.metricLabel {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+}
+
+.metricValue {
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Account Section */
+.accountSection {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dangerZoneTrigger {
+  min-height: 44px;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
-}
-
-.configSelect {
-  background: var(--color-surface-elevated, #1A1D24);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  color: #fff;
-  padding: 0.55rem 0.75rem;
-  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
   cursor: pointer;
-  outline: none;
-  transition: border-color 0.2s ease;
+  text-align: center;
 }
 
-.configSelect:focus {
-  border-color: var(--color-accent);
+.dangerZoneTrigger:hover {
+  color: var(--color-danger-text);
 }
 
-/* Toggle Switch */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 24px;
+/* Native Dialog Modals */
+.modalDialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: min(440px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: visible;
+}
+
+.subModalCard,
+.dangerModalCard {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg, 16px);
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text-primary);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.subModalCard {
+  border: 1px solid var(--color-border);
+}
+
+.dangerModalCard {
+  border: 1.5px solid rgba(217, 93, 78, 0.45);
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.modalTitleWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.modalTitle {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.modalSubtitle {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.modalCloseBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   flex-shrink: 0;
 }
 
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
+.modalCloseBtn:hover {
+  background: var(--color-surface-active);
+  color: var(--color-text-primary);
 }
 
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #3a3128;
-  transition: 0.3s;
-  border-radius: 24px;
+.billingMetaBox {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  transition: 0.3s;
-  border-radius: 50%;
+.billingMetaRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
 }
 
-.switch input:checked + .slider {
-  background-color: #e8a020;
+.billingMetaLabel {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
 }
 
-.switch input:checked + .slider:before {
-  transform: translateX(20px);
+.billingMetaValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  text-align: right;
 }
 
+.billingActionsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dangerActionBlock {
+  margin: 4px 0;
+}
+
+.dangerActionTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
+}
+
+.dangerActionTitleDanger {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-danger-text);
+  margin-bottom: 4px;
+}
+
+.dangerActionDesc {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+.resetLogsBtn {
+  border-color: rgba(223, 160, 53, 0.45) !important;
+  color: var(--color-fat-text) !important;
+  background: var(--color-fat-subtle) !important;
+}
+
+.dangerDivider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 14px 0;
+}
+
+.dangerDismissBtn {
+  margin-top: 14px;
+}

@@ -1,532 +1,647 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
-import ProgressRing from "@/components/ProgressRing";
-import MacroProgressBar from "@/components/MacroProgressBar";
-import MealInput from "@/components/MealInput";
+import { useToast } from "@/context/ToastContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import { Card, Button, Badge } from "@/components/ui";
+import {
+  DumbbellIcon,
+  FlameIcon,
+  AlertTriangleIcon,
+  ZapIcon,
+  SearchIcon,
+  PlateUtensilsIcon,
+  CloseIcon,
+  CheckCircleIcon,
+  MoonIcon,
+  ChevronRightIcon,
+} from "@/components/ui/Icons";
+import CalorieRing, { getCalorieTargetStatus } from "@/components/CalorieRing";
+import DynamicGreetingHeader from "@/components/DynamicGreetingHeader";
+import ContextualMilestoneCard from "@/components/ContextualMilestoneCard";
+import MorningBriefingCard from "@/components/MorningBriefingCard";
+import MissedMealBanner from "@/components/MissedMealBanner";
+import RecentMealsChips from "@/components/RecentMealsChips";
 import MealCard from "@/components/MealCard";
-import DateStrip from "@/components/DateStrip";
-import CalendarGrid from "@/components/CalendarGrid";
+import MealDetailModal from "@/components/MealDetailModal";
 import OnboardingWizard from "@/components/OnboardingWizard";
 import MealPlanSelector from "@/components/MealPlanSelector";
-import MissedMealBanner from "@/components/MissedMealBanner";
-import MorningBriefingCard from "@/components/MorningBriefingCard";
-import FloatingScanButton from "@/components/FloatingScanButton";
-import ProUpgradeModal from "@/components/ProUpgradeModal";
-import { useSubscription } from "@/hooks/useSubscription";
+import { applyUpdatedMealToSummary } from "@/lib/formatPortion";
+import { estimateMealCost } from "@/lib/mealCostEstimator";
 import {
   getDailySummary,
-  getMorningBriefing,
-  logMeal,
-  scanMealImage,
-  deleteMeal,
-  updateFoodItemPortion,
-  getCalendarMonth,
   getSettings,
   getAdherenceStats,
+  getWeightHistory,
+  getMorningBriefing,
+  logMeal,
+  deleteMeal,
+  updateFoodItemPortion,
   updateUserGoals,
   getSuggestedMealPlans,
   selectMealPlan,
 } from "@/lib/api";
-import { uploadMealImageToFirebase } from "@/lib/firebase";
 import styles from "./page.module.css";
 
-function formatDateStr(d) {
+function formatLocalDateKey(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
-function isSameDay(d1, d2) {
-  return formatDateStr(d1) === formatDateStr(d2);
+function subscribeNoop() {
+  return () => {};
 }
 
-export default function Home() {
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
-  const {
-    hasAccess,
-    isPro,
-    trialDaysRemaining,
-    isPaywallOpen,
-    openPaywall,
-    closePaywall,
-    refreshSubscription,
-  } = useSubscription();
+function getClientTodayKey() {
+  return formatLocalDateKey(new Date());
+}
+
+function getClientHourSnapshot() {
+  return new Date().getHours();
+}
+
+function getInitialMealTypeFromHour(hour) {
+  if (hour < 11) return "breakfast";
+  if (hour < 16) return "lunch";
+  if (hour < 19) return "snack";
+  return "dinner";
+}
+
+function AndroidPlayIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="var(--color-primary)"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <line x1="10" y1="18" x2="14" y2="18" />
+      <polygon points="10 8 15 11 10 14 10 8" fill="var(--color-primary)" stroke="none" />
+    </svg>
+  );
+}
+
+export default function HomePage() {
   const router = useRouter();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { showToast } = useToast();
+  const { hasAccess, refreshSubscription, requireAccess, handleApiError } =
+    useSubscription();
 
-  const today = useMemo(() => new Date(), []);
-  const [selectedDate, setSelectedDate] = useState(today);
+  const todayKey = useSyncExternalStore(subscribeNoop, getClientTodayKey, () => "");
+  const clientHour = useSyncExternalStore(subscribeNoop, getClientHourSnapshot, () => 12);
+
   const [summary, setSummary] = useState(null);
-  const [adherenceStats, setAdherenceStats] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [toasts, setToasts] = useState([]);
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarData, setCalendarData] = useState(null);
-  const [calendarYear, setCalendarYear] = useState(today.getFullYear());
-  const [calendarMonth, setCalendarMonth] = useState(today.getMonth() + 1);
-
-  // Onboarding & Meal Plan State
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
   const [userSettings, setUserSettings] = useState(null);
-  const [suggestedPlans, setSuggestedPlans] = useState(null);
-  const [dateLoading, setDateLoading] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [targetMealType, setTargetMealType] = useState(null);
+  const [adherenceStats, setAdherenceStats] = useState(null);
+  const [weightData, setWeightData] = useState(null);
   const [morningBriefing, setMorningBriefing] = useState(null);
   const [briefingDismissed, setBriefingDismissed] = useState(false);
-  const hasCheckedOnboarding = useRef(false);
+
+  const [rawInput, setRawInput] = useState("");
+  const [selectedMealType, setSelectedMealType] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [loggingPlannedMeal, setLoggingPlannedMeal] = useState(null);
+  const [selectedPlannedMealModal, setSelectedPlannedMealModal] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
+
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
+  const [suggestedPlans, setSuggestedPlans] = useState(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  const quickLogInputRef = useRef(null);
+  const previewDialogRef = useRef(null);
+  const pressedOutsidePreviewRef = useRef(false);
+  const hasCheckedOnboardingRef = useRef(false);
+  const isDataLoadingRef = useRef(false);
   const initialLoadedRef = useRef(false);
   const lastUserIdRef = useRef(user?.id);
-  const loadedCalendarMonthRef = useRef({ year: today.getFullYear(), month: today.getMonth() + 1 });
 
-  const isToday = isSameDay(selectedDate, today);
-  const hasActiveMealPlan = Boolean(
-    userSettings?.selected_meal_plan &&
-    (typeof userSettings.selected_meal_plan === "object"
-      ? Object.keys(userSettings.selected_meal_plan).length > 0
-      : Boolean(userSettings.selected_meal_plan))
-  );
-  const hasGoalSet = Boolean(
-    userSettings?.height_cm &&
-    userSettings?.weight_kg &&
-    hasActiveMealPlan &&
-    !wizardOpen &&
-    !planSelectorOpen
-  );
+  const mealType = selectedMealType || getInitialMealTypeFromHour(clientHour);
 
-  const dynamicMeal = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 11) return { type: "breakfast", label: "Log Breakfast" };
-    if (hour < 16) return { type: "lunch", label: "Log Lunch" };
-    if (hour < 19) return { type: "snack", label: "Log Snack" };
-    return { type: "dinner", label: "Log Dinner" };
-  }, []);
-
-  // Track window scroll for dynamic sticky header streak transition
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 60);
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // Redirect to login if not authenticated
+  // Redirect unauthenticated users to /welcome
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
-      router.push("/login");
+      router.replace("/welcome");
     }
   }, [authLoading, isAuthenticated, router]);
 
-  const showToast = (message, type = "success") => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
-  };
-
-  const fetchSummary = useCallback(async (date) => {
-    try {
-      const dateStr = formatDateStr(date);
-      const data = await getDailySummary(dateStr);
-      setSummary(data);
-    } catch (err) {
-      if (err.message?.includes("Session expired")) return;
-      showToast("Failed to load data", "error");
-    }
+  // Track window scroll for sticky header streak pill reveal
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 36);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const fetchStats = useCallback(async () => {
-    try {
-      const stats = await getAdherenceStats();
-      setAdherenceStats(stats);
-    } catch (err) {
-      // Fail silently
-    }
-  }, []);
-
-  const fetchSettings = useCallback(async () => {
-    try {
-      const settings = await getSettings();
-      setUserSettings(settings);
-      if (!hasCheckedOnboarding.current) {
-        hasCheckedOnboarding.current = true;
-        // Prompt wizard only if user is missing body metrics
-        if (!settings?.height_cm || !settings?.weight_kg) {
-          setWizardOpen(true);
-        } else if (!settings?.selected_meal_plan) {
-          setPlanSelectorOpen(true);
+  // Native <dialog> sync for meal photo lightbox
+  useEffect(() => {
+    const dialog = previewDialogRef.current;
+    if (!dialog) return;
+    if (previewImage) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Ignore
         }
       }
-    } catch (err) {
-      // Fail silently
+    } else if (dialog.open) {
+      dialog.close();
     }
-  }, []);
+  }, [previewImage]);
 
-  const fetchBriefing = useCallback(async () => {
+  const loadData = useCallback(async () => {
+    if (!isAuthenticated || isDataLoadingRef.current) return;
+    isDataLoadingRef.current = true;
+    const dateStr = formatLocalDateKey(new Date());
+
     try {
-      const todayKey = formatDateStr(new Date());
-      const dismissedDate = localStorage.getItem("corecontrol_briefing_dismissed_date");
-      if (dismissedDate === todayKey) {
-        await Promise.resolve();
-        setBriefingDismissed(true);
-        return;
+      setLoadError(null);
+      const sumData = await getDailySummary(dateStr);
+      setSummary(sumData);
+
+      const settingsPromise = getSettings()
+        .then((settings) => {
+          setUserSettings(settings);
+          if (!hasCheckedOnboardingRef.current) {
+            hasCheckedOnboardingRef.current = true;
+            if (!settings?.height_cm || !settings?.weight_kg) {
+              setWizardOpen(true);
+            } else if (!settings?.selected_meal_plan && hasAccess) {
+              setPlanSelectorOpen(true);
+            }
+          }
+          return settings;
+        })
+        .catch(() => null);
+
+      const adherencePromise = getAdherenceStats()
+        .then((stats) => {
+          setAdherenceStats(stats);
+          return stats;
+        })
+        .catch(() => null);
+
+      await Promise.all([settingsPromise, adherencePromise]);
+      setLoading(false);
+
+      const secondary = [
+        getWeightHistory(30)
+          .then(setWeightData)
+          .catch(() => null),
+      ];
+
+      if (hasAccess) {
+        secondary.push(
+          (async () => {
+            try {
+              const dismissed = localStorage.getItem("briefing_dismissed_date");
+              const legacyDismissed = localStorage.getItem(
+                "corecontrol_briefing_dismissed_date"
+              );
+              if (dismissed === dateStr || legacyDismissed === dateStr) {
+                setBriefingDismissed(true);
+                return;
+              }
+              const briefingRes = await getMorningBriefing();
+              if (briefingRes && briefingRes.visible && briefingRes.briefing) {
+                setMorningBriefing(briefingRes);
+              }
+            } catch (bErr) {
+              handleApiError(bErr);
+            }
+          })()
+        );
       }
-      const data = await getMorningBriefing();
-      if (data && data.visible && data.briefing) {
-        setMorningBriefing(data);
-      }
+
+      await Promise.all(secondary);
     } catch (err) {
-      // Non-critical, fail silently
+      handleApiError(err);
+      setLoadError(
+        err?.message ||
+          "Unable to connect to server. Please check your internet connection."
+      );
+    } finally {
+      setLoading(false);
+      isDataLoadingRef.current = false;
     }
-  }, []);
+  }, [isAuthenticated, hasAccess, handleApiError]);
 
-  // Handle Wizard Complete -> Save goals & generate meal plans
-  const handleWizardComplete = async (goalData) => {
-    try {
-      const updatedSettings = await updateUserGoals(goalData);
-      setUserSettings(updatedSettings);
-      setWizardOpen(false);
-
-      if (!hasAccess) {
-        openPaywall("meal_plan");
-        return;
-      }
-
-      // Open Plan Selector & fetch AI suggestions
-      setPlanSelectorOpen(true);
-      showToast("Metrics updated! Generating meal plans...");
-      const plansData = await getSuggestedMealPlans();
-      setSuggestedPlans(plansData);
-    } catch (err) {
-      if (err.status === 402 || err.code === "TRIAL_EXPIRED") {
-        setWizardOpen(false);
-        openPaywall("meal_plan");
-        return;
-      }
-      showToast(err.message || "Failed to save goals", "error");
-    }
-  };
-
-  // Handle Plan Selection -> Activate chosen plan
-  const handleSelectMealPlan = async (chosenPlan) => {
-    try {
-      const updated = await selectMealPlan(chosenPlan);
-      setUserSettings(updated);
-      setPlanSelectorOpen(false);
-      showToast(`Activated plan: ${chosenPlan.title}`);
-      fetchSummary(selectedDate);
-    } catch (err) {
-      if (err.status === 402 || err.code === "TRIAL_EXPIRED") {
-        setPlanSelectorOpen(false);
-        openPaywall("meal_plan");
-        return;
-      }
-      showToast(err.message || "Failed to activate meal plan", "error");
-    }
-  };
-
-  const fetchCalendar = useCallback(async (year, month) => {
-    try {
-      const data = await getCalendarMonth(year, month);
-      setCalendarData((prev) => {
-        const prevDays = prev?.days || [];
-        const newDays = data?.days || [];
-        const map = new Map();
-        prevDays.forEach((d) => map.set(d.date, d));
-        newDays.forEach((d) => map.set(d.date, d));
-        return {
-          ...data,
-          days: Array.from(map.values()),
-        };
-      });
-    } catch (err) {
-      // Calendar is non-critical, fail silently
-    }
-  }, []);
-
-  // Reset initialLoadedRef across SPA sessions when switching accounts or logging out
   useEffect(() => {
     if (!isAuthenticated) {
       initialLoadedRef.current = false;
-      hasCheckedOnboarding.current = false;
+      hasCheckedOnboardingRef.current = false;
       lastUserIdRef.current = null;
       return;
     }
-    const currentId = user?.id || user?.uid || null;
+    const currentId = user?.id || user?.uid || user?.email || null;
     if (currentId && lastUserIdRef.current !== currentId) {
       initialLoadedRef.current = false;
-      hasCheckedOnboarding.current = false;
+      hasCheckedOnboardingRef.current = false;
       lastUserIdRef.current = currentId;
     }
-  }, [isAuthenticated, user?.id, user?.uid]);
+  }, [isAuthenticated, user?.id, user?.uid, user?.email]);
 
-  // Initial load: Fetch summary, stats, settings, and calendar once upon authentication
   useEffect(() => {
     if (!isAuthenticated || initialLoadedRef.current) return;
     initialLoadedRef.current = true;
+    void loadData();
+  }, [isAuthenticated, loadData]);
 
-    async function initDashboard() {
-      const d = selectedDate || today;
-      const day = d.getDay();
-      const monday = new Date(d);
-      monday.setDate(d.getDate() - ((day + 6) % 7));
-      const sunday = new Date(monday);
-      sunday.setDate(monday.getDate() + 6);
+  // Active meal plan parsing
+  const activePlan = useMemo(() => {
+    const raw = userSettings?.selected_meal_plan;
+    if (!raw) return null;
+    if (typeof raw === "object") {
+      return Object.keys(raw).length > 0 ? raw : null;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && Object.keys(parsed).length > 0
+        ? parsed
+        : null;
+    } catch {
+      return null;
+    }
+  }, [userSettings]);
 
-      const promises = [
-        fetchSummary(selectedDate),
-        fetchStats(),
-        fetchSettings(),
-        fetchBriefing(),
-        fetchCalendar(calendarYear, calendarMonth),
-      ];
+  const summaryMeals = summary?.meals;
 
-      // If current week spans across two months (e.g. Sep 28 - Oct 4), fetch both months so all dots display!
-      const monYear = monday.getFullYear();
-      const monMonth = monday.getMonth() + 1;
-      const sunYear = sunday.getFullYear();
-      const sunMonth = sunday.getMonth() + 1;
-      if (monYear !== calendarYear || monMonth !== calendarMonth) {
-        promises.push(fetchCalendar(monYear, monMonth));
-      }
-      if (sunYear !== calendarYear || sunMonth !== calendarMonth) {
-        promises.push(fetchCalendar(sunYear, sunMonth));
-      }
+  const isPlannedMealLogged = useCallback(
+    (plannedMeal) => {
+      if (!summaryMeals?.length || !plannedMeal) return false;
+      const pType = (plannedMeal.meal_type || "").toLowerCase().trim();
+      const pName = (plannedMeal.dish_name || "").toLowerCase().trim();
+      return summaryMeals.some((logged) => {
+        const lType = (logged.meal_type || "").toLowerCase().trim();
+        const lRaw = (logged.raw_input || "").toLowerCase().trim();
+        return (
+          (pType && lType === pType) ||
+          (pName && lRaw && (lRaw.includes(pName) || pName.includes(lRaw)))
+        );
+      });
+    },
+    [summaryMeals]
+  );
 
-      try {
-        await Promise.all(promises);
-      } catch (err) {
-        showToast(err.message || "Failed to load dashboard data. Please check your connection.", "error");
-      } finally {
-        setLoading(false);
-      }
+  const isDinnerLogged = useMemo(() => {
+    if (!activePlan?.meals?.length) return false;
+    const dinnerMeal = activePlan.meals.find((m) =>
+      (m.meal_type || "").toLowerCase().includes("dinner")
+    );
+    return dinnerMeal ? isPlannedMealLogged(dinnerMeal) : false;
+  }, [activePlan, isPlannedMealLogged]);
+
+  const areAllPlannedMealsLogged = useMemo(() => {
+    if (!activePlan?.meals?.length) return false;
+    return activePlan.meals.every((m) => isPlannedMealLogged(m));
+  }, [activePlan, isPlannedMealLogged]);
+
+  const isDayNutritionComplete = isDinnerLogged || areAllPlannedMealsLogged;
+
+  const nextUpIndex = useMemo(() => {
+    const meals = activePlan?.meals || [];
+    if (!meals.length) return -1;
+    if (isDinnerLogged || areAllPlannedMealsLogged) return -1;
+
+    const unloggedSlots = meals
+      .map((m, idx) => ({ meal: m, idx, logged: isPlannedMealLogged(m) }))
+      .filter((item) => !item.logged);
+
+    if (unloggedSlots.length === 0) return -1;
+
+    let targetType = "dinner";
+    if (clientHour < 11) targetType = "breakfast";
+    else if (clientHour < 16) targetType = "lunch";
+    else if (clientHour < 19) targetType = "snack";
+
+    const getNormalizedType = (m) => {
+      const t = (m.meal_type || "").toLowerCase().trim();
+      if (t.includes("breakfast")) return "breakfast";
+      if (t.includes("lunch")) return "lunch";
+      if (t.includes("snack")) return "snack";
+      if (t.includes("dinner")) return "dinner";
+      return t;
+    };
+
+    const currentMatch = unloggedSlots.find(
+      (item) => getNormalizedType(item.meal) === targetType
+    );
+    if (currentMatch) return currentMatch.idx;
+
+    const mealOrder = ["breakfast", "lunch", "snack", "dinner"];
+    const currentOrderIdx = mealOrder.indexOf(targetType);
+    for (let i = currentOrderIdx + 1; i < mealOrder.length; i++) {
+      const aheadMatch = unloggedSlots.find(
+        (item) => getNormalizedType(item.meal) === mealOrder[i]
+      );
+      if (aheadMatch) return aheadMatch.idx;
     }
 
-    initDashboard();
-  }, [isAuthenticated, selectedDate, today, calendarYear, calendarMonth, fetchSummary, fetchStats, fetchSettings, fetchBriefing, fetchCalendar]);
-
-  // When selectedDate changes: ONLY fetch daily summary (avoids calling 4 APIs & keeps DOM mounted)
-  useEffect(() => {
-    if (!initialLoadedRef.current) return;
-    setDateLoading(true);
-    fetchSummary(selectedDate).finally(() => setDateLoading(false));
-
-    // Silently refresh calendar only if date crosses into a different month
-    const newYear = selectedDate.getFullYear();
-    const newMonth = selectedDate.getMonth() + 1;
-    if (newYear !== loadedCalendarMonthRef.current.year || newMonth !== loadedCalendarMonthRef.current.month) {
-      loadedCalendarMonthRef.current = { year: newYear, month: newMonth };
-      setCalendarYear(newYear);
-      setCalendarMonth(newMonth);
-      fetchCalendar(newYear, newMonth);
-    }
-  }, [selectedDate, fetchSummary, fetchCalendar]);
-
-  const handleWeekChange = useCallback((newWeekDates) => {
-    if (!newWeekDates || newWeekDates.length === 0) return;
-    const firstDay = newWeekDates[0];
-    const lastDay = newWeekDates[newWeekDates.length - 1];
-    const m1 = firstDay.getMonth() + 1;
-    const y1 = firstDay.getFullYear();
-    const m2 = lastDay.getMonth() + 1;
-    const y2 = lastDay.getFullYear();
-
-    fetchCalendar(y1, m1);
-    if (m1 !== m2 || y1 !== y2) {
-      fetchCalendar(y2, m2);
-    }
-  }, [fetchCalendar]);
-
-  const handleDateSelect = (date) => {
-    setSelectedDate(date);
-    setCalendarOpen(false);
-  };
-
-  const handleMonthChange = (year, month) => {
-    loadedCalendarMonthRef.current = { year, month };
-    setCalendarYear(year);
-    setCalendarMonth(month);
-    fetchCalendar(year, month);
-  };
+    return unloggedSlots[0].idx;
+  }, [
+    activePlan,
+    isDinnerLogged,
+    areAllPlannedMealsLogged,
+    isPlannedMealLogged,
+    clientHour,
+  ]);
 
   const triggerConfettiReward = async () => {
     try {
       const confetti = (await import("canvas-confetti")).default;
       confetti({
-        particleCount: 100,
-        spread: 70,
+        particleCount: 80,
+        spread: 65,
         origin: { y: 0.65 },
         zIndex: 9999,
       });
     } catch {
-      // Confetti is a non-critical visual flourish
+      // Non-critical visual flourish
     }
   };
 
-  const handleLogMeal = async (rawInput, mealType) => {
-    if (!hasAccess) {
-      openPaywall("log_meal");
-      return;
-    }
-    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-      showToast("Please set your fitness and calorie goal before logging meals.", "error");
-      setWizardOpen(true);
-      return;
-    }
-    setSubmitting(true);
+  const handleWizardComplete = async (payload) => {
     try {
-      const dateStr = formatDateStr(selectedDate);
-      await logMeal(rawInput, mealType, dateStr);
-      triggerConfettiReward();
-      await Promise.all([
-        fetchSummary(selectedDate),
-        fetchStats(),
-        fetchCalendar(calendarYear, calendarMonth),
-      ]);
-      showToast("Meal logged & macros updated!");
-    } catch (err) {
-      if (err.status === 402 || err.code === "TRIAL_EXPIRED") {
-        openPaywall("trial_expired");
+      const isAlreadySaved = Boolean(
+        payload &&
+          (payload.id !== undefined ||
+            payload.user_id !== undefined ||
+            payload.calorie_goal !== undefined)
+      );
+      const updatedSettings = isAlreadySaved
+        ? payload
+        : await updateUserGoals(payload);
+      setUserSettings(updatedSettings);
+      setWizardOpen(false);
+
+      if (!hasAccess) {
+        requireAccess("Upgrade to CoreControl Pro to generate AI meal plans.");
         return;
       }
-      showToast(err.message || "Failed to log meal", "error");
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
-  const handleScanMealImage = async (imageFile, rawInput, mealType) => {
-    if (!hasAccess) {
-      openPaywall("scan_meal");
-      return;
-    }
-    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-      showToast("Please set your fitness and calorie goal before scanning meals.", "error");
-      setWizardOpen(true);
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const dateStr = formatDateStr(selectedDate);
-      let imageUrl = null;
+      setPlanSelectorOpen(true);
+      showToast("Metrics updated! Generating meal plans...");
       try {
-        imageUrl = await uploadMealImageToFirebase(imageFile, user?.id || "user");
-      } catch (uploadErr) {
-        console.warn("Firebase image upload failed:", uploadErr);
+        const plansData = await getSuggestedMealPlans();
+        setSuggestedPlans(plansData);
+      } catch {
+        // MealPlanSelector will handle fetching/retrying if suggestedPlans is null
       }
-      await scanMealImage(imageFile, rawInput, mealType, dateStr, imageUrl);
-      triggerConfettiReward();
-      await Promise.all([
-        fetchSummary(selectedDate),
-        fetchStats(),
-        fetchCalendar(calendarYear, calendarMonth),
-      ]);
-      showToast("Photo analyzed & meal logged!");
     } catch (err) {
-      if (err.status === 402 || err.code === "TRIAL_EXPIRED") {
-        openPaywall("trial_expired");
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to generate AI meal plans."
+        )
+      ) {
+        setWizardOpen(false);
         return;
       }
-      showToast(err.message || "Failed to analyze food photo", "error");
+      showToast(err?.message || "Failed to save goals", "error");
+    }
+  };
+
+  const handlePlanSelected = async (planOrSettings) => {
+    try {
+      const isAlreadySavedSettings = Boolean(
+        planOrSettings &&
+          (planOrSettings.selected_meal_plan !== undefined ||
+            planOrSettings.calorie_goal !== undefined)
+      );
+      const updated = isAlreadySavedSettings
+        ? planOrSettings
+        : await selectMealPlan(planOrSettings);
+      setUserSettings(updated);
+      setPlanSelectorOpen(false);
+      showToast({
+        type: "success",
+        title: "Meal Plan Activated",
+        message: `${planOrSettings?.title || "Your custom meal plan"} is now active.`,
+      });
+      await loadData();
+    } catch (err) {
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to activate a meal plan."
+        )
+      ) {
+        setPlanSelectorOpen(false);
+        return;
+      }
+      showToast(err?.message || "Failed to activate meal plan", "error");
+    }
+  };
+
+  const ensureGoalsConfigured = () => {
+    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
+      showToast(
+        "Please set your fitness and calorie goal before logging meals.",
+        "warning"
+      );
+      setWizardOpen(true);
+      return false;
+    }
+    return true;
+  };
+
+  const handleLogMeal = async (e) => {
+    e?.preventDefault?.();
+    if (!requireAccess("Upgrade to CoreControl Pro to log meals to your diary.")) {
+      return;
+    }
+    if (!ensureGoalsConfigured()) return;
+    const trimmed = rawInput.trim();
+    if (!trimmed) {
+      showToast("Please type a meal description or use photo scan.", "warning");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const dateStr = formatLocalDateKey(new Date());
+      const created = await logMeal(trimmed, mealType, dateStr);
+      setRawInput("");
+      triggerConfettiReward();
+      await loadData();
+      showToast({
+        type: "success",
+        title: "Meal Logged",
+        message: `${trimmed} logged to diary.`,
+        badge: mealType,
+        calories: created?.total_calories ?? created?.calories ?? null,
+        macros: created
+          ? {
+              protein: created.total_protein ?? created.protein ?? 0,
+              carbs: created.total_carbs ?? created.carbs ?? 0,
+              fat: created.total_fat ?? created.fat ?? 0,
+            }
+          : null,
+      });
+    } catch (err) {
+      if (handleApiError(err, "Your 7-day free trial has ended. Upgrade to log meals.")) {
+        return;
+      }
+      showToast(err?.message || "Failed to log meal", "error");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleLogPlannedMeal = async (plannedMeal) => {
+    if (!requireAccess("Upgrade to CoreControl Pro to log planned meals.")) {
+      return false;
+    }
+    if (!ensureGoalsConfigured()) return false;
+
+    const mealTypeLower = (plannedMeal.meal_type || "lunch").toLowerCase();
+    try {
+      setLoggingPlannedMeal(mealTypeLower);
+      const dateStr = formatLocalDateKey(new Date());
+      await logMeal(plannedMeal.dish_name, mealTypeLower, dateStr);
+      triggerConfettiReward();
+      await loadData();
+      showToast({
+        type: "success",
+        title: "Planned Meal Logged",
+        message: `${plannedMeal.dish_name} added to today's diary.`,
+        badge: plannedMeal.meal_type || "Meal",
+        calories: plannedMeal.calories,
+        macros: {
+          protein: plannedMeal.protein,
+          carbs: plannedMeal.carbs,
+          fat: plannedMeal.fat,
+        },
+      });
+      if (selectedPlannedMealModal) {
+        setSelectedPlannedMealModal(null);
+      }
+      return true;
+    } catch (err) {
+      if (handleApiError(err, "Your 7-day free trial has ended. Upgrade to log meals.")) {
+        return false;
+      }
+      showToast(err?.message || "Failed to log planned meal.", "error");
+      return false;
+    } finally {
+      setLoggingPlannedMeal(null);
     }
   };
 
   const handleDeleteMeal = async (mealId) => {
+    if (!requireAccess("Upgrade to CoreControl Pro to modify or delete logged meals.")) {
+      return;
+    }
     try {
       await deleteMeal(mealId);
-      await Promise.all([
-        fetchSummary(selectedDate),
-        fetchStats(),
-        fetchCalendar(calendarYear, calendarMonth),
-      ]);
-      showToast("Meal removed");
+      await loadData();
+      showToast("Meal removed from diary.");
     } catch (err) {
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to manage logged meals."
+        )
+      ) {
+        return;
+      }
       showToast("Failed to delete meal", "error");
     }
   };
 
   const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
+    if (!requireAccess("Upgrade to CoreControl Pro to adjust meal portions.")) {
+      return;
+    }
     try {
-      await updateFoodItemPortion(mealId, itemId, newQuantity);
-      await Promise.all([
-        fetchSummary(selectedDate),
-        fetchStats(),
-        fetchCalendar(calendarYear, calendarMonth),
-      ]);
-      showToast("Portion & macros updated");
+      const updatedMeal = await updateFoodItemPortion(mealId, itemId, newQuantity);
+      setSummary((prev) => applyUpdatedMealToSummary(prev, updatedMeal));
+      showToast("Portion & macros updated.");
     } catch (err) {
-      showToast(err.message || "Failed to update portion", "error");
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to adjust meal portions."
+        )
+      ) {
+        return;
+      }
+      showToast(err?.message || "Could not update meal portion.", "error");
       throw err;
     }
   };
 
-  const handleTriggerMealLog = (mealType) => {
-    if (!hasAccess) {
-      openPaywall("log_meal");
-      return;
+  const handleTriggerMealLog = (targetType, defaultDish) => {
+    if (targetType) {
+      setSelectedMealType(targetType.toLowerCase());
     }
-    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-      showToast("Please set your fitness and calorie goal before logging meals.", "error");
-      setWizardOpen(true);
-      return;
+    if (defaultDish) {
+      setRawInput(defaultDish);
     }
-    setTargetMealType(mealType);
-    const inputEl = document.getElementById("meal-input");
-    if (inputEl) {
-      inputEl.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => inputEl.focus(), 300);
+    if (quickLogInputRef.current) {
+      quickLogInputRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => quickLogInputRef.current?.focus(), 250);
     }
   };
 
-  const handleFloatingScanClick = () => {
-    if (!hasAccess) {
-      openPaywall("scan_meal");
+  const handleScanPhotoNav = () => {
+    if (!requireAccess("Upgrade to CoreControl Pro to scan meals with AI.")) {
       return;
     }
-    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-      showToast("Please set your fitness and calorie goal before scanning meals.", "error");
-      setWizardOpen(true);
-      return;
-    }
-    if (!isToday) {
-      setSelectedDate(today);
-    }
-    const fileInput = document.getElementById("meal-file-input");
-    if (fileInput) {
-      fileInput.click();
-    }
+    if (!ensureGoalsConfigured()) return;
+    const dateParam = todayKey || formatLocalDateKey(new Date());
+    router.push(`/scan?date=${dateParam}`);
   };
 
-  const dateLabel = selectedDate.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  const consumedCals = summary?.total_calories || 0;
+  const goalCals = summary?.calorie_goal || 2000;
+  const calorieTarget = getCalorieTargetStatus(consumedCals, goalCals);
+  const isSurplus = calorieTarget.status === "exceeded";
+  const surplusCals = calorieTarget.surplus;
+  const calPercent = calorieTarget.percent;
 
-  if (authLoading || (!isAuthenticated && !authLoading)) {
+  const dateLabel = useMemo(() => {
+    if (!todayKey) return "Today";
+    const [y, m, d] = todayKey.split("-").map(Number);
+    const localDate = new Date(y, m - 1, d, 12, 0, 0);
+    return localDate.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+  }, [todayKey]);
+
+  const activityHref = todayKey ? `/activity?date=${todayKey}` : "/activity";
+
+  if (authLoading || !isAuthenticated) {
     return (
-      <main className={styles.main}>
-        <div className={styles.loader}>
-          <Image
-            src="/corecontrol_logo.png"
-            alt="CoreControl"
-            width={64}
-            height={64}
-            priority
-            style={{ width: "64px", height: "64px", borderRadius: "16px", objectFit: "cover", marginBottom: "0.25rem", boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}
-          />
+      <main className={styles.page}>
+        <div className={styles.loaderState}>
           <div className={styles.loaderSpinner} />
           <span>Loading CoreControl...</span>
         </div>
@@ -535,238 +650,728 @@ export default function Home() {
   }
 
   return (
-    <main className={styles.main}>
-      {/* Toast notifications */}
-      {toasts.length > 0 && (
-        <div className="toast-container">
-          {toasts.map((toast) => (
-            <div key={toast.id} className={`toast ${toast.type}`}>
-              {toast.message}
-            </div>
-          ))}
-        </div>
-      )}
+    <main className={styles.page}>
+      {/* Sticky Top Header */}
+      <header className={`${styles.topHeader} ${isScrolled ? styles.topHeaderShadow : ""}`}>
+        <div className={styles.topHeaderInner}>
+          <div className={styles.logoRow}>
+            <DumbbellIcon size={21} color="var(--color-primary)" />
+            <span className={styles.logoText}>CoreControl</span>
+          </div>
 
-      {/* Onboarding Wizard Modal for New Users */}
-      {wizardOpen && (
+          <div
+            className={`${styles.headerCenter} ${
+              isScrolled ? styles.headerCenterVisible : ""
+            }`}
+          >
+            <Link
+              href="/streak"
+              className={styles.streakHeaderPill}
+              aria-label={`Streak: ${adherenceStats?.current_streak ?? 0} days. Tap to view streak and achievements.`}
+            >
+              <FlameIcon size={13} color="var(--color-primary)" />
+              <span className={styles.streakHeaderText}>
+                {adherenceStats?.current_streak ?? 0}d
+              </span>
+            </Link>
+          </div>
+
+          <Link href={activityHref} className={styles.datePill}>
+            {dateLabel}
+          </Link>
+        </div>
+      </header>
+
+      <div className={styles.scrollContainer}>
+        {/* Connection Error Banner */}
+        {loadError ? (
+          <div className={styles.errorBannerContainer} role="alert">
+            <div className={styles.errorBannerLeft}>
+              <AlertTriangleIcon size={20} color="var(--color-danger-text)" />
+              <div className={styles.errorTextWrap}>
+                <span className={styles.errorBannerTitle}>Connection Error</span>
+                <p className={styles.errorBannerSubtitle}>{loadError}</p>
+              </div>
+            </div>
+            <button type="button" className={styles.retryButton} onClick={loadData}>
+              Tap to Retry
+            </button>
+          </div>
+        ) : null}
+
+        {/* Dynamic Personalized Greeting Header */}
+        <DynamicGreetingHeader
+          user={user}
+          userSettings={userSettings}
+          summary={summary}
+          adherenceStats={adherenceStats}
+          streakHref="/streak"
+        />
+
+        {/* Contextual Milestones */}
+        <ContextualMilestoneCard
+          adherenceStats={adherenceStats}
+          weightData={weightData}
+          summary={summary}
+          userSettings={userSettings}
+          achievementsHref="/streak"
+        />
+
+        {/* Compact Streak Banner */}
+        <Link
+          href="/streak"
+          className={styles.streakBanner}
+          aria-label={`Streak banner: ${adherenceStats?.current_streak ?? 0} day streak, ${Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly adherence.`}
+        >
+          <span className={styles.streakBannerLeft}>
+            <FlameIcon size={16} color="var(--color-primary)" />
+            <span className={styles.streakBannerText}>
+              <strong className={styles.boldText}>
+                {adherenceStats?.current_streak ?? 0}
+              </strong>{" "}
+              day streak
+            </span>
+          </span>
+          <span className={styles.streakDot}>•</span>
+          <span className={styles.streakBannerSub}>
+            {Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly
+          </span>
+          <ChevronRightIcon size={16} color="var(--color-primary)" />
+        </Link>
+
+        {/* Daily Calorie Budget Card */}
+        <section className={styles.card} aria-label="Daily Calorie Budget">
+          <div className={styles.nutritionBudgetHeader}>
+            <div>
+              <h2 className={styles.cardTitle}>Daily Calorie Budget</h2>
+              <p className={styles.nutritionBudgetSub}>
+                {isSurplus
+                  ? `Over budget by ${surplusCals.toLocaleString()} kcal`
+                  : `Target: ${goalCals.toLocaleString()} kcal • ${calPercent}% consumed`}
+              </p>
+            </div>
+            <Badge
+              variant={calorieTarget.badgeVariant}
+              label={calorieTarget.badgeLabel}
+              size="sm"
+            />
+          </div>
+
+          <CalorieRing
+            consumed={consumedCals}
+            goal={goalCals}
+            size={156}
+            href={activityHref}
+            accessibilityLabel={`Calorie progress: ${consumedCals} of ${goalCals} kcal eaten. Tap to view activity details.`}
+          />
+
+          {/* 3-Col Macro Summary */}
+          <div className={styles.fitStatsRow}>
+            <div className={styles.fitStatItem}>
+              <span className={styles.fitStatVal} style={{ color: "var(--color-protein)" }}>
+                {summary?.total_protein || 0}g
+              </span>
+              <span className={styles.fitStatLbl}>
+                Protein ({summary?.protein_goal || 150}g)
+              </span>
+            </div>
+            <div className={styles.fitStatDivider} />
+            <div className={styles.fitStatItem}>
+              <span className={styles.fitStatVal} style={{ color: "var(--color-carbs)" }}>
+                {summary?.total_carbs || 0}g
+              </span>
+              <span className={styles.fitStatLbl}>
+                Carbs ({summary?.carbs_goal || 200}g)
+              </span>
+            </div>
+            <div className={styles.fitStatDivider} />
+            <div className={styles.fitStatItem}>
+              <span
+                className={styles.fitStatVal}
+                style={{ color: "var(--color-fat-text)" }}
+              >
+                {summary?.total_fat || 0}g
+              </span>
+              <span className={styles.fitStatLbl}>
+                Fat ({summary?.fat_goal || 65}g)
+              </span>
+            </div>
+          </div>
+
+          {/* 3 Mini 4px Macro Distribution Tracks */}
+          <div className={styles.miniMacroTracksContainer}>
+            <div className={styles.miniMacroTrackItem}>
+              <div className={styles.miniMacroTrackHeader}>
+                <span
+                  className={styles.miniMacroTrackName}
+                  style={{ color: "var(--color-protein)" }}
+                >
+                  Protein
+                </span>
+                <span className={styles.miniMacroTrackPct}>
+                  {Math.round(
+                    ((summary?.total_protein || 0) / (summary?.protein_goal || 150)) * 100
+                  )}
+                  %
+                </span>
+              </div>
+              <div className={styles.miniMacroTrackBg}>
+                <div
+                  className={styles.miniMacroTrackFill}
+                  style={{
+                    width: `${Math.min(
+                      ((summary?.total_protein || 0) / (summary?.protein_goal || 150)) *
+                        100,
+                      100
+                    )}%`,
+                    backgroundColor: "var(--color-protein)",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className={styles.miniMacroTrackItem}>
+              <div className={styles.miniMacroTrackHeader}>
+                <span
+                  className={styles.miniMacroTrackName}
+                  style={{ color: "var(--color-carbs)" }}
+                >
+                  Carbs
+                </span>
+                <span className={styles.miniMacroTrackPct}>
+                  {Math.round(
+                    ((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100
+                  )}
+                  %
+                </span>
+              </div>
+              <div className={styles.miniMacroTrackBg}>
+                <div
+                  className={styles.miniMacroTrackFill}
+                  style={{
+                    width: `${Math.min(
+                      ((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100,
+                      100
+                    )}%`,
+                    backgroundColor: "var(--color-carbs)",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className={styles.miniMacroTrackItem}>
+              <div className={styles.miniMacroTrackHeader}>
+                <span
+                  className={styles.miniMacroTrackName}
+                  style={{ color: "var(--color-fat-text)" }}
+                >
+                  Fat
+                </span>
+                <span className={styles.miniMacroTrackPct}>
+                  {Math.round(
+                    ((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100
+                  )}
+                  %
+                </span>
+              </div>
+              <div className={styles.miniMacroTrackBg}>
+                <div
+                  className={styles.miniMacroTrackFill}
+                  style={{
+                    width: `${Math.min(
+                      ((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100,
+                      100
+                    )}%`,
+                    backgroundColor: "var(--color-fat)",
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <Link
+            href={activityHref}
+            className={styles.nutritionCardFooter}
+            aria-label="View full nutrition activity breakdown"
+          >
+            <span className={styles.fitFooterLeft}>
+              <span className={styles.fitStatusDot} />
+              <span className={styles.fitFooterHint}>
+                {summary?.meal_count || 0} meals logged today • Tap for detailed analytics
+              </span>
+            </span>
+            <ChevronRightIcon size={15} color="var(--color-primary)" />
+          </Link>
+        </section>
+
+        {/* Today's Planned Meals Horizontal Carousel */}
+        {activePlan?.meals?.length > 0 ? (
+          <section className={styles.plannedMealsContainer} aria-label="Today's Planned Meals">
+            <div className={styles.plannedHeaderRow}>
+              <div className={styles.plannedTitleCol}>
+                <div className={styles.plannedTitleWrap}>
+                  <h2 className={styles.cardTitle}>Today&apos;s Planned Meals</h2>
+                  {isDayNutritionComplete ? (
+                    <Badge
+                      variant="success"
+                      size="sm"
+                      label="All Set for Today"
+                      icon={<CheckCircleIcon size={12} color="var(--color-success)" />}
+                    />
+                  ) : null}
+                </div>
+                <p className={styles.plannedSubTitle}>
+                  {isDayNutritionComplete
+                    ? areAllPlannedMealsLogged
+                      ? "100% of daily scheduled meals logged • Rest & recover"
+                      : "Dinner completed • Evening nutrition goal reached"
+                    : activePlan.title || "AI Daily Schedule"}
+                </p>
+              </div>
+              <Link href="/meal-plan" className={styles.viewPlanLink}>
+                <span>View Plan</span>
+                <ChevronRightIcon size={14} color="var(--color-primary)" />
+              </Link>
+            </div>
+
+            <div className={styles.plannedScrollRow}>
+              {isDayNutritionComplete ? (
+                <Link
+                  href="/meal-plan"
+                  className={`${styles.plannedCardBase} ${styles.completedDayCard}`}
+                >
+                  <div className={styles.plannedCardHeader}>
+                    <span className={styles.completedTagRow}>
+                      <CheckCircleIcon size={14} color="var(--color-success)" />
+                      <span
+                        className={styles.plannedTypeTag}
+                        style={{ color: "var(--color-success)" }}
+                      >
+                        {areAllPlannedMealsLogged ? "100% COMPLETE" : "DINNER LOGGED"}
+                      </span>
+                    </span>
+                    <Badge variant="success" size="sm" label="All Set" />
+                  </div>
+
+                  <p className={styles.plannedDishName}>
+                    {areAllPlannedMealsLogged
+                      ? "All Daily Meals Accounted For"
+                      : "Evening Nutrition Logged"}
+                  </p>
+
+                  <div className={styles.plannedMacroRow}>
+                    <span className={styles.plannedMacroText}>
+                      {summary?.meal_count ?? activePlan.meals.length} meals logged •{" "}
+                      {summary?.total_calories ?? (activePlan.daily_calories || 0)} kcal
+                    </span>
+                  </div>
+
+                  <div className={styles.plannedActionArea}>
+                    <div className={styles.completionRestBadge}>
+                      <MoonIcon size={13} color="var(--color-hydration-sky)" />
+                      <span className={styles.completionRestText}>
+                        Rest &amp; Recover for Tomorrow
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ) : null}
+
+              {activePlan.meals.map((m, idx) => {
+                const typeLower = (m.meal_type || "lunch").toLowerCase();
+                const logged = isPlannedMealLogged(m);
+                const isCurrentSlot = nextUpIndex === idx;
+                const isLoggingThis = loggingPlannedMeal === typeLower;
+                const costInfo = estimateMealCost(m, activePlan, userSettings);
+
+                return (
+                  <div
+                    key={`${m.meal_type || "meal"}-${idx}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedPlannedMealModal(m)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedPlannedMealModal(m);
+                      }
+                    }}
+                    className={`${styles.plannedCardBase} ${styles.plannedMealCard} ${
+                      isCurrentSlot ? styles.plannedMealCardHighlight : ""
+                    }`}
+                  >
+                    <div className={styles.plannedCardHeader}>
+                      <div className={styles.plannedSlotMeta}>
+                        <span className={styles.plannedTypeTag}>
+                          {(m.meal_type || "MEAL").toUpperCase()}
+                        </span>
+                        {isCurrentSlot ? (
+                          <Badge variant="primary" size="sm" label="Next Up" />
+                        ) : null}
+                      </div>
+                      <span className={styles.plannedCals}>{m.calories} kcal</span>
+                    </div>
+
+                    <p className={styles.plannedDishName}>{m.dish_name}</p>
+
+                    <div className={styles.plannedMacroRow}>
+                      <span className={styles.plannedMacroText}>
+                        P:{" "}
+                        <strong style={{ color: "var(--color-protein)" }}>
+                          {m.protein}g
+                        </strong>{" "}
+                        • C: {m.carbs}g
+                      </span>
+                      <Badge variant="warning" size="sm" label={costInfo.formatted} />
+                    </div>
+
+                    <div
+                      className={styles.plannedActionArea}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {logged ? (
+                        <Badge
+                          variant="success"
+                          label="Logged to Diary"
+                          size="md"
+                          className={styles.loggedFullBadge}
+                        />
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          fullWidth
+                          title="Log to Today"
+                          loading={isLoggingThis}
+                          onClick={() => handleLogPlannedMeal(m)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Morning Welcome Feedback & Improvements Card */}
+        {morningBriefing && !briefingDismissed ? (
+          <MorningBriefingCard
+            briefingData={morningBriefing}
+            onDismiss={() => {
+              setBriefingDismissed(true);
+              const dateStr = todayKey || formatLocalDateKey(new Date());
+              try {
+                localStorage.setItem("briefing_dismissed_date", dateStr);
+                localStorage.setItem("corecontrol_briefing_dismissed_date", dateStr);
+              } catch {
+                // Ignore
+              }
+            }}
+            onLogBreakfast={() => handleTriggerMealLog("breakfast")}
+          />
+        ) : null}
+
+        {/* Missed Meal Alert Banner */}
+        <MissedMealBanner
+          user={user}
+          userSettings={userSettings}
+          summary={summary}
+          isToday={true}
+          onLogMeal={handleTriggerMealLog}
+        />
+
+        {/* Quick Log Meal Card */}
+        <Card variant="default" padding="lg" className={styles.quickLogCard}>
+          <form onSubmit={handleLogMeal}>
+            <div className={styles.quickLogHeaderRow}>
+              <div className={styles.quickLogHeaderLeft}>
+                <div className={styles.quickLogTitleRow}>
+                  <ZapIcon size={18} color="var(--color-primary)" />
+                  <h2 className={styles.quickLogTitle}>Quick Log Meal</h2>
+                </div>
+                <p className={styles.quickLogSubTitle}>
+                  Type food or snap a photo for instant macro breakdown
+                </p>
+              </div>
+              <Badge variant="primary" label={mealType.toUpperCase()} size="sm" />
+            </div>
+
+            <div className={styles.quickLogInputWrapper}>
+              <SearchIcon size={16} color="var(--color-text-secondary)" />
+              <input
+                ref={quickLogInputRef}
+                id="meal-input"
+                type="text"
+                className={styles.quickLogTextInput}
+                placeholder="e.g. 2 eggs, 1 toast with butter"
+                value={rawInput}
+                onChange={(e) => setRawInput(e.target.value)}
+                disabled={submitting}
+                maxLength={500}
+              />
+              {rawInput.length > 0 ? (
+                <button
+                  type="button"
+                  className={styles.quickLogClearBtn}
+                  onClick={() => setRawInput("")}
+                  aria-label="Clear meal description"
+                >
+                  <CloseIcon size={12} color="var(--color-text-secondary)" />
+                </button>
+              ) : null}
+            </div>
+
+            <div className={styles.quickLogTypeRow}>
+              {["breakfast", "lunch", "snack", "dinner"].map((t) => {
+                const isSelected = mealType === t;
+                const label = t.charAt(0).toUpperCase() + t.slice(1);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`${styles.quickLogTypePill} ${
+                      isSelected ? styles.quickLogTypePillActive : ""
+                    }`}
+                    onClick={() => setSelectedMealType(t)}
+                    aria-pressed={isSelected}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <RecentMealsChips
+              recentItems={summary?.recent_items}
+              currentMealType={mealType}
+              onSelectSuggestion={(itemName) => {
+                setRawInput((prev) => {
+                  const trimmed = prev.trim();
+                  if (!trimmed) return itemName;
+                  return `${trimmed}, ${itemName}`;
+                });
+              }}
+              onQuickLog={async (item) => {
+                if (
+                  !requireAccess("Upgrade to CoreControl Pro to quick-log meals.")
+                ) {
+                  return;
+                }
+                if (!ensureGoalsConfigured()) return;
+                const itemMealType = (item.meal_type || mealType).toLowerCase();
+                try {
+                  setSubmitting(true);
+                  const dateStr = formatLocalDateKey(new Date());
+                  const created = await logMeal(item.name, itemMealType, dateStr);
+                  triggerConfettiReward();
+                  await loadData();
+                  showToast({
+                    type: "success",
+                    title: "Meal Logged",
+                    message: `${item.name} added to today's diary.`,
+                    badge: itemMealType,
+                    calories: created?.total_calories ?? item.calories ?? null,
+                    macros: created
+                      ? {
+                          protein: created.total_protein ?? item.protein ?? 0,
+                          carbs: created.total_carbs ?? item.carbs ?? 0,
+                          fat: created.total_fat ?? item.fat ?? 0,
+                        }
+                      : null,
+                  });
+                } catch (err) {
+                  if (
+                    handleApiError(
+                      err,
+                      "Your 7-day free trial has ended. Upgrade to log meals."
+                    )
+                  ) {
+                    return;
+                  }
+                  showToast(err?.message || "Failed to log meal.", "error");
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              disabled={submitting}
+            />
+
+            <div className={styles.quickLogActionRow}>
+              <Button
+                type="submit"
+                title="Log Meal"
+                loading={submitting}
+                variant="primary"
+                size="md"
+                className={styles.quickLogBtnFlex}
+                disabled={submitting}
+              />
+              <Button
+                type="button"
+                title="Scan Photo"
+                onClick={handleScanPhotoNav}
+                variant="secondary"
+                size="md"
+                className={styles.quickLogBtnFlex}
+                disabled={submitting}
+              />
+            </div>
+          </form>
+        </Card>
+
+        {/* Logged Meals List */}
+        <section className={styles.card} aria-label="Logged Meals">
+          <div className={styles.mealsHeader}>
+            <h2 className={styles.cardTitle}>Logged Meals</h2>
+            <Badge
+              label={`${summary?.meal_count || 0} meals`}
+              variant="neutral"
+              size="sm"
+            />
+          </div>
+
+          {loading ? (
+            <div className={styles.mealsSkeleton}>Loading today&apos;s meals...</div>
+          ) : !summary?.meals?.length ? (
+            <div className={styles.emptyBox}>
+              <PlateUtensilsIcon size={36} color="var(--color-text-tertiary)" />
+              <p className={styles.emptyText}>No meals logged for this date</p>
+            </div>
+          ) : (
+            summary.meals.map((m) => (
+              <MealCard
+                key={m.id}
+                meal={m}
+                isToday={true}
+                onDelete={handleDeleteMeal}
+                onPreviewImage={setPreviewImage}
+                onUpdateItemPortion={handleUpdateItemPortion}
+              />
+            ))
+          )}
+        </section>
+
+        {/* Android App Download Banner */}
+        <a
+          href="https://play.google.com/store/apps/details?id=com.fitscan.wellness"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.androidAppCard}
+          aria-label="Get CoreControl for Android — Download on Google Play"
+        >
+          <span className={styles.androidIconWrap}>
+            <AndroidPlayIcon size={20} />
+          </span>
+          <span className={styles.androidTextCol}>
+            <span className={styles.androidTitle}>Get CoreControl for Android</span>
+            <span className={styles.androidSubtitle}>Download on Google Play</span>
+          </span>
+          <span className={styles.androidActionPill}>
+            <span>Get App</span>
+            <ChevronRightIcon size={14} color="var(--color-primary)" />
+          </span>
+        </a>
+      </div>
+
+      {/* Meal Image Full Preview <dialog> */}
+      <dialog
+        ref={previewDialogRef}
+        className={styles.imageDialog}
+        aria-label="Meal photo preview"
+        closedby="any"
+        onCancel={(e) => {
+          e.preventDefault();
+          setPreviewImage(null);
+        }}
+        onPointerDown={(e) => {
+          const dialog = previewDialogRef.current;
+          if (!dialog) return;
+          const rect = dialog.getBoundingClientRect();
+          pressedOutsidePreviewRef.current =
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom;
+        }}
+        onPointerUp={(e) => {
+          const dialog = previewDialogRef.current;
+          if (!dialog || !pressedOutsidePreviewRef.current) return;
+          const rect = dialog.getBoundingClientRect();
+          const releasedOutside =
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom;
+          pressedOutsidePreviewRef.current = false;
+          if (releasedOutside) {
+            setPreviewImage(null);
+          }
+        }}
+      >
+        {previewImage ? (
+          <div className={styles.imageModalBody}>
+            <button
+              type="button"
+              className={styles.imageModalClose}
+              onClick={() => setPreviewImage(null)}
+              autoFocus
+            >
+              <CloseIcon size={14} color="var(--color-text-primary)" />
+              <span>Close</span>
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewImage}
+              alt="Enlarged meal preview"
+              className={styles.imageModalImg}
+            />
+          </div>
+        ) : null}
+      </dialog>
+
+      {/* Onboarding Wizard Modal */}
+      {wizardOpen ? (
         <OnboardingWizard
+          isOpen={wizardOpen}
+          visible={wizardOpen}
           initialSettings={userSettings}
           onComplete={handleWizardComplete}
           onCancel={() => setWizardOpen(false)}
+          onClose={() => setWizardOpen(false)}
         />
-      )}
+      ) : null}
 
-      {/* Meal Plan Selector Modal */}
-      {planSelectorOpen && (
+      {/* AI Meal Plan Selector Modal */}
+      {planSelectorOpen ? (
         <MealPlanSelector
+          isOpen={planSelectorOpen}
+          visible={planSelectorOpen}
           initialPlans={suggestedPlans}
-          onSelectPlan={handleSelectMealPlan}
+          onSelectPlan={handlePlanSelected}
+          onPlanSelected={handlePlanSelected}
+          onClose={() => setPlanSelectorOpen(false)}
           onBackToWizard={() => {
             setPlanSelectorOpen(false);
             setWizardOpen(true);
           }}
         />
-      )}
+      ) : null}
 
-      <div className={styles.container}>
-        {/* Header */}
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <div className={styles.logoRow}>
-              <Image
-                src="/corecontrol_logo.png"
-                alt="CoreControl"
-                width={36}
-                height={36}
-                priority
-                className={styles.logoImage}
-              />
-              <h1 className={styles.logoTitle}>CoreControl</h1>
-            </div>
-            <p className={styles.date}>{dateLabel}</p>
-          </div>
-        </header>
-
-        {/* Date Strip (Sticky weekly bar) */}
-        <section className={styles.stickyDateSection}>
-          <DateStrip
-            selectedDate={selectedDate}
-            onDateSelect={handleDateSelect}
-            calendarData={calendarData}
-            calendarOpen={calendarOpen}
-            onToggleCalendar={() => setCalendarOpen(!calendarOpen)}
-            adherenceStats={adherenceStats}
-            isScrolled={isScrolled}
-            onWeekChange={handleWeekChange}
-          />
-        </section>
-
-        {/* Calendar Grid (expandable) */}
-        {calendarOpen && (
-          <section>
-            <CalendarGrid
-              year={calendarYear}
-              month={calendarMonth}
-              calendarData={calendarData}
-              selectedDate={selectedDate}
-              calendarGoal={summary?.calorie_goal || 2000}
-              onDateSelect={handleDateSelect}
-              onMonthChange={handleMonthChange}
-            />
-          </section>
-        )}
-
-        {/* Progress Ring & Segregated Macro Progress Bars */}
-        {loading ? (
-          <div className={styles.loader} style={{ height: "200px" }}>
-            <div className={styles.loaderSpinner} />
-          </div>
-        ) : (
-          <div className={styles.mainContent} style={{ opacity: dateLoading ? 0.65 : 1, transition: "opacity 0.2s ease" }}>
-            {/* Compact Streak Badge */}
-            {adherenceStats && (
-              <Link
-                href="/progress"
-                className={styles.streakBadge}
-                style={{
-                  opacity: isScrolled ? 0 : 1,
-                  transform: isScrolled ? "scale(0.95) translateY(-8px)" : "scale(1) translateY(0)",
-                  pointerEvents: isScrolled ? "none" : "auto",
-                  transition: "opacity 0.25s ease, transform 0.25s ease",
-                }}
-              >
-                <span><strong>{adherenceStats.current_streak}</strong> day streak</span>
-                <span className={styles.streakDot}>•</span>
-                <span>{adherenceStats.weekly_adherence_score}% weekly</span>
-                <span className={styles.streakArrow}>→</span>
-              </Link>
-            )}
-
-            <section className={styles.progressSection}>
-              <ProgressRing
-                consumed={summary?.total_calories || 0}
-                goal={summary?.calorie_goal || 2000}
-              />
-              <MacroProgressBar summary={summary} />
-            </section>
-
-            {/* Morning Welcome Feedback & Improvements Card */}
-            {isToday && morningBriefing && !briefingDismissed && (
-              <MorningBriefingCard
-                briefingData={morningBriefing}
-                onDismiss={() => {
-                  setBriefingDismissed(true);
-                  localStorage.setItem("corecontrol_briefing_dismissed_date", formatDateStr(new Date()));
-                }}
-                onLogBreakfast={() => handleTriggerMealLog("breakfast")}
-              />
-            )}
-
-            {/* Missed Meal Alert Banner (Personalized, randomized, with planned macros) */}
-            {isToday && hasActiveMealPlan && (
-              <MissedMealBanner
-                user={user}
-                userSettings={userSettings}
-                summary={summary}
-                isToday={isToday}
-                onLogMeal={handleTriggerMealLog}
-              />
-            )}
-
-            {/* Meal Input (Text or Image Scan) — only for today */}
-            {isToday && (
-              <section className={styles.section}>
-                <MealInput
-                  onSubmit={handleLogMeal}
-                  onScanImage={handleScanMealImage}
-                  isLoading={submitting}
-                  recentItems={summary?.recent_items || []}
-                  activeMealType={targetMealType}
-                />
-              </section>
-            )}
-
-            {/* Meals List */}
-            <section className={styles.section}>
-              <div className={styles.sectionHeader}>
-                <h2 className={styles.sectionTitle}>
-                  {isToday ? "Today's Meals" : `Meals on ${selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
-                </h2>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  {dateLoading && (
-                    <span className={styles.loadingPill}>Updating...</span>
-                  )}
-                  {summary?.meal_count > 0 && (
-                    <span className={styles.mealCount}>
-                      {summary.meal_count} meal{summary.meal_count !== 1 ? "s" : ""}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {summary?.meals?.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <p className={styles.emptyText}>
-                    {isToday ? "No meals logged yet today" : "No meals logged on this day"}
-                  </p>
-                  {isToday ? (
-                    <div className={styles.emptyActions}>
-                      <button
-                        type="button"
-                        className={styles.logFirstMealBtn}
-                        onClick={() => handleTriggerMealLog(dynamicMeal.type)}
-                      >
-                        + {dynamicMeal.label}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.scanFirstMealBtn}
-                        onClick={handleFloatingScanClick}
-                      >
-                        Scan Photo
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className={styles.mealsList}>
-                  {summary?.meals?.map((meal) => (
-                    <MealCard
-                      key={meal.id}
-                      meal={meal}
-                      onDelete={isToday ? handleDeleteMeal : null}
-                      onUpdateItemPortion={isToday ? handleUpdateItemPortion : null}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-      </div>
-
-      {/* Floating Glowing Scan Food Photo FAB */}
-      {hasGoalSet && isToday && (
-        <FloatingScanButton
-          onClick={handleFloatingScanClick}
-          isLoading={submitting}
-        />
-      )}
-
-      {/* Hard Paywall Pro Upgrade Modal */}
-      <ProUpgradeModal
-        isOpen={isPaywallOpen}
-        onClose={closePaywall}
-        daysRemaining={trialDaysRemaining}
-        currentTier={isPro ? "pro" : "free"}
-        onSuccess={() => {
-          refreshSubscription();
-          fetchSummary(selectedDate);
-        }}
+      {/* Shared Meal Detail Modal */}
+      <MealDetailModal
+        visible={Boolean(selectedPlannedMealModal)}
+        meal={selectedPlannedMealModal}
+        selectedPlan={activePlan}
+        userSettings={userSettings}
+        isAlreadyLogged={isPlannedMealLogged(selectedPlannedMealModal)}
+        isLogging={
+          loggingPlannedMeal ===
+          (selectedPlannedMealModal?.meal_type || "").toLowerCase()
+        }
+        onLogMeal={handleLogPlannedMeal}
+        onClose={() => setSelectedPlannedMealModal(null)}
       />
     </main>
   );
 }
-
-

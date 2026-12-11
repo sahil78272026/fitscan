@@ -1,51 +1,71 @@
 .goalDisplay {
+  width: 100%;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: var(--color-surface);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
-  border-radius: 2rem;
+  border-radius: var(--radius-md, 10px);
   cursor: pointer;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 14px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .goalDisplay:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+}
+
+.goalLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goalText {
+  color: var(--color-text-secondary);
+}
+
+.goalText strong {
   color: var(--color-text-primary);
+  font-weight: 700;
 }
 
-.editIcon {
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.goalDisplay:hover .editIcon {
-  opacity: 1;
+.editBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
 }
 
 .editMode {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .input {
-  width: 80px;
-  padding: 0.45rem 0.6rem;
+  width: 112px;
+  min-height: 44px;
+  padding: 8px 12px;
   background: var(--color-surface-elevated);
-  border: 1px solid var(--color-primary);
-  border-radius: 0.5rem;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-md, 10px);
   color: var(--color-text-primary);
   font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-primary-glow, rgba(232, 160, 32, 0.18));
+  box-shadow: 0 0 0 3px var(--color-primary-glow);
   -moz-appearance: textfield;
 }
 
@@ -56,49 +76,51 @@
 }
 
 .kcalSuffix {
-  font-size: 0.8rem;
-  color: var(--color-text-tertiary);
-  font-weight: 500;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  margin-right: auto;
 }
 
 .saveBtn {
-  padding: 0.4rem 0.8rem;
+  min-height: 44px;
+  padding: 8px 16px;
   background: var(--color-primary);
-  color: var(--color-text-on-primary, #221803);
+  color: var(--color-text-on-primary);
   border: none;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md, 10px);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.16s ease;
 }
 
 .saveBtn:hover:not(:disabled) {
   background: var(--color-primary-hover);
-  opacity: 0.95;
 }
 
 .saveBtn:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .cancelBtn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: transparent;
+  width: 44px;
+  height: 44px;
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
-  border-radius: 0.4rem;
-  color: var(--color-text-tertiary);
+  border-radius: var(--radius-md, 10px);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 0.8rem;
-  transition: all 0.2s ease;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
 }
 
-.cancelBtn:hover {
+.cancelBtn:hover:not(:disabled) {
   border-color: var(--color-danger);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
+  background: var(--color-danger-subtle);
 }

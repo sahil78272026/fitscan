@@ -1,0 +1,221 @@
+.dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: min(460px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: visible;
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg, 16px);
+  border: 1.5px solid var(--color-danger);
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text-primary);
+}
+
+.closeBtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.closeBtn:hover:not(:disabled) {
+  background: var(--color-surface-active);
+  color: var(--color-text-primary);
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-right: 40px;
+}
+
+.iconCircle {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: var(--color-danger-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.headerCol {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-danger-text);
+  letter-spacing: 0.05em;
+}
+
+.description {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.warningBox {
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 14px;
+  border-left: 3px solid var(--color-danger);
+}
+
+.warningTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-danger-text);
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+}
+
+.warningList {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.warningItem {
+  font-size: 12px;
+  color: var(--color-text-primary);
+  line-height: 1.45;
+}
+
+.errorBanner {
+  background: var(--color-danger-subtle);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-danger-text);
+  margin-bottom: 12px;
+}
+
+.inputGroup {
+  margin-bottom: 12px;
+}
+
+.inputLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 6px;
+}
+
+.keywordHighlight {
+  font-weight: 800;
+  color: var(--color-danger-text);
+}
+
+.textInput {
+  width: 100%;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.textInput:focus {
+  border-color: var(--color-border-focus);
+}
+
+.textInputMatched {
+  border-color: var(--color-danger);
+  background: var(--color-danger-subtle);
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cancelBtn {
+  flex: 1;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancelBtn:hover:not(:disabled) {
+  background: var(--color-surface-active);
+  color: var(--color-text-primary);
+}
+
+.confirmBtn {
+  flex: 1.5;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--color-danger);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.confirmBtn:hover:not(:disabled) {
+  background: var(--color-danger-text);
+}
+
+.confirmBtn:disabled {
+  background: rgba(217, 93, 78, 0.38);
+  color: rgba(255, 255, 255, 0.72);
+  cursor: not-allowed;
+}

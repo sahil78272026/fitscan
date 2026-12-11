@@ -1,10 +1,12 @@
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { ToastProvider } from "@/context/ToastContext";
+import { SubscriptionProvider } from "@/context/SubscriptionContext";
 import BottomTabBar from "@/components/BottomTabBar";
 
 export const viewport = {
-  themeColor: "#08090C",
-  colorScheme: "dark",
+  themeColor: "#FAF7F2",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -12,7 +14,8 @@ export const viewport = {
 
 export const metadata = {
   title: "CoreControl — Calorie Tracker",
-  description: "Track your daily calorie intake with AI-powered food analysis. Log meals, track progress, and hit your nutrition goals.",
+  description:
+    "Track your daily calorie intake with AI-powered food analysis. Log meals, track progress, and hit your nutrition goals.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -25,11 +28,15 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body>
         <AuthProvider>
-          {children}
-          <BottomTabBar />
+          <ToastProvider>
+            <SubscriptionProvider>
+              {children}
+              <BottomTabBar />
+            </SubscriptionProvider>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

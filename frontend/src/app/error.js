@@ -17,10 +17,10 @@ export default function GlobalError({ error, reset }) {
         justifyContent: "center",
         minHeight: "100vh",
         padding: "2rem",
-        backgroundColor: "#08090C",
-        color: "#F4ECDD",
+        backgroundColor: "#FAF7F2",
+        color: "#1A241A",
         textAlign: "center",
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontFamily: "var(--font-sans, 'Instrument Sans', -apple-system, sans-serif)",
       }}
     >
       <Image
@@ -31,32 +31,47 @@ export default function GlobalError({ error, reset }) {
         priority
         style={{
           borderRadius: "16px",
-          boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
+          boxShadow: "0 6px 16px rgba(26, 36, 26, 0.10)",
           marginBottom: "1.5rem",
         }}
       />
-      <h1 style={{ fontSize: "1.5rem", fontWeight: "700", marginBottom: "0.5rem", color: "#F4ECDD" }}>
+      <h1
+        style={{
+          fontFamily: "var(--font-display, 'Fraunces', Georgia, serif)",
+          fontSize: "1.5rem",
+          fontWeight: "700",
+          marginBottom: "0.5rem",
+          color: "#1A241A",
+        }}
+      >
         Something went wrong
       </h1>
-      <p style={{ fontSize: "0.95rem", color: "#A79A85", maxWidth: "420px", marginBottom: "1.5rem", lineHeight: "1.5" }}>
+      <p
+        style={{
+          fontSize: "0.95rem",
+          color: "#667766",
+          maxWidth: "420px",
+          marginBottom: "1.5rem",
+          lineHeight: "1.5",
+        }}
+      >
         An unexpected error occurred while loading this view. You can retry to reload the page state.
       </p>
       <button
         type="button"
         onClick={() => reset()}
         style={{
-          backgroundColor: "#E8A020",
-          color: "#08090C",
+          backgroundColor: "#2E6B34",
+          color: "#FFFFFF",
           fontWeight: "600",
           fontSize: "0.95rem",
           padding: "0.75rem 1.75rem",
           borderRadius: "10px",
           border: "none",
           cursor: "pointer",
-          transition: "opacity 0.2s",
+          boxShadow: "0 3px 8px rgba(46, 107, 52, 0.20)",
+          transition: "background-color 0.2s ease",
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
-        onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
       >
         Retry
       </button>

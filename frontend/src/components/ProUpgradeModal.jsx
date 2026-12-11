@@ -1,120 +1,38 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useId } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import {
   validateCoupon,
   redeemCoupon,
+  getPricingPlans,
   createPaymentOrder,
   verifyPaymentSignature,
+  deleteAccount,
 } from "@/lib/api";
+import { auth, deleteUser } from "@/lib/firebase";
 import { loadRazorpayScript } from "@/lib/razorpay";
+import SafeActionModal from "@/components/SafeActionModal";
+import {
+  CrownIcon,
+  CheckIcon,
+  LockIcon,
+  ShieldIcon,
+  RefreshIcon,
+  TargetIcon,
+  SparkleIcon,
+  TagIcon,
+  AlertTriangleIcon,
+  ClockIcon,
+  CloseIcon,
+} from "@/components/ui/Icons";
 import styles from "./ProUpgradeModal.module.css";
 
-// Clean SVG Icons conforming strictly to NO EMOJIS IN UI rule
-function CrownIcon({ size = 28 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" />
-      <path d="M5 20h14" />
-    </svg>
-  );
-}
-
-function CheckIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-
-function LockIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
-
-function ShieldIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  );
-}
-
-function RefreshIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21.5 2v6h-6" />
-      <path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-    </svg>
-  );
-}
-
-function TargetIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="12" r="6" />
-      <circle cx="12" cy="12" r="2" />
-    </svg>
-  );
-}
-
-function CartIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <path d="M16 10a4 4 0 0 1-8 0" />
-    </svg>
-  );
-}
-
-function MicroscopeIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 18h8" />
-      <path d="M3 22h18" />
-      <path d="M14 22a7 7 0 1 0 0-14h-1" />
-      <path d="M9 14h2" />
-      <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z" />
-      <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3" />
-    </svg>
-  );
-}
-
-function CouponIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-      <line x1="7" y1="7" x2="7.01" y2="7" />
-    </svg>
-  );
-}
-
-function AlertIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-  );
-}
-
-function ClockIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
+const PLAN_PRICES = {
+  annual: 999,
+  monthly: 149,
+};
 
 function generateIdempotencyKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -134,14 +52,29 @@ function getOrCreateAttemptKey(keyRef, scope) {
 
 export default function ProUpgradeModal({
   isOpen,
+  visible,
   onClose,
   currentTier = "free",
+  subscriptionStatus = null,
+  isSuspended = false,
   daysRemaining = 0,
+  hoursRemaining = 0,
+  paywallReason = null,
+  reason = null,
+  hardWall = false,
+  user: userProp = null,
   onSuccess,
-  showDirectCheckout = false,
+  onSignOut,
+  onDeleteAccount,
+  showDirectCheckout: _showDirectCheckout = false,
 }) {
-  const { user, token, login } = useAuth();
-  const [billingCycle, setBillingCycle] = useState("annual"); // "annual" | "monthly"
+  const open = Boolean(isOpen ?? visible);
+  const router = useRouter();
+  const { user: authUser, token, login, logout } = useAuth();
+  const effectiveUser = userProp || authUser;
+
+  const [billingCycle, setBillingCycle] = useState("annual");
+  const [promoExpanded, setPromoExpanded] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
@@ -149,11 +82,17 @@ export default function ProUpgradeModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successNotice, setSuccessNotice] = useState(null);
+  const [backendPlans, setBackendPlans] = useState({});
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
+  const dialogRef = useRef(null);
+  const titleId = useId();
   const applyCouponInFlightRef = useRef(false);
   const redeemInFlightRef = useRef(false);
   const paymentInFlightRef = useRef(false);
   const verifyInFlightRef = useRef(false);
+  const deleteAccountInFlightRef = useRef(false);
   const completedRef = useRef(false);
   const closeTimerRef = useRef(null);
   const isMountedRef = useRef(true);
@@ -161,13 +100,26 @@ export default function ProUpgradeModal({
   const orderAttemptRef = useRef(null);
   const verifyAttemptRef = useRef(null);
 
-  const isPro = (currentTier || "free").toLowerCase() === "pro";
+  const isPro = ["pro", "premium", "lifetime"].includes(
+    (currentTier || "free").toLowerCase()
+  );
+  const normalizedSubStatus = String(subscriptionStatus || "").toLowerCase();
+  const effectiveSuspended = Boolean(
+    !isPro &&
+      (isSuspended ||
+        normalizedSubStatus === "on_hold" ||
+        normalizedSubStatus === "account_hold" ||
+        normalizedSubStatus === "suspended")
+  );
+  const effectiveReason = paywallReason || reason || null;
+  const effectiveEmail = (effectiveUser?.email || auth?.currentUser?.email || "").trim();
 
-  // Base pricing
-  const basePrice = billingCycle === "annual" ? 999 : 149;
+  const basePrice =
+    backendPlans[billingCycle]?.amount_rupees ?? PLAN_PRICES[billingCycle] ?? 999;
+  const annualAmount = backendPlans.annual?.amount_rupees ?? PLAN_PRICES.annual;
+  const monthlyAmount = backendPlans.monthly?.amount_rupees ?? PLAN_PRICES.monthly;
   const planId = billingCycle === "annual" ? "pro_annual" : "pro_monthly";
 
-  // Price with coupon calculation
   const discountPercent = appliedCoupon?.discount_percentage || 0;
   const isHundredPercent = discountPercent === 100;
   const discountAmount = Math.round(basePrice * (discountPercent / 100));
@@ -187,7 +139,7 @@ export default function ProUpgradeModal({
   useEffect(() => {
     redeemAttemptRef.current = null;
     orderAttemptRef.current = null;
-    if (!isOpen) {
+    if (!open) {
       if (closeTimerRef.current) {
         clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
@@ -199,9 +151,50 @@ export default function ProUpgradeModal({
       verifyInFlightRef.current = false;
       completedRef.current = false;
     }
-  }, [isOpen, planId, appliedCoupon?.code]);
+  }, [open, planId, appliedCoupon?.code]);
+
+  // Fetch dynamic pricing plans when modal opens
+  useEffect(() => {
+    if (!open || isPro) return undefined;
+    let active = true;
+    getPricingPlans()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.plans)) return;
+        const mapped = {};
+        for (const p of res.plans) {
+          if (p?.id === "pro_annual" || p?.id === "annual") mapped.annual = p;
+          else if (p?.id === "pro_monthly" || p?.id === "monthly") mapped.monthly = p;
+        }
+        setBackendPlans(mapped);
+      })
+      .catch(() => {
+        // Static fallback prices remain active
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, isPro]);
+
+  // Manage native <dialog> top-layer presentation
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const shouldShowDialog = open && !deleteAccountModalOpen;
+    if (shouldShowDialog) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Ignore in non-supporting environments
+        }
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [open, deleteAccountModalOpen]);
 
   const handleClose = useCallback(() => {
+    if (hardWall) return;
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -214,52 +207,59 @@ export default function ProUpgradeModal({
     paymentInFlightRef.current = false;
     verifyInFlightRef.current = false;
     completedRef.current = false;
-    onClose();
-  }, [onClose]);
+    onClose?.();
+  }, [hardWall, onClose]);
 
-  // Apply Coupon
-  const handleApplyCoupon = useCallback(async (overrideCode = null) => {
-    if (
-      applyCouponInFlightRef.current ||
-      redeemInFlightRef.current ||
-      paymentInFlightRef.current ||
-      verifyInFlightRef.current ||
-      completedRef.current
-    ) {
-      return;
-    }
-    const cleanCode = (typeof overrideCode === "string" ? overrideCode : couponCode).trim().toUpperCase();
-    if (!cleanCode) return;
+  const handleApplyCoupon = useCallback(
+    async (overrideCode = null) => {
+      if (
+        applyCouponInFlightRef.current ||
+        redeemInFlightRef.current ||
+        paymentInFlightRef.current ||
+        verifyInFlightRef.current ||
+        completedRef.current
+      ) {
+        return;
+      }
+      const cleanCode = (typeof overrideCode === "string" ? overrideCode : couponCode)
+        .trim()
+        .toUpperCase();
+      if (!cleanCode) {
+        setCouponError("Please enter a promo code.");
+        return;
+      }
 
-    applyCouponInFlightRef.current = true;
-    setValidatingCoupon(true);
-    setCouponError(null);
-    try {
-      const result = await validateCoupon(cleanCode, billingCycle);
-      if (!isMountedRef.current) return;
-      if (result.valid) {
-        redeemAttemptRef.current = null;
-        orderAttemptRef.current = null;
-        setAppliedCoupon(result);
-        setCouponCode(cleanCode);
-        setError(null);
-      } else {
+      applyCouponInFlightRef.current = true;
+      setValidatingCoupon(true);
+      setCouponError(null);
+      try {
+        const result = await validateCoupon(cleanCode, billingCycle);
+        if (!isMountedRef.current) return;
+        if (result?.valid || result?.is_valid) {
+          redeemAttemptRef.current = null;
+          orderAttemptRef.current = null;
+          setAppliedCoupon(result);
+          setCouponCode(cleanCode);
+          setPromoExpanded(true);
+          setError(null);
+        } else {
+          setAppliedCoupon(null);
+          setCouponError(result?.message || "This promo code is not valid for this plan.");
+        }
+      } catch (err) {
+        if (!isMountedRef.current) return;
         setAppliedCoupon(null);
-        setCouponError("This coupon code is not valid for this plan.");
+        setCouponError(err?.message || "Invalid or expired promo code.");
+      } finally {
+        applyCouponInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setValidatingCoupon(false);
+        }
       }
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      setAppliedCoupon(null);
-      setCouponError(err.message || "Invalid or expired coupon code.");
-    } finally {
-      applyCouponInFlightRef.current = false;
-      if (isMountedRef.current) {
-        setValidatingCoupon(false);
-      }
-    }
-  }, [couponCode, billingCycle]);
+    },
+    [couponCode, billingCycle]
+  );
 
-  // Remove Applied Coupon
   const handleRemoveCoupon = useCallback(() => {
     if (redeemInFlightRef.current || paymentInFlightRef.current || verifyInFlightRef.current) {
       return;
@@ -271,7 +271,6 @@ export default function ProUpgradeModal({
     setCouponError(null);
   }, []);
 
-  // Instant 100% Coupon Redemption (Zero payment gateway involved!)
   const handleRedeemFreeAccess = useCallback(async () => {
     if (!appliedCoupon || !isHundredPercent) return;
     if (redeemInFlightRef.current || paymentInFlightRef.current || completedRef.current) return;
@@ -288,24 +287,29 @@ export default function ProUpgradeModal({
       if (!isMountedRef.current) return;
       completedRef.current = true;
       redeemAttemptRef.current = null;
-      if (token && user) {
-        login({ token, user: { ...user, subscription_tier: "pro" } });
+      if (token && effectiveUser) {
+        login({
+          token,
+          user: { ...effectiveUser, subscription_tier: "pro", is_subscription_active: true },
+        });
       }
-      setSuccessNotice("100% Free Pro Access Activated!");
-      if (onSuccess) onSuccess(redeemResult);
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = setTimeout(() => {
-        closeTimerRef.current = null;
-        if (isMountedRef.current) {
-          handleClose();
-        }
-      }, 1000);
+      setSuccessNotice("CoreControl Pro activated!");
+      if (onSuccess) await onSuccess(redeemResult);
+      if (!hardWall) {
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
+          if (isMountedRef.current) {
+            onClose?.();
+          }
+        }, 900);
+      }
     } catch (err) {
       if (err?.status === 409) {
         redeemAttemptRef.current = null;
       }
       if (isMountedRef.current) {
-        setError(err.message || "Failed to redeem free access coupon.");
+        setError(err?.message || "Failed to redeem promo code.");
       }
     } finally {
       redeemInFlightRef.current = false;
@@ -313,9 +317,19 @@ export default function ProUpgradeModal({
         setLoading(false);
       }
     }
-  }, [appliedCoupon, isHundredPercent, planId, billingCycle, token, user, login, onSuccess, handleClose]);
+  }, [
+    appliedCoupon,
+    isHundredPercent,
+    planId,
+    billingCycle,
+    token,
+    effectiveUser,
+    login,
+    onSuccess,
+    hardWall,
+    onClose,
+  ]);
 
-  // Standard Razorpay Checkout Flow
   const handleRazorpayPayment = useCallback(async () => {
     if (
       paymentInFlightRef.current ||
@@ -333,20 +347,19 @@ export default function ProUpgradeModal({
     const orderIdempotencyKey = getOrCreateAttemptKey(orderAttemptRef, orderScope);
 
     try {
-      // 1. Ensure dynamic Razorpay script is loaded safely
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded) {
-        throw new Error("Unable to connect to payment checkout. Please check your internet connection.");
+        throw new Error(
+          "Unable to connect to payment checkout. Please check your internet connection."
+        );
       }
 
-      // 2. Create order on backend
       const order = await createPaymentOrder(
         planId,
         appliedCoupon?.code || null,
         orderIdempotencyKey
       );
 
-      // 3. Launch Razorpay modal
       const keyId = order.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
       const options = {
         key: keyId,
@@ -356,12 +369,12 @@ export default function ProUpgradeModal({
         description: `${billingCycle === "annual" ? "Annual" : "Monthly"} Pro Subscription`,
         order_id: order.razorpay_order_id,
         prefill: {
-          name: user?.name || "",
-          email: user?.email || "",
-          contact: user?.phone || "",
+          name: effectiveUser?.name || "",
+          email: effectiveUser?.email || "",
+          contact: effectiveUser?.phone || "",
         },
         theme: {
-          color: "#E8A020",
+          color: "#2E6B34",
         },
         handler: async function (response) {
           if (verifyInFlightRef.current || completedRef.current) return;
@@ -369,9 +382,7 @@ export default function ProUpgradeModal({
           const verifyScope = `${response.razorpay_order_id || ""}:${response.razorpay_payment_id || ""}`;
           const verifyIdempotencyKey = getOrCreateAttemptKey(verifyAttemptRef, verifyScope);
           try {
-            if (isMountedRef.current) {
-              setLoading(true);
-            }
+            if (isMountedRef.current) setLoading(true);
             const verifyRes = await verifyPaymentSignature(
               {
                 razorpay_order_id: response.razorpay_order_id,
@@ -382,22 +393,31 @@ export default function ProUpgradeModal({
             );
             if (!isMountedRef.current) return;
 
-            if (verifyRes.success) {
+            if (verifyRes?.success) {
               completedRef.current = true;
               orderAttemptRef.current = null;
               verifyAttemptRef.current = null;
-              if (token && user) {
-                login({ token, user: { ...user, subscription_tier: "pro" } });
+              if (token && effectiveUser) {
+                login({
+                  token,
+                  user: {
+                    ...effectiveUser,
+                    subscription_tier: "pro",
+                    is_subscription_active: true,
+                  },
+                });
               }
-              setSuccessNotice("Payment verified! Pro subscription activated.");
-              if (onSuccess) onSuccess(verifyRes);
-              if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-              closeTimerRef.current = setTimeout(() => {
-                closeTimerRef.current = null;
-                if (isMountedRef.current) {
-                  handleClose();
-                }
-              }, 1200);
+              setSuccessNotice("Payment verified! CoreControl Pro activated.");
+              if (onSuccess) await onSuccess(verifyRes);
+              if (!hardWall) {
+                if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+                closeTimerRef.current = setTimeout(() => {
+                  closeTimerRef.current = null;
+                  if (isMountedRef.current) {
+                    onClose?.();
+                  }
+                }, 1100);
+              }
             } else {
               setError("Payment verification failed. Please contact support.");
             }
@@ -406,29 +426,23 @@ export default function ProUpgradeModal({
               verifyAttemptRef.current = null;
             }
             if (isMountedRef.current) {
-              setError(verifyErr.message || "Payment verification failed.");
+              setError(verifyErr?.message || "Payment verification failed.");
             }
           } finally {
             verifyInFlightRef.current = false;
             paymentInFlightRef.current = false;
-            if (isMountedRef.current) {
-              setLoading(false);
-            }
+            if (isMountedRef.current) setLoading(false);
           }
         },
         modal: {
           ondismiss: function () {
-            if (verifyInFlightRef.current) {
-              return;
-            }
+            if (verifyInFlightRef.current) return;
             paymentInFlightRef.current = false;
             if (!completedRef.current) {
               orderAttemptRef.current = null;
               verifyAttemptRef.current = null;
             }
-            if (isMountedRef.current) {
-              setLoading(false);
-            }
+            if (isMountedRef.current) setLoading(false);
           },
         },
       };
@@ -451,258 +465,456 @@ export default function ProUpgradeModal({
       }
       paymentInFlightRef.current = false;
       if (isMountedRef.current) {
-        setError(err.message || "Failed to initialize payment.");
+        setError(err?.message || "Failed to initialize payment.");
         setLoading(false);
       }
     }
-  }, [planId, appliedCoupon, billingCycle, user, token, login, onSuccess, handleClose]);
+  }, [
+    planId,
+    appliedCoupon,
+    billingCycle,
+    effectiveUser,
+    token,
+    login,
+    onSuccess,
+    hardWall,
+    onClose,
+  ]);
 
-  if (!isOpen) return null;
+  const handleSignOutClick = useCallback(() => {
+    if (typeof onSignOut === "function") {
+      onSignOut();
+      return;
+    }
+    logout();
+    router.replace("/welcome");
+  }, [onSignOut, logout, router]);
 
-  const showPaidCheckout = !isHundredPercent && ((appliedCoupon && !isHundredPercent) || showDirectCheckout);
+  const handleConfirmDeleteAccount = async ({ confirmation, email }) => {
+    if (deleteAccountInFlightRef.current) return;
+    deleteAccountInFlightRef.current = true;
+    try {
+      if (confirmation !== "DELETE") {
+        throw new Error('Confirmation string must be "DELETE" in capital letters.');
+      }
+      const expectedEmail = effectiveEmail.toLowerCase();
+      if (expectedEmail && (email || "").trim().toLowerCase() !== expectedEmail) {
+        throw new Error("Entered email does not match your account email.");
+      }
+
+      setDeletingAccount(true);
+      if (typeof onDeleteAccount === "function") {
+        await onDeleteAccount({ confirmation, email });
+      } else {
+        let freshToken = null;
+        if (auth && auth.currentUser) {
+          try {
+            freshToken = await auth.currentUser.getIdToken(true);
+          } catch {
+            // Proceed with active session token
+          }
+        }
+        await deleteAccount(freshToken);
+        if (auth && auth.currentUser) {
+          try {
+            await deleteUser(auth.currentUser);
+          } catch {
+            // Firebase requires recent login in some cases; backend account is already erased
+          }
+        }
+        handleSignOutClick();
+      }
+      if (isMountedRef.current) {
+        setDeleteAccountModalOpen(false);
+      }
+    } finally {
+      deleteAccountInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setDeletingAccount(false);
+      }
+    }
+  };
+
+  if (!open) return null;
+
+  const trialSubtitle = isPro
+    ? "Your membership gives you full AI intelligence and unlimited operations."
+    : hardWall
+      ? effectiveReason ||
+        "Your 7-day free trial has ended. Upgrade to CoreControl Pro to continue."
+      : daysRemaining > 0
+        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining. Subscribe anytime for uninterrupted Pro access.`
+        : hoursRemaining > 0
+          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Subscribe anytime for uninterrupted Pro access.`
+          : effectiveReason ||
+            "Upgrade to CoreControl Pro for unlimited AI meal scanning, Health Coach, and meal planning.";
+
+  const handleBackdropClick = (e) => {
+    if (hardWall || loading) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const clickedOutside =
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom;
+    if (clickedOutside) {
+      handleClose();
+    }
+  };
 
   return (
-    <div className={styles.overlay} onClick={handleClose} role="dialog" aria-modal="true">
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className={styles.closeBtn}
-          onClick={handleClose}
-          aria-label="Close modal"
-        >
-          ✕
-        </button>
+    <>
+      <dialog
+        ref={dialogRef}
+        className={`${styles.dialog} ${hardWall ? styles.dialogHardWall : ""}`}
+        aria-labelledby={titleId}
+        onCancel={(e) => {
+          if (hardWall || loading) {
+            e.preventDefault();
+            return;
+          }
+          handleClose();
+        }}
+        onClick={handleBackdropClick}
+      >
+        <div className={`${styles.modal} ${hardWall ? styles.modalHardWall : ""}`}>
+          {!hardWall ? (
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={handleClose}
+              aria-label="Close upgrade modal"
+            >
+              <CloseIcon size={16} />
+            </button>
+          ) : null}
 
-        {/* Glow Header */}
-        <div className={styles.header}>
-          <div className={styles.proBadgeWrapper}>
-            <div className={styles.glowPulse} />
-            <div className={styles.proCrownIcon}>
-              <CrownIcon size={32} />
-            </div>
-          </div>
-          <h2 className={styles.title}>
-            {isPro ? "You are on CoreControl Pro!" : "Unlock CoreControl Pro"}
-          </h2>
-          <p className={styles.subtitle}>
-            {daysRemaining > 0 && !isPro ? (
-              <span className={styles.cooldownNotice}>
-                <ClockIcon size={14} />
-                Trial active: <strong>{daysRemaining} day{daysRemaining > 1 ? "s" : ""} remaining</strong>. Upgrade now to preserve full AI access.
-              </span>
-            ) : isPro ? (
-              "Your Pro subscription is fully active. Enjoy unrestricted AI intelligence."
-            ) : (
-              "Hard paywall active: Upgrade to Pro or redeem a coupon to continue AI meal scanning and meal planning."
-            )}
-          </p>
-        </div>
-
-        {/* Feature Highlights Grid */}
-        <div className={styles.featuresList}>
-          <div className={styles.featureItem}>
-            <div className={styles.featureIcon}>
-              <RefreshIcon size={18} />
-            </div>
-            <div className={styles.featureText}>
-              <strong>Unlimited AI Meal Scanning & Plans</strong>
-              <p>Instant photo macro estimation, automated meal logging, and daily meal plan recalibration.</p>
-            </div>
-          </div>
-
-          <div className={styles.featureItem}>
-            <div className={styles.featureIcon}>
-              <TargetIcon size={18} />
-            </div>
-            <div className={styles.featureText}>
-              <strong>Balanced Meal Macro Targets</strong>
-              <p>Optimal macro breakdowns per course (breakfast, lunch, dinner) to build sustainable habits.</p>
-            </div>
-          </div>
-
-          <div className={styles.featureItem}>
-            <div className={styles.featureIcon}>
-              <CartIcon size={18} />
-            </div>
-            <div className={styles.featureText}>
-              <strong>Smart Automated Grocery List</strong>
-              <p>Itemized weekly ingredients with localized cost estimates.</p>
-            </div>
-          </div>
-
-          <div className={styles.featureItem}>
-            <div className={styles.featureIcon}>
-              <MicroscopeIcon size={18} />
-            </div>
-            <div className={styles.featureText}>
-              <strong>Micronutrient & Clean Eating Index</strong>
-              <p>Detailed tracking for fiber, sugar, sodium, and clean eating quality scores.</p>
-            </div>
-          </div>
-
-          <div className={styles.featureItem}>
-            <div className={styles.featureIcon}>
-              <ShieldIcon size={18} />
-            </div>
-            <div className={styles.featureText}>
-              <strong>Streak Freeze Protection</strong>
-              <p>Protect your hard-earned habit streaks when traveling or busy.</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Early Bird Special Access & Coupon Unlock */}
-        {!isPro ? (
-          <>
-            {/* Early Bird Special Access Banner */}
-            <div className={styles.earlyBirdBanner}>
-              <div className={styles.earlyBirdTag}>EARLY BIRD SPECIAL ACCESS</div>
-              <p className={styles.earlyBirdText}>
-                Direct payment plans are upcoming. During our early bird launch period, full CoreControl Pro access is <strong>100% free</strong> with access code <strong>TESTFREE</strong>.
-              </p>
-              <button
-                type="button"
-                className={styles.quickFillBtn}
-                onClick={() => {
-                  setCouponCode("TESTFREE");
-                  handleApplyCoupon("TESTFREE");
-                }}
-              >
-                Use TESTFREE (100% Free)
-              </button>
+          <div className={styles.header}>
+            <div className={styles.crownCircle}>
+              <CrownIcon size={26} color="var(--color-primary)" />
             </div>
 
-            {/* Dynamic Coupon Input Section */}
-            <div className={styles.couponSection}>
-              <div className={styles.couponHeader}>
-                <CouponIcon size={15} />
-                <span>Enter Early Bird Promo Code</span>
+            {hardWall && !isPro ? (
+              <div className={styles.trialEndedPill}>7-DAY FREE TRIAL ENDED</div>
+            ) : null}
+
+            {daysRemaining > 0 && !isPro && !hardWall ? (
+              <div className={styles.trialActivePill}>
+                <ClockIcon size={13} color="var(--color-primary)" />
+                <span>
+                  {daysRemaining} day{daysRemaining === 1 ? "" : "s"} left in trial
+                </span>
               </div>
-              <div className={styles.couponInputRow}>
-                <input
-                  type="text"
-                  className={styles.couponInput}
-                  placeholder="e.g. TESTFREE"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  disabled={validatingCoupon || Boolean(appliedCoupon)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleApplyCoupon();
-                    }
-                  }}
-                />
-                {appliedCoupon ? (
+            ) : null}
+
+            <h1 id={titleId} className={styles.title}>
+              {isPro
+                ? "CoreControl Pro Active"
+                : hardWall
+                  ? "Continue with CoreControl Pro"
+                  : "Unlock CoreControl Pro"}
+            </h1>
+            <p className={styles.subtitle}>{trialSubtitle}</p>
+          </div>
+
+          {effectiveSuspended ? (
+            <div className={styles.suspendedBanner} role="alert">
+              <strong>Subscription On Hold — Payment Issue</strong>
+              <p>
+                Your subscription is currently paused due to a billing issue. Complete checkout or
+                update your payment method to restore Pro access.
+              </p>
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className={styles.errorBanner} role="alert">
+              <AlertTriangleIcon size={16} color="var(--color-danger-text)" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {successNotice ? (
+            <div className={styles.successBanner} role="status">
+              <CheckIcon size={16} color="var(--color-primary)" />
+              <span>{successNotice}</span>
+            </div>
+          ) : null}
+
+          <div className={styles.featuresList}>
+            <div className={styles.featureItem}>
+              <div className={styles.featureIconBox}>
+                <RefreshIcon size={18} color="var(--color-primary)" />
+              </div>
+              <div className={styles.featureText}>
+                <strong>Unlimited Meal Plan Rotations</strong>
+                <p>Generate personalized recipes and shift goals on demand without waiting.</p>
+              </div>
+            </div>
+
+            <div className={styles.featureItem}>
+              <div className={styles.featureIconBox}>
+                <TargetIcon size={18} color="var(--color-primary)" />
+              </div>
+              <div className={styles.featureText}>
+                <strong>Deep Macro & Calorie Precision</strong>
+                <p>Sub-dish macro breakdowns calibrated for sustainable fitness progress.</p>
+              </div>
+            </div>
+
+            <div className={styles.featureItem}>
+              <div className={styles.featureIconBox}>
+                <SparkleIcon size={16} color="var(--color-primary)" />
+              </div>
+              <div className={styles.featureText}>
+                <strong>Instant AI Photo Nutritionist & Coach</strong>
+                <p>High-accuracy plate scanning and personalized AI coaching guidance.</p>
+              </div>
+            </div>
+
+            <div className={styles.featureItem}>
+              <div className={styles.featureIconBox}>
+                <ShieldIcon size={18} color="var(--color-primary)" />
+              </div>
+              <div className={styles.featureText}>
+                <strong>Streak Protection & Full History</strong>
+                <p>Permanent calendar logs, PDF meal plan exports, and automated grocery lists.</p>
+              </div>
+            </div>
+          </div>
+
+          {!isPro ? (
+            <>
+              <div className={styles.plansSection} role="radiogroup" aria-label="Subscription plans">
+                <p className={styles.plansSectionLabel}>Choose Your Plan</p>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={billingCycle === "annual"}
+                  className={`${styles.planCard} ${
+                    billingCycle === "annual" ? styles.planCardSelected : ""
+                  }`}
+                  onClick={() => setBillingCycle("annual")}
+                >
+                  <div className={styles.planCardTopRow}>
+                    <div className={styles.planTitleRow}>
+                      <span className={styles.planName}>Annual Pro</span>
+                      <span className={styles.bestValueBadge}>BEST VALUE</span>
+                    </div>
+                    <span
+                      className={`${styles.radioOuter} ${
+                        billingCycle === "annual" ? styles.radioOuterSelected : ""
+                      }`}
+                    >
+                      {billingCycle === "annual" ? <span className={styles.radioInner} /> : null}
+                    </span>
+                  </div>
+                  <div className={styles.planPrice}>₹{annualAmount} / year</div>
+                  <div className={styles.planSubtext}>
+                    Only ₹{Math.round(annualAmount / 12)}/month. Billed annually.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={billingCycle === "monthly"}
+                  className={`${styles.planCard} ${
+                    billingCycle === "monthly" ? styles.planCardSelected : ""
+                  }`}
+                  onClick={() => setBillingCycle("monthly")}
+                >
+                  <div className={styles.planCardTopRow}>
+                    <div className={styles.planTitleRow}>
+                      <span className={styles.planName}>Monthly Pro</span>
+                    </div>
+                    <span
+                      className={`${styles.radioOuter} ${
+                        billingCycle === "monthly" ? styles.radioOuterSelected : ""
+                      }`}
+                    >
+                      {billingCycle === "monthly" ? <span className={styles.radioInner} /> : null}
+                    </span>
+                  </div>
+                  <div className={styles.planPrice}>₹{monthlyAmount} / month</div>
+                  <div className={styles.planSubtext}>Flexible monthly billing.</div>
+                </button>
+
+                <div className={styles.promoWrapper}>
                   <button
                     type="button"
-                    className={styles.applyCouponBtn}
-                    onClick={handleRemoveCoupon}
+                    className={styles.promoToggleBtn}
+                    onClick={() => setPromoExpanded((prev) => !prev)}
                   >
-                    Remove
+                    <TagIcon size={14} color="var(--color-primary)" />
+                    <span>{promoExpanded ? "Hide promo code" : "Have a promo code?"}</span>
+                  </button>
+
+                  {promoExpanded ? (
+                    <div className={styles.couponSection}>
+                      {appliedCoupon ? (
+                        <div className={styles.appliedCouponRow}>
+                          <span className={styles.appliedPill}>
+                            <CheckIcon size={14} color="var(--color-primary)" />
+                            <span>
+                              {appliedCoupon.code} (
+                              {appliedCoupon.discount_percentage === 100
+                                ? "100% OFF — Free Pro Access"
+                                : `${appliedCoupon.discount_percentage}% OFF`}
+                              )
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            className={styles.removeCouponBtn}
+                            onClick={handleRemoveCoupon}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className={styles.couponInputRow}>
+                            <input
+                              type="text"
+                              className={styles.couponInput}
+                              placeholder="Enter promo code (e.g. TESTFREE)"
+                              value={couponCode}
+                              onChange={(e) => {
+                                redeemAttemptRef.current = null;
+                                setCouponCode(e.target.value.toUpperCase());
+                                setCouponError(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleApplyCoupon();
+                                }
+                              }}
+                              disabled={validatingCoupon}
+                            />
+                            <button
+                              type="button"
+                              className={styles.applyCouponBtn}
+                              onClick={() => handleApplyCoupon()}
+                              disabled={!couponCode.trim() || validatingCoupon}
+                            >
+                              {validatingCoupon ? "Checking..." : "Apply"}
+                            </button>
+                          </div>
+                          <div className={styles.promoQuickRow}>
+                            <button
+                              type="button"
+                              className={styles.promoQuickBtn}
+                              onClick={() => {
+                                setCouponCode("TESTFREE");
+                                handleApplyCoupon("TESTFREE");
+                              }}
+                              disabled={validatingCoupon}
+                            >
+                              Apply Early-Bird Code: TESTFREE
+                            </button>
+                          </div>
+                        </>
+                      )}
+
+                      {couponError ? (
+                        <p className={styles.couponError}>{couponError}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className={styles.actionSection}>
+                {isHundredPercent ? (
+                  <button
+                    type="button"
+                    className={styles.upgradeBtn}
+                    onClick={handleRedeemFreeAccess}
+                    disabled={loading}
+                  >
+                    {loading ? "Activating Pro..." : "Activate Promo Access (Free)"}
                   </button>
                 ) : (
                   <button
                     type="button"
-                    className={styles.applyCouponBtn}
-                    onClick={() => handleApplyCoupon()}
-                    disabled={validatingCoupon || !couponCode.trim()}
+                    className={styles.upgradeBtn}
+                    onClick={handleRazorpayPayment}
+                    disabled={loading}
                   >
-                    {validatingCoupon ? "Checking..." : "Apply"}
+                    {loading
+                      ? "Opening Checkout..."
+                      : appliedCoupon
+                        ? `Upgrade to Pro — ₹${payableAmount} (${discountPercent}% OFF)`
+                        : `Upgrade to Pro — ₹${payableAmount}`}
                   </button>
                 )}
+
+                <p className={styles.guaranteeNote}>
+                  <LockIcon size={13} color="var(--color-text-tertiary)" />
+                  <span>Secured checkout • Instant Pro activation & unlimited AI features</span>
+                </p>
               </div>
-
-              {appliedCoupon && (
-                <div className={styles.couponAppliedBanner}>
-                  <div className={styles.couponBannerContent}>
-                    <CheckIcon size={14} />
-                    <span>
-                      {appliedCoupon.code}: {appliedCoupon.discount_percentage}% OFF
-                      {appliedCoupon.discount_percentage === 100 ? " • 100% Free Pro Access" : ""}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.removeCouponBtn}
-                    onClick={handleRemoveCoupon}
-                  >
-                    Change
-                  </button>
-                </div>
-              )}
-
-              {couponError && (
-                <div className={styles.couponError}>
-                  <AlertIcon size={14} />
-                  <span>{couponError}</span>
-                </div>
-              )}
+            </>
+          ) : (
+            <div className={styles.proActiveBox}>
+              <div className={styles.proActivePill}>
+                <CheckIcon size={18} color="var(--color-primary)" />
+                <span>Pro Membership Active</span>
+              </div>
+              {!hardWall ? (
+                <button type="button" className={styles.secondaryActionBtn} onClick={handleClose}>
+                  Continue
+                </button>
+              ) : null}
             </div>
+          )}
 
-            {error && (
-              <div className={styles.errorMessage}>
-                <AlertIcon size={15} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {successNotice && (
-              <div className={styles.couponAppliedBanner} style={{ marginBottom: "0.75rem", justifyContent: "center" }}>
-                <CheckIcon size={16} />
-                <span>{successNotice}</span>
-              </div>
-            )}
-
-            {/* Action CTA: Transform to 100% Free Unlock when coupon is 100% */}
-            {isHundredPercent ? (
+          {hardWall || typeof onSignOut === "function" || typeof onDeleteAccount === "function" ? (
+            <div className={styles.accountComplianceSection}>
               <button
                 type="button"
-                className={styles.freeAccessBtn}
-                onClick={handleRedeemFreeAccess}
-                disabled={loading}
+                className={styles.signOutBtn}
+                onClick={handleSignOutClick}
+                disabled={loading || deletingAccount}
               >
-                {loading ? "Activating Pro Access..." : "Claim 100% Free Access Instantly"}
+                Sign Out / Switch Account
               </button>
-            ) : (
-              <div className={styles.couponPromptBox}>
-                <p className={styles.couponPromptText}>
-                  Enter code <strong>TESTFREE</strong> above to activate your complimentary Pro membership.
-                </p>
-                <button
-                  type="button"
-                  className={styles.autoApplyBtn}
-                  onClick={() => {
-                    setCouponCode("TESTFREE");
-                    handleApplyCoupon("TESTFREE");
-                  }}
-                >
-                  Activate with TESTFREE
-                </button>
-              </div>
-            )}
+              <button
+                type="button"
+                className={styles.deleteAccountBtn}
+                onClick={() => setDeleteAccountModalOpen(true)}
+                disabled={loading || deletingAccount}
+              >
+                Delete Account
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </dialog>
 
-            <p className={styles.guaranteeNote}>
-              <LockIcon size={13} />
-              Early bird access • Instant Pro activation & unlimited AI features
-            </p>
-          </>
-        ) : (
-          <div className={styles.alreadyProBox}>
-            <p className={styles.proActiveMessage}>
-              <CheckIcon size={18} />
-              Your Pro membership is active with unlimited scanning and meal rotations.
-            </p>
-            <button
-              type="button"
-              className={styles.switchFreeBtn}
-              onClick={onClose}
-            >
-              Close
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      <SafeActionModal
+        visible={deleteAccountModalOpen}
+        onClose={() => setDeleteAccountModalOpen(false)}
+        onConfirm={handleConfirmDeleteAccount}
+        title="Delete CoreControl Account"
+        description="This permanently erases your account, profile, meal logs, weight history, and subscription records."
+        itemizedWarnings={[
+          "All logged meals, photos, and nutrition history",
+          "All weight logs, streak records, and AI meal plans",
+          "Your CoreControl account authentication identity",
+        ]}
+        requiredKeyword="DELETE"
+        confirmButtonText="Delete Account Permanently"
+        requiresEmail={Boolean(effectiveEmail)}
+        requiresPassword={false}
+        userEmail={effectiveEmail}
+        loading={deletingAccount}
+      />
+    </>
   );
 }

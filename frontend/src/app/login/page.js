@@ -1,33 +1,334 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { verifyFirebaseToken, loginWithEmail } from "@/lib/api";
+import { useToast } from "@/context/ToastContext";
+import {
+  getSuggestedMealPlans,
+  loginWithEmail,
+  selectMealPlan,
+  updateUserGoals,
+  verifyFirebaseToken,
+} from "@/lib/api";
 import {
   auth,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   isFirebaseConfigured,
 } from "@/lib/firebase";
+import {
+  ChevronLeftIcon,
+  CloseIcon,
+  GoogleBadgeIcon,
+} from "@/components/ui/Icons";
 import styles from "./page.module.css";
 
-export default function LoginPage() {
-  const [isSignUp, setIsSignUp] = useState(false);
+const PENDING_ONBOARDING_KEY = "pending_onboarding_goals";
+const PENDING_PLAN_SUMMARY_KEY = "pending_plan_summary";
+
+function subscribeToStorage(callback) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function getPendingPlanSummarySnapshot() {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(PENDING_PLAN_SUMMARY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getServerSnapshot() {
+  return null;
+}
+
+function isClientError(err) {
+  const status = err?.status;
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
+function ResetPasswordDialog({
+  isOpen,
+  email,
+  loading,
+  onClose,
+  onConfirm,
+}) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // Ignore in non-DOM test environments
+        }
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleBackdropClick = (e) => {
+    if (loading) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const clickedOutside =
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom;
+    if (clickedOutside) {
+      onClose();
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        if (loading) {
+          e.preventDefault();
+          return;
+        }
+        onClose();
+      }}
+      onClick={handleBackdropClick}
+    >
+      <div className={styles.dialogCard}>
+        <button
+          type="button"
+          className={styles.dialogCloseBtn}
+          onClick={onClose}
+          disabled={loading}
+          aria-label="Close password reset dialog"
+        >
+          <CloseIcon size={16} />
+        </button>
+
+        <h1 id={titleId} className={styles.dialogTitle}>
+          Reset / Set Password
+        </h1>
+        <p className={styles.dialogText}>
+          Send a password setup link to <strong>{email}</strong>? If you
+          originally signed up with Google, this link lets you set a password so
+          you can also sign in with email and password.
+        </p>
+
+        <div className={styles.dialogActions}>
+          <button
+            type="button"
+            className={styles.dialogCancelBtn}
+            onClick={onClose}
+            disabled={loading}
+            autoFocus
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.dialogConfirmBtn}
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? "Sending..." : "Send Link"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function LoginFormContent({ initialSignUpParam, fromWelcome }) {
+  const [isSignUp, setIsSignUp] = useState(initialSignUpParam);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorActionType, setErrorActionType] = useState(null);
+  const [infoMessage, setInfoMessage] = useState("");
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetEmailTarget, setResetEmailTarget] = useState("");
 
-  const { login } = useAuth();
+  const { login, logout, isAuthenticated, loading: authLoading } = useAuth();
+  const { showToast } = useToast();
   const router = useRouter();
+  const isAuthInProgressRef = useRef(false);
+
+  const pendingPlanRaw = useSyncExternalStore(
+    subscribeToStorage,
+    getPendingPlanSummarySnapshot,
+    getServerSnapshot
+  );
+
+  const pendingPlanSummary = useMemo(() => {
+    if (!pendingPlanRaw) return null;
+    try {
+      const parsed = JSON.parse(pendingPlanRaw);
+      if (parsed && typeof parsed === "object" && Number(parsed.target) > 0) {
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [pendingPlanRaw]);
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && !isAuthInProgressRef.current) {
+      router.replace("/");
+    }
+  }, [authLoading, isAuthenticated, router]);
+
+  const syncPendingOnboardingGoals = async () => {
+    let pendingRaw = null;
+    try {
+      pendingRaw = localStorage.getItem(PENDING_ONBOARDING_KEY);
+    } catch (readErr) {
+      console.warn("Pending onboarding read error:", readErr);
+      return { synced: false, sessionExpired: false };
+    }
+    if (!pendingRaw) return { synced: false, sessionExpired: false };
+
+    let pendingGoals = null;
+    try {
+      pendingGoals = JSON.parse(pendingRaw);
+    } catch {
+      try {
+        localStorage.removeItem(PENDING_ONBOARDING_KEY);
+        localStorage.removeItem(PENDING_PLAN_SUMMARY_KEY);
+      } catch {
+        // Ignore cleanup errors
+      }
+      return { synced: false, sessionExpired: false };
+    }
+
+    if (
+      !pendingGoals ||
+      typeof pendingGoals !== "object" ||
+      Array.isArray(pendingGoals)
+    ) {
+      try {
+        localStorage.removeItem(PENDING_ONBOARDING_KEY);
+        localStorage.removeItem(PENDING_PLAN_SUMMARY_KEY);
+      } catch {
+        // Ignore cleanup errors
+      }
+      return { synced: false, sessionExpired: false };
+    }
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await updateUserGoals(pendingGoals);
+        try {
+          localStorage.removeItem(PENDING_ONBOARDING_KEY);
+          localStorage.removeItem(PENDING_PLAN_SUMMARY_KEY);
+        } catch {
+          // Ignore cleanup errors
+        }
+        return { synced: true, sessionExpired: false };
+      } catch (err) {
+        const isExpired =
+          err?.status === 401 || /session expired/i.test(err?.message || "");
+        if (isExpired) {
+          console.warn(
+            "Session expired while syncing pending onboarding goals:",
+            err
+          );
+          logout();
+          return { synced: false, sessionExpired: true };
+        }
+        if (isClientError(err)) {
+          console.warn("Discarding invalid pending onboarding goals:", err);
+          try {
+            localStorage.removeItem(PENDING_ONBOARDING_KEY);
+            localStorage.removeItem(PENDING_PLAN_SUMMARY_KEY);
+          } catch {
+            // Ignore cleanup errors
+          }
+          return { synced: false, sessionExpired: false };
+        }
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        } else {
+          console.warn("Pending onboarding sync error after retry:", err);
+        }
+      }
+    }
+
+    showToast({
+      type: "warning",
+      title: "Plan Sync Incomplete",
+      message:
+        "You are signed in, but we could not sync your onboarding plan right now. You can update your goals in Profile.",
+      duration: 5000,
+    });
+    return { synced: false, sessionExpired: false };
+  };
+
+  const completeLoginSession = async (authResponse) => {
+    login(authResponse);
+    const syncResult = await syncPendingOnboardingGoals();
+    let hasToken = false;
+    try {
+      hasToken = Boolean(localStorage.getItem("fitscan_token"));
+    } catch {
+      hasToken = false;
+    }
+
+    if (syncResult?.sessionExpired || !hasToken) {
+      logout();
+      setError("Session expired. Please sign in again to save your plan.");
+      return;
+    }
+
+    if (syncResult?.synced && !authResponse?.user?.selected_meal_plan) {
+      getSuggestedMealPlans()
+        .then((plansRes) => {
+          const firstPlan = plansRes?.plans?.[0];
+          return firstPlan ? selectMealPlan(firstPlan) : null;
+        })
+        .catch(() => {});
+    }
+
+    router.push("/");
+  };
 
   const handleGoogleLogin = async () => {
+    if (isAuthInProgressRef.current || googleLoading) return;
+    isAuthInProgressRef.current = true;
     setLoading(true);
+    setGoogleLoading(true);
     setError("");
+    setErrorActionType(null);
+    setInfoMessage("");
 
     try {
       if (isFirebaseConfigured() && auth) {
@@ -41,21 +342,87 @@ export default function LoginPage() {
           userCred.user.displayName,
           userCred.user.photoURL
         );
-        login(res);
-        router.push("/");
+        await completeLoginSession(res);
       } else {
         if (process.env.NODE_ENV === "production") {
-          setError("Authentication service is unavailable. Please check your internet connection or app configuration.");
+          setError(
+            "Authentication service is unavailable. Please check your internet connection or app configuration."
+          );
           return;
         }
-        // Local dev fallback
-        const res = await loginWithEmail("demo@corecontrol.app", "CoreControl User");
-        login(res);
-        router.push("/");
+        const res = await loginWithEmail(
+          "demo@corecontrol.app",
+          "CoreControl User"
+        );
+        await completeLoginSession(res);
       }
     } catch (err) {
+      if (err?.code === "auth/popup-closed-by-user") {
+        return;
+      }
       console.error("Google sign in error:", err);
-      setError(err.message || "Failed to sign in with Google");
+      setError(err?.message || "Failed to sign in with Google.");
+    } finally {
+      setLoading(false);
+      setGoogleLoading(false);
+      isAuthInProgressRef.current = false;
+    }
+  };
+
+  const handleOpenForgotPassword = () => {
+    const cleanEmail = email.trim().toLowerCase();
+    setError("");
+    setErrorActionType(null);
+    setInfoMessage("");
+
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setError(
+        "Please enter your email address in the field below first, then click Forgot password?"
+      );
+      return;
+    }
+
+    if (!isFirebaseConfigured() || !auth) {
+      if (process.env.NODE_ENV === "production") {
+        setError(
+          "Authentication service is unavailable. Please check your internet connection or app configuration."
+        );
+        return;
+      }
+      setInfoMessage(
+        "Password reset is simulated in dev mode. You can sign in directly."
+      );
+      return;
+    }
+
+    setResetEmailTarget(cleanEmail);
+    setResetDialogOpen(true);
+  };
+
+  const handleSendPasswordReset = async (targetEmail) => {
+    const cleanEmail = (targetEmail || email).trim().toLowerCase();
+    if (!cleanEmail || !auth) return;
+    setLoading(true);
+    setError("");
+    setErrorActionType(null);
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setResetDialogOpen(false);
+      setInfoMessage(
+        `A password setup link has been sent to ${cleanEmail}. Check your email (including spam/promotions) to set or reset your password.`
+      );
+    } catch (err) {
+      console.warn("Password reset error:", err);
+      setResetDialogOpen(false);
+      if (err?.code === "auth/user-not-found") {
+        setError(
+          "No account was found with this email. Please sign up or continue with Google."
+        );
+      } else if (err?.code === "auth/invalid-email") {
+        setError("Please enter a valid email address.");
+      } else {
+        setError(err?.message || "Failed to send password reset email.");
+      }
     } finally {
       setLoading(false);
     }
@@ -63,208 +430,256 @@ export default function LoginPage() {
 
   const handleEmailAuth = async (e) => {
     e.preventDefault();
-    if (!email.trim() || !password) return;
-    setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
     setError("");
+    setErrorActionType(null);
+    setInfoMessage("");
+
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!password || password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (isAuthInProgressRef.current) return;
+    isAuthInProgressRef.current = true;
+    setLoading(true);
 
     try {
       if (isFirebaseConfigured() && auth) {
         let userCred;
         if (isSignUp) {
-          userCred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+          userCred = await createUserWithEmailAndPassword(
+            auth,
+            cleanEmail,
+            password
+          );
         } else {
-          userCred = await signInWithEmailAndPassword(auth, email.trim(), password);
+          userCred = await signInWithEmailAndPassword(
+            auth,
+            cleanEmail,
+            password
+          );
         }
         const idToken = await userCred.user.getIdToken();
         const res = await verifyFirebaseToken(
           idToken,
-          userCred.user.email,
-          name.trim() || userCred.user.displayName || email.split("@")[0],
+          cleanEmail,
+          name.trim() || userCred.user.displayName || cleanEmail.split("@")[0],
           userCred.user.photoURL
         );
-        login(res);
-        router.push("/");
+        await completeLoginSession(res);
       } else {
         if (process.env.NODE_ENV === "production") {
-          setError("Authentication service is unavailable. Please check your internet connection or app configuration.");
+          setError(
+            "Authentication service is unavailable. Please check your internet connection or app configuration."
+          );
           return;
         }
-        // Local dev fallback
         const res = await loginWithEmail(
-          email.trim(),
-          name.trim() || email.split("@")[0]
+          cleanEmail,
+          name.trim() || cleanEmail.split("@")[0]
         );
-        login(res);
-        router.push("/");
+        await completeLoginSession(res);
       }
     } catch (err) {
       console.error("Email auth error:", err);
-      let msg = err.message || "Authentication failed";
-      if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") {
-        msg = "Invalid email or password.";
-      } else if (err.code === "auth/email-already-in-use") {
-        msg = "An account with this email already exists. Please sign in.";
-      } else if (err.code === "auth/weak-password") {
-        msg = "Password should be at least 6 characters.";
+      if (
+        err?.code === "auth/invalid-credential" ||
+        err?.code === "auth/wrong-password"
+      ) {
+        setError(
+          "Invalid email or password. If you previously logged in with Google, you can set a password via email."
+        );
+        setErrorActionType("invalid_credential");
+      } else if (err?.code === "auth/email-already-in-use") {
+        setError(
+          `An account with ${cleanEmail} already exists (for example, from Google Sign-In).`
+        );
+        setErrorActionType("email_in_use");
+      } else if (err?.code === "auth/user-not-found") {
+        setError(
+          "No account found with this email. Please sign up or continue with Google."
+        );
+      } else if (err?.code === "auth/weak-password") {
+        setError("Password should be at least 6 characters.");
+      } else {
+        setError(err?.message || "Authentication failed.");
       }
-      setError(msg);
     } finally {
       setLoading(false);
+      isAuthInProgressRef.current = false;
     }
   };
 
+  const handleBack = () => {
+    if (fromWelcome || pendingPlanSummary) {
+      router.push("/welcome");
+      return;
+    }
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/welcome");
+    }
+  };
+
+  const showBackButton = Boolean(fromWelcome || pendingPlanSummary);
+  const isSubmitDisabled = loading || !email.trim() || !password;
+  const firebaseActive = isFirebaseConfigured();
+
   return (
     <main className={styles.main}>
-      <div className={styles.layoutWrapper}>
-        {/* Left / Middle: Story & Habit Philosophy */}
-        <div className={styles.storySide}>
-          <div className={styles.brandRow}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/corecontrol_logo.png"
-              alt="CoreControl Logo"
-              className={styles.brandLogo}
-            />
-            <div>
-              <h1 className={styles.brandName}>CoreControl</h1>
-              <p className={styles.brandTagline}>Mindful meal logging & daily habits</p>
-            </div>
+      <div className={styles.inner}>
+        {showBackButton ? (
+          <div className={styles.topNavBar}>
+            <button
+              type="button"
+              onClick={handleBack}
+              className={styles.backBtn}
+              aria-label="Go back"
+            >
+              <ChevronLeftIcon size={18} />
+              <span>Back</span>
+            </button>
           </div>
+        ) : null}
 
-          <div className={styles.heroContent}>
-            <h2 className={styles.heroHeadline}>
-              Build a healthy, peaceful rhythm with your food.
-            </h2>
-            <p className={styles.heroDescription}>
-              Smart nutrition tracking without restrictions. Build lasting habits with simple awareness.
+        <div className={styles.centerStack}>
+          <div className={styles.brand}>
+            <h1 className={styles.brandTitle}>CoreControl</h1>
+            <p className={styles.brandSubtitle}>
+              Intelligent Nutrition &amp; Fitness Tracking
             </p>
-
-            <div className={styles.valuePillars}>
-              <div className={styles.pillarItem}>
-                <div className={styles.pillarIconBox}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
-                    <path d="M7 2v20"/>
-                    <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
-                  </svg>
-                </div>
-                <div className={styles.pillarText}>
-                  <h3 className={styles.pillarTitle}>Effortless Meal Logging</h3>
-                  <p className={styles.pillarDesc}>
-                    Log dishes instantly via natural text or photo.
-                  </p>
-                </div>
-              </div>
-
-              <div className={styles.pillarItem}>
-                <div className={styles.pillarIconBox}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-                  </svg>
-                </div>
-                <div className={styles.pillarText}>
-                  <h3 className={styles.pillarTitle}>Habits Over Perfection</h3>
-                  <p className={styles.pillarDesc}>
-                    Build daily streaks and track eating patterns.
-                  </p>
-                </div>
-              </div>
-
-              <div className={styles.pillarItem}>
-                <div className={styles.pillarIconBox}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
-                    <path d="M22 12A10 10 0 0 0 12 2v10z"/>
-                  </svg>
-                </div>
-                <div className={styles.pillarText}>
-                  <h3 className={styles.pillarTitle}>Balanced Macro Clarity</h3>
-                  <p className={styles.pillarDesc}>
-                    Clear daily breakdown of protein, carbs, and fats.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.humanNote}>
-              <span className={styles.humanNoteIcon}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
-                </svg>
-              </span>
-              <p className={styles.humanNoteText}>
-                No high-pressure targets or complicated rules. Just honest daily awareness to help you feel your best.
-              </p>
-            </div>
           </div>
-        </div>
 
-        {/* Right Side: Login & Sign Up Gate */}
-        <div className={styles.authSide}>
-          <div className={styles.authCard}>
-            <div className={styles.authHeader}>
-              <h2 className={styles.authTitle}>
-                {isSignUp ? "Create your account" : "Welcome back"}
-              </h2>
-              <p className={styles.authSubtitle}>
+          {pendingPlanSummary ? (
+            <div className={styles.planReadyBanner}>
+              <div className={styles.planReadyHeader}>
+                <span className={styles.planReadyDot} aria-hidden="true" />
+                <span className={styles.planReadyTitle}>
+                  Your {Math.round(pendingPlanSummary.target).toLocaleString()}{" "}
+                  kcal Plan is Ready
+                </span>
+              </div>
+              <p className={styles.planReadySub}>
                 {isSignUp
-                  ? "Start logging your meals and building lifelong healthy habits today."
-                  : "Sign in to pick up right where you left off."}
+                  ? "Create your account below — we will save your targets and prepare your daily meals."
+                  : "Sign in below to save your custom targets and prepare your daily meals."}
               </p>
             </div>
+          ) : null}
 
-            {error && <div className={styles.error}>{error}</div>}
+          <div className={styles.card}>
+            {error ? (
+              <div className={styles.errorBanner} role="alert">
+                <div>{error}</div>
+                {errorActionType === "invalid_credential" ? (
+                  <div className={styles.errorActionRow}>
+                    <button
+                      type="button"
+                      className={styles.errorActionBtn}
+                      onClick={handleOpenForgotPassword}
+                    >
+                      Set Password via Email
+                    </button>
+                  </div>
+                ) : null}
+                {errorActionType === "email_in_use" ? (
+                  <div className={styles.errorActionRow}>
+                    <button
+                      type="button"
+                      className={styles.errorActionBtn}
+                      onClick={() => {
+                        setIsSignUp(false);
+                        setError("");
+                        setErrorActionType(null);
+                      }}
+                    >
+                      Sign In Instead
+                    </button>
+                    {firebaseActive && auth ? (
+                      <button
+                        type="button"
+                        className={styles.errorActionBtn}
+                        onClick={() => handleSendPasswordReset(email)}
+                      >
+                        Set Password via Email
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
-            {/* Google SSO Button */}
+            {infoMessage ? (
+              <div className={styles.infoBanner} role="status">
+                {infoMessage}
+              </div>
+            ) : null}
+
             <button
               type="button"
               className={styles.googleButton}
               onClick={handleGoogleLogin}
               disabled={loading}
+              aria-busy={googleLoading || undefined}
             >
-              <svg className={styles.googleIcon} viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              Continue with Google
+              {googleLoading ? (
+                <>
+                  <span className={styles.spinnerDark} aria-hidden="true" />
+                  <span>Signing in with Google...</span>
+                </>
+              ) : (
+                <>
+                  <GoogleBadgeIcon size={20} />
+                  <span>Continue with Google</span>
+                </>
+              )}
             </button>
 
-            <div className={styles.divider}>or continue with email</div>
+            <div className={styles.dividerRow} aria-hidden="true">
+              <div className={styles.dividerLine} />
+              <span className={styles.dividerText}>OR</span>
+              <div className={styles.dividerLine} />
+            </div>
 
-            {/* Email + Password Form */}
-            <form onSubmit={handleEmailAuth} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {isSignUp && (
-                <div>
-                  <label className={styles.label}>Your Name</label>
+            <form onSubmit={handleEmailAuth} className={styles.form}>
+              {isSignUp ? (
+                <div className={styles.inputGroup}>
+                  <label htmlFor="login-name" className={styles.label}>
+                    Your Name
+                  </label>
                   <input
+                    id="login-name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
+                    enterKeyHint="next"
                     className={styles.input}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Sahil Garg"
+                    placeholder="Your name"
                     disabled={loading}
                   />
                 </div>
-              )}
+              ) : null}
 
-              <div>
-                <label className={styles.label}>Email Address</label>
+              <div className={styles.inputGroup}>
+                <label htmlFor="login-email" className={styles.label}>
+                  Email Address
+                </label>
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  enterKeyHint="next"
                   className={styles.input}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -274,23 +689,68 @@ export default function LoginPage() {
                 />
               </div>
 
-              <div>
-                <label className={styles.label}>Password</label>
-                <input
-                  type="password"
-                  className={styles.input}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  minLength={6}
-                  disabled={loading}
-                />
+              <div className={styles.inputGroup}>
+                <div className={styles.labelRow}>
+                  <label htmlFor="login-password" className={styles.label}>
+                    Password
+                  </label>
+                  {!isSignUp ? (
+                    <button
+                      type="button"
+                      className={styles.forgotPasswordBtn}
+                      onClick={handleOpenForgotPassword}
+                      disabled={loading}
+                    >
+                      Forgot password?
+                    </button>
+                  ) : null}
+                </div>
+                <div className={styles.passwordWrap}>
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={
+                      isSignUp ? "new-password" : "current-password"
+                    }
+                    enterKeyHint="done"
+                    className={`${styles.input} ${styles.passwordInput}`}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                    minLength={6}
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    className={styles.showPasswordBtn}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    disabled={loading}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </div>
 
-              <button type="submit" className={styles.button} disabled={loading || !email.trim() || !password}>
+              <button
+                type="submit"
+                className={styles.submitBtn}
+                disabled={isSubmitDisabled}
+                aria-busy={loading || undefined}
+              >
                 {loading ? (
-                  <span className={styles.spinner} />
+                  <>
+                    <span className={styles.spinner} aria-hidden="true" />
+                    <span>
+                      {pendingPlanSummary
+                        ? "Saving plan & creating meals..."
+                        : isSignUp
+                          ? "Creating account..."
+                          : "Signing in..."}
+                    </span>
+                  </>
                 ) : isSignUp ? (
                   "Create Account"
                 ) : (
@@ -299,25 +759,65 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Mode Switcher */}
-            <div className={styles.toggleContainer}>
-              <span style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
-                {isSignUp ? "Already have an account?" : "Don't have an account?"}
-              </span>{" "}
-              <button
-                type="button"
-                className={styles.toggleBtn}
-                onClick={() => {
-                  setIsSignUp(!isSignUp);
-                  setError("");
-                }}
-              >
+            <button
+              type="button"
+              className={styles.switchBtn}
+              onClick={() => {
+                setIsSignUp((prev) => !prev);
+                setError("");
+                setErrorActionType(null);
+                setInfoMessage("");
+              }}
+              disabled={loading}
+            >
+              <span>
+                {isSignUp
+                  ? "Already have an account?"
+                  : "Don\u2019t have an account?"}
+              </span>
+              <span className={styles.switchHighlight}>
                 {isSignUp ? "Sign In" : "Sign Up"}
-              </button>
-            </div>
+              </span>
+            </button>
+
+            <p className={styles.devHint}>
+              {firebaseActive
+                ? "Secured with Firebase Auth"
+                : "Dev mode active: instant local sign in"}
+            </p>
           </div>
         </div>
       </div>
+
+      <ResetPasswordDialog
+        isOpen={resetDialogOpen}
+        email={resetEmailTarget}
+        loading={loading}
+        onClose={() => setResetDialogOpen(false)}
+        onConfirm={() => handleSendPasswordReset(resetEmailTarget)}
+      />
     </main>
+  );
+}
+
+function LoginPageWithSearchParams() {
+  const searchParams = useSearchParams();
+  const signupParam = searchParams.get("signup") === "1";
+  const fromWelcome = searchParams.get("from") === "welcome";
+
+  return (
+    <LoginFormContent
+      key={signupParam ? "signup" : "signin"}
+      initialSignUpParam={signupParam}
+      fromWelcome={fromWelcome}
+    />
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className={styles.main} />}>
+      <LoginPageWithSearchParams />
+    </Suspense>
   );
 }

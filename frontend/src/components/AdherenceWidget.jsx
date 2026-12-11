@@ -1,71 +1,107 @@
 "use client";
 
+import {
+  FlameIcon,
+  ZapIcon,
+  TargetIcon,
+  TrophyIcon,
+  CheckIcon,
+} from "@/components/ui/Icons";
 import styles from "./AdherenceWidget.module.css";
 
+const DEFAULT_SEVEN_DAY_GRID = [
+  { day_name: "Mon", status: "no_log", date: "1", calories: 0 },
+  { day_name: "Tue", status: "no_log", date: "2", calories: 0 },
+  { day_name: "Wed", status: "no_log", date: "3", calories: 0 },
+  { day_name: "Thu", status: "no_log", date: "4", calories: 0 },
+  { day_name: "Fri", status: "no_log", date: "5", calories: 0 },
+  { day_name: "Sat", status: "no_log", date: "6", calories: 0 },
+  { day_name: "Sun", status: "no_log", date: "7", calories: 0 },
+];
+
+function renderBadgeIcon(badge) {
+  const color = badge.unlocked ? "var(--color-primary)" : "var(--color-text-muted)";
+  const iconHint = typeof badge.icon === "string" ? badge.icon : "";
+
+  if (badge.id === "streak_3" || iconHint.includes("fire") || iconHint.includes("flame")) {
+    return <FlameIcon size={18} color={color} />;
+  }
+  if (badge.id === "streak_7" || iconHint.includes("zap") || iconHint.includes("bolt")) {
+    return <ZapIcon size={18} color={badge.unlocked ? "var(--color-fat-text)" : color} />;
+  }
+  if (badge.id === "macro_master" || iconHint.includes("target")) {
+    return <TargetIcon size={18} color={color} />;
+  }
+  return <TrophyIcon size={18} color={badge.unlocked ? "var(--color-fat-text)" : color} />;
+}
+
+function getStatusText(status) {
+  switch (status) {
+    case "close":
+      return "~";
+    case "off_target":
+      return "!";
+    default:
+      return "-";
+  }
+}
+
 export default function AdherenceWidget({ stats }) {
-  if (!stats) return null;
+  const {
+    current_streak = 0,
+    weekly_adherence_score = 0,
+    seven_day_grid = DEFAULT_SEVEN_DAY_GRID,
+    badges = [],
+  } = stats || {};
 
-  const { current_streak, weekly_adherence_score, seven_day_grid, badges } = stats;
-
-  // SVG ring stroke calculations for 48px circle (radius 20)
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (weekly_adherence_score / 100) * circumference;
+  const grid =
+    Array.isArray(seven_day_grid) && seven_day_grid.length > 0
+      ? seven_day_grid
+      : DEFAULT_SEVEN_DAY_GRID;
 
   return (
-    <div className={styles.card}>
+    <section className={styles.card} aria-label="Streak and adherence summary">
       {/* Top Row: Streak & Adherence Score */}
       <div className={styles.topRow}>
         <div className={styles.streakBadge}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
-          </svg>
-          <span><strong className={styles.streakNumber}>{current_streak}</strong> Day Streak</span>
+          <FlameIcon size={20} color="var(--color-primary)" />
+          <div className={styles.streakTextCol}>
+            <span className={styles.streakNumber}>{current_streak} Day Streak</span>
+            <span className={styles.streakSub}>Keep logging daily!</span>
+          </div>
         </div>
 
-        <div className={styles.scoreGroup}>
-          <div className={styles.scoreRingContainer}>
-            <svg className={styles.scoreSvg} viewBox="0 0 48 48">
-              <circle
-                className={styles.scoreCircleBg}
-                cx="24"
-                cy="24"
-                r={radius}
-              />
-              <circle
-                className={styles.scoreCircleFg}
-                cx="24"
-                cy="24"
-                r={radius}
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-              />
-            </svg>
-            <span className={styles.scoreValueText}>{Math.round(weekly_adherence_score)}%</span>
-          </div>
-
-          <div className={styles.scoreLabelGroup}>
-            <span className={styles.scoreTitle}>7-Day Adherence</span>
-            <span className={styles.scoreSubtitle}>Macro Consistency</span>
-          </div>
+        <div className={styles.scoreBox}>
+          <span className={styles.scoreVal}>{Math.round(weekly_adherence_score)}%</span>
+          <span className={styles.scoreLbl}>7-Day Adherence</span>
         </div>
       </div>
 
       {/* 7-Day Consistency Dots */}
-      <div className={styles.gridSection}>
-        <span className={styles.gridHeader}>Last 7 Days Activity</span>
-        <div className={styles.dayDotsRow}>
-          {seven_day_grid?.map((day) => {
-            let symbol = "•";
-            if (day.status === "on_target") symbol = "✓";
-            else if (day.status === "close") symbol = "∼";
-            else if (day.status === "off_target") symbol = "!";
+      <div className={styles.section}>
+        <h3 className={styles.sectionTitle}>7-Day Consistency</h3>
+        <div className={styles.gridRow}>
+          {grid.map((day, index) => {
+            const status = day.status || "no_log";
+            const statusClass = styles[`status_${status}`] || styles.status_no_log;
+            const titleText =
+              day.calories !== undefined
+                ? `${day.day_name}: ${day.calories} kcal (${status.replace("_", " ")})`
+                : `${day.day_name}: ${status.replace("_", " ")}`;
 
             return (
-              <div key={day.date} className={styles.dayColumn} title={`${day.day_name}: ${day.calories} kcal (${day.status})`}>
+              <div
+                key={day.date || `${day.day_name}-${index}`}
+                className={styles.dayCol}
+                title={titleText}
+              >
                 <span className={styles.dayName}>{day.day_name}</span>
-                <div className={`${styles.dayDot} ${styles[day.status]}`}>
-                  {symbol}
+                <div className={`${styles.statusBadge} ${statusClass}`}>
+                  {status === "on_target" ? (
+                    <CheckIcon size={13} color="#FFFFFF" />
+                  ) : (
+                    <span className={styles.statusSymbol}>{getStatusText(status)}</span>
+                  )}
                 </div>
               </div>
             );
@@ -73,26 +109,29 @@ export default function AdherenceWidget({ stats }) {
         </div>
       </div>
 
-      {/* Achievement Badges */}
-      {badges?.length > 0 && (
-        <div className={styles.badgesSection}>
-          <span className={styles.gridHeader}>Badges & Achievements</span>
+      {/* Badges & Achievements */}
+      {Array.isArray(badges) && badges.length > 0 ? (
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}>Badges &amp; Achievements</h3>
           <div className={styles.badgesGrid}>
             {badges.map((b) => (
               <div
                 key={b.id}
-                className={`${styles.badgeCard} ${b.unlocked ? styles.unlocked : ""}`}
-                title={b.description}
+                className={`${styles.badgeCard} ${
+                  b.unlocked ? styles.badgeUnlocked : styles.badgeLocked
+                }`}
+                title={b.description || b.title}
               >
-                <span className={styles.badgeIcon}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={b.unlocked ? "#F59E0B" : "#64748B"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="8" r="6"/>
-                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
-                  </svg>
-                </span>
+                <div className={styles.badgeIconBox}>{renderBadgeIcon(b)}</div>
                 <div className={styles.badgeInfo}>
-                  <span className={styles.badgeTitle}>{b.title}</span>
-                  <span className={styles.badgeStatus}>
+                  <span
+                    className={`${styles.badgeTitle} ${
+                      !b.unlocked ? styles.textMuted : ""
+                    }`}
+                  >
+                    {b.title}
+                  </span>
+                  <span className={styles.badgeDesc}>
                     {b.unlocked ? "Unlocked" : "Locked"}
                   </span>
                 </div>
@@ -100,7 +139,7 @@ export default function AdherenceWidget({ stats }) {
             ))}
           </div>
         </div>
-      )}
-    </div>
+      ) : null}
+    </section>
   );
 }

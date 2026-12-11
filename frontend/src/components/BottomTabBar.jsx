@@ -3,84 +3,129 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import {
+  TodayTabIcon,
+  MealsTabIcon,
+  CoachTabIcon,
+  ProgressTabIcon,
+  ProfileTabIcon,
+} from "@/components/ui/Icons";
 import styles from "./BottomTabBar.module.css";
 
+const HIDDEN_ROUTES = new Set([
+  "/login",
+  "/welcome",
+  "/privacy",
+  "/delete-account",
+  "/scan",
+  "/activity",
+  "/streak",
+]);
+
 const TABS = [
-  {
-    href: "/",
-    label: "Tracker",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
-        <path d="M7 2v20"/>
-        <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
-      </svg>
-    ),
-  },
-  {
-    href: "/meal-plan",
-    label: "Meal Plan",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-        <path d="M9 12h6M9 16h6"/>
-      </svg>
-    ),
-  },
-  {
-    href: "/progress",
-    label: "Progress",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 3v18h18"/>
-        <path d="M18 17V9"/>
-        <path d="M13 17V5"/>
-        <path d="M8 17v-3"/>
-      </svg>
-    ),
-  },
-  {
-    href: "/profile",
-    label: "Profile",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-    ),
-  },
+  { href: "/", label: "Today", key: "today" },
+  { href: "/meal-plan", label: "Meals", key: "meals" },
+  { href: "/coach", label: "Coach", key: "coach", isCenterFab: true },
+  { href: "/progress", label: "Progress", key: "progress" },
+  { href: "/profile", label: "Profile", key: "profile" },
 ];
 
 export default function BottomTabBar() {
-  const pathname = usePathname();
-  const { isAuthenticated, loading } = useAuth();
+  const pathname = usePathname() || "/";
+  const { user, isAuthenticated, loading } = useAuth();
 
-  // Hide tab bar on login or privacy pages, or if not logged in
-  if (loading || !isAuthenticated || pathname === "/login" || pathname === "/privacy") {
+  const isHiddenRoute =
+    HIDDEN_ROUTES.has(pathname) ||
+    Array.from(HIDDEN_ROUTES).some((route) => route !== "/" && pathname.startsWith(`${route}/`));
+
+  if (loading || !isAuthenticated || isHiddenRoute) {
     return null;
   }
 
   return (
-    <nav className={styles.bottomNav} aria-label="Bottom Navigation">
-      {TABS.map((tab) => {
-        const isActive =
-          tab.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(tab.href);
+    <div className={styles.dockWrapper}>
+      <nav className={styles.bottomNav} aria-label="Bottom Navigation">
+        {TABS.map((tab) => {
+          const isActive =
+            tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
 
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`}
-            aria-current={isActive ? "page" : undefined}
-          >
-            <span className={styles.navIcon}>{tab.icon}</span>
-            <span className={styles.navLabel}>{tab.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
+          if (tab.isCenterFab) {
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={`${styles.navItem} ${styles.coachItem}`}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span
+                  className={`${styles.coachFloatingBtn} ${
+                    isActive ? styles.coachFloatingBtnActive : ""
+                  }`}
+                >
+                  <CoachTabIcon size={23} color="#FFFFFF" />
+                </span>
+                <span
+                  className={`${styles.navLabel} ${
+                    isActive ? styles.navLabelActive : ""
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </Link>
+            );
+          }
+
+          const iconColor = isActive
+            ? "var(--color-primary)"
+            : "var(--color-text-secondary)";
+
+          let iconEl = null;
+          if (tab.key === "profile" && user?.avatar_url) {
+            iconEl = (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatar_url}
+                alt={user?.name ? `${user.name} avatar` : "Profile"}
+                className={`${styles.profileAvatar} ${
+                  isActive ? styles.profileAvatarActive : ""
+                }`}
+              />
+            );
+          } else if (tab.key === "today") {
+            iconEl = <TodayTabIcon size={20} color={iconColor} />;
+          } else if (tab.key === "meals") {
+            iconEl = <MealsTabIcon size={20} color={iconColor} />;
+          } else if (tab.key === "progress") {
+            iconEl = <ProgressTabIcon size={20} color={iconColor} />;
+          } else if (tab.key === "profile") {
+            iconEl = <ProfileTabIcon size={20} color={iconColor} />;
+          }
+
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <span
+                className={`${styles.tabIconCapsule} ${
+                  isActive ? styles.tabIconCapsuleActive : ""
+                }`}
+              >
+                {iconEl}
+              </span>
+              <span
+                className={`${styles.navLabel} ${
+                  isActive ? styles.navLabelActive : ""
+                }`}
+              >
+                {tab.label}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

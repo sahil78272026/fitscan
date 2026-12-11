@@ -4,8 +4,8 @@
   "description": "AI-Powered Calorie & Macro Tracker",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#181410",
-  "theme_color": "#181410",
+  "background_color": "#FAF7F2",
+  "theme_color": "#2E6B34",
   "orientation": "portrait",
   "icons": [
     {

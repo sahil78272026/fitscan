@@ -5,9 +5,12 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  deleteUser,
   RecaptchaVerifier,
   signInWithPhoneNumber,
 } from "firebase/auth";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
@@ -25,8 +28,6 @@ export const isFirebaseConfigured = () => {
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY !== "YOUR_FIREBASE_API_KEY"
   );
 };
-
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 let app;
 let auth;
@@ -54,6 +55,8 @@ export {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  deleteUser,
   RecaptchaVerifier,
   signInWithPhoneNumber,
 };

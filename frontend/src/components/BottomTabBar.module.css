@@ -1,17 +1,27 @@
-.bottomNav {
+.dockWrapper {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-around;
-  align-items: stretch;
-  background: rgba(8, 9, 12, 0.92);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid var(--color-border);
-  padding: 0.45rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  max-width: 500px;
+  margin: 0 auto;
   z-index: 999;
+  pointer-events: none;
+}
+
+.bottomNav {
+  pointer-events: auto;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--color-tab-bar-bg, rgba(255, 255, 255, 0.95));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-floating-bar);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  padding: 6px 8px;
 }
 
 .navItem {
@@ -19,42 +29,93 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
-  flex: 1;
-  padding: 0.35rem 0;
-  border-radius: var(--radius-md, 0.6rem);
-  color: var(--color-text-secondary, #A79A85);
+  gap: 2px;
   text-decoration: none;
-  transition: all 0.2s ease;
+  color: var(--color-text-secondary);
+  padding: 2px 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: color 0.18s ease;
 }
 
 .navItem:hover {
-  color: var(--color-text-primary, #F4ECDD);
-  background: var(--color-surface-elevated, #2C251D);
+  color: var(--color-primary);
 }
 
 .navItemActive {
-  color: var(--color-primary, #E8A020);
-  background: var(--color-primary-subtle, rgba(232, 160, 32, 0.10));
+  color: var(--color-primary);
 }
 
-.navIcon {
-  display: flex;
+.tabIconCapsule {
+  width: 40px;
+  height: 28px;
+  border-radius: 14px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
+  border: 1px solid transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tabIconCapsuleActive {
+  background: var(--color-tab-active-pill, #EDF4E8);
+  border-color: var(--color-primary-border);
+  box-shadow: 0 1px 4px rgba(46, 107, 52, 0.16);
+}
+
+.coachItem {
+  position: relative;
+}
+
+.coachFloatingBtn {
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
+  margin-top: -22px;
+  background: var(--color-primary);
+  border: 3px solid var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(46, 107, 52, 0.28);
+  transition: transform 0.2s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.coachItem:hover .coachFloatingBtn {
+  transform: translateY(-2px);
+}
+
+.coachFloatingBtnActive {
+  background: var(--color-surface-dark, #1C3D24);
+  border-color: var(--color-primary-light, #EDF4E8);
+  transform: scale(1.06);
+}
+
+.profileAvatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+}
+
+.profileAvatarActive {
+  border: 1.5px solid var(--color-primary);
 }
 
 .navLabel {
-  font-size: 0.68rem;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: var(--color-text-secondary);
+}
+
+.navLabelActive {
+  color: var(--color-primary);
 }
 
 @media print {
-  .bottomNav {
+  .dockWrapper {
     display: none !important;
   }
 }

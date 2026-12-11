@@ -1,0 +1,328 @@
+.page {
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+
+.loaderState {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.scrollContent {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.goalBanner {
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.goalBannerTitle {
+  display: block;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.goalBannerDesc {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.goalBannerBtn {
+  background: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imageBoxWrap {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.imageBox {
+  width: 100%;
+  height: 190px;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--color-border);
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.imageBox:hover {
+  border-color: var(--color-primary-border);
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+}
+
+.placeholderText {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.removePhotoBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.mediaRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mediaBtn {
+  min-height: 48px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.mediaBtn:hover:not(:disabled) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-light);
+}
+
+.guideStrip {
+  margin-bottom: 16px;
+}
+
+.guideChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guideChip {
+  background: var(--color-primary-subtle);
+  border: 1px solid var(--color-primary-border);
+  border-radius: 9999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 8px;
+}
+
+.textInput {
+  width: 100%;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-family: inherit;
+  padding: 12px 14px;
+  min-height: 48px;
+  margin-bottom: 18px;
+  outline: none;
+}
+
+.textInput:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.typeRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.typeBtn {
+  min-height: 48px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.typeBtnActive {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.submitBtn {
+  margin-top: 8px;
+}
+
+/* Camera Modal */
+.cameraDialog {
+  margin: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 0;
+  width: min(calc(100vw - 24px), 480px);
+  height: min(82dvh, 640px);
+  background: #0d160f;
+  overflow: hidden;
+}
+
+.cameraDialog:not([open]) {
+  display: none;
+}
+
+.cameraContainer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.cameraVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cameraTopOverlay {
+  position: relative;
+  z-index: 2;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.cameraHintPill {
+  background: rgba(24, 38, 25, 0.78);
+  border: 1px solid rgba(46, 107, 52, 0.55);
+  border-radius: 9999px;
+  padding: 6px 14px;
+  color: #faf7f2;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cameraFrameGuide {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cameraGuideBox {
+  width: 220px;
+  height: 220px;
+  border-radius: 24px;
+  border: 2px dashed rgba(237, 244, 232, 0.78);
+}
+
+.cameraBottomBar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px 20px;
+  background: rgba(24, 38, 25, 0.72);
+}
+
+.cameraSideBtn {
+  padding: 10px 14px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 74px;
+  cursor: pointer;
+}
+
+.shutterOuter {
+  width: 68px;
+  height: 68px;
+  border-radius: 34px;
+  border: 3px solid #ffffff;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.shutterInner {
+  width: 54px;
+  height: 54px;
+  border-radius: 27px;
+  background: var(--color-primary);
+}

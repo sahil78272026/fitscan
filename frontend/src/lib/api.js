@@ -3,6 +3,13 @@ export const ENABLE_API_LOGGING = process.env.NODE_ENV !== "production";
 const REQUEST_TIMEOUT_MS = 15000;
 export const SCAN_REQUEST_TIMEOUT_MS = 45000;
 
+const PUBLIC_UNAUTH_PATHS = new Set([
+  "/privacy",
+  "/delete-account",
+  "/login",
+  "/welcome",
+]);
+
 export function createNetworkError(originalError) {
   const error = new Error("Unable to connect to server. Please check your internet connection.");
   error.name = "NetworkError";
@@ -67,11 +74,102 @@ export function resolveIdempotencyKey(keyOrOptions) {
     typeof keyOrOptions === "string"
       ? keyOrOptions
       : keyOrOptions && typeof keyOrOptions === "object"
-        ? keyOrOptions.idempotencyKey
+        ? keyOrOptions.idempotencyKey ?? keyOrOptions.idempotency_key
         : null;
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed.slice(0, 128) : null;
+}
+
+const trialExpiredListeners = new Set();
+const authExpiredListeners = new Set();
+
+export function setOnTrialExpiredHandler(fn) {
+  if (fn === null) {
+    trialExpiredListeners.clear();
+    return () => {};
+  }
+  if (typeof fn !== "function") {
+    return () => {};
+  }
+  trialExpiredListeners.add(fn);
+  return () => {
+    trialExpiredListeners.delete(fn);
+  };
+}
+
+export function setOnAuthExpiredHandler(fn) {
+  if (fn === null) {
+    authExpiredListeners.clear();
+    return () => {};
+  }
+  if (typeof fn !== "function") {
+    return () => {};
+  }
+  authExpiredListeners.add(fn);
+  return () => {
+    authExpiredListeners.delete(fn);
+  };
+}
+
+async function handleNonOkResponse(res, { requireAuth = true, endpoint = "" } = {}) {
+  // Handle 401 — clear token and redirect to login (guarded on public/compliance routes)
+  if (res.status === 401) {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("fitscan_token");
+      localStorage.removeItem("fitscan_user");
+      for (const listener of authExpiredListeners) {
+        try {
+          listener();
+        } catch {
+          // Ignore auth listener errors
+        }
+      }
+      const pathname = window.location?.pathname || "";
+      if (!PUBLIC_UNAUTH_PATHS.has(pathname)) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = "/login";
+      }
+    }
+    const authErr = new Error("Session expired. Please log in again.");
+    authErr.status = 401;
+    throw authErr;
+  }
+
+  const errorData = await res.json().catch(() => ({ detail: "Something went wrong" }));
+  const message =
+    typeof errorData.detail === "string"
+      ? errorData.detail
+      : errorData.detail?.message || `HTTP ${res.status}`;
+  const err = new Error(message);
+  err.status = res.status;
+  err.data = errorData;
+  err.code =
+    (typeof errorData.detail === "object" && errorData.detail?.code) ||
+    errorData.code ||
+    null;
+
+  if (
+    requireAuth &&
+    endpoint !== "/subscription/status" &&
+    (res.status === 402 || err.code === "TRIAL_EXPIRED")
+  ) {
+    for (const listener of trialExpiredListeners) {
+      try {
+        listener({
+          status: res.status,
+          code: err.code || "TRIAL_EXPIRED",
+          endpoint,
+          error: err,
+          detail: errorData?.detail,
+        });
+      } catch {
+        // Ignore handler errors
+      }
+    }
+  }
+
+  throw err;
 }
 
 async function request(endpoint, options = {}, requireAuth = true) {
@@ -93,7 +191,6 @@ async function request(endpoint, options = {}, requireAuth = true) {
     headers["Idempotency-Key"] = resolvedIdempotencyKey;
   }
 
-  // Add auth header if token exists
   if (requireAuth) {
     const token = getToken();
     if (token) {
@@ -104,31 +201,10 @@ async function request(endpoint, options = {}, requireAuth = true) {
   const timeoutMs = customTimeoutMs || REQUEST_TIMEOUT_MS;
   const res = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeoutMs);
 
-  // Handle 401 — redirect to login
-  if (res.status === 401) {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("fitscan_token");
-      localStorage.removeItem("fitscan_user");
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
-    }
-    throw new Error("Session expired. Please log in again.");
-  }
-
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({ detail: "Something went wrong" }));
-    const message =
-      typeof errorData.detail === "string"
-        ? errorData.detail
-        : errorData.detail?.message || `HTTP ${res.status}`;
-    const err = new Error(message);
-    err.status = res.status;
-    err.data = errorData;
-    err.code = (typeof errorData.detail === "object" && errorData.detail?.code) || errorData.code || null;
-    throw err;
+    await handleNonOkResponse(res, { requireAuth, endpoint });
   }
 
-  // 204 No Content (e.g., DELETE)
   if (res.status === 204) return null;
   return res.json();
 }
@@ -141,33 +217,18 @@ async function requestForm(endpoint, formData, timeoutMs = REQUEST_TIMEOUT_MS) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetchWithTimeout(url, {
-    method: "POST",
-    headers,
-    body: formData,
-  }, timeoutMs);
-
-  if (res.status === 401) {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("fitscan_token");
-      localStorage.removeItem("fitscan_user");
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
-    }
-    throw new Error("Session expired. Please log in again.");
-  }
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: "POST",
+      headers,
+      body: formData,
+    },
+    timeoutMs
+  );
 
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({ detail: "Something went wrong" }));
-    const message =
-      typeof errorData.detail === "string"
-        ? errorData.detail
-        : errorData.detail?.message || `HTTP ${res.status}`;
-    const err = new Error(message);
-    err.status = res.status;
-    err.data = errorData;
-    err.code = (typeof errorData.detail === "object" && errorData.detail?.code) || errorData.code || null;
-    throw err;
+    await handleNonOkResponse(res, { requireAuth: true, endpoint });
   }
 
   return res.json();
@@ -176,58 +237,101 @@ async function requestForm(endpoint, formData, timeoutMs = REQUEST_TIMEOUT_MS) {
 // --- Auth ---
 
 export async function sendOtp(phone) {
-  return request("/auth/send-otp", {
-    method: "POST",
-    body: JSON.stringify({ phone }),
-  }, false);
+  return request(
+    "/auth/send-otp",
+    {
+      method: "POST",
+      body: JSON.stringify({ phone }),
+    },
+    false
+  );
 }
 
 export async function verifyOtp(phone, otp, name = null) {
-  return request("/auth/verify-otp", {
-    method: "POST",
-    body: JSON.stringify({ phone, otp, name }),
-  }, false);
+  return request(
+    "/auth/verify-otp",
+    {
+      method: "POST",
+      body: JSON.stringify({ phone, otp, name }),
+    },
+    false
+  );
 }
 
-export async function verifyFirebaseToken(idToken, email = null, name = null, avatarUrl = null, phone = null) {
-  return request("/auth/firebase-verify", {
-    method: "POST",
-    body: JSON.stringify({
-      firebase_token: idToken,
-      email,
-      name,
-      avatar_url: avatarUrl,
-      phone,
-    }),
-  }, false);
+export async function verifyFirebaseToken(
+  idToken,
+  email = null,
+  name = null,
+  avatarUrl = null,
+  phone = null
+) {
+  return request(
+    "/auth/firebase-verify",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        firebase_token: idToken,
+        email,
+        name,
+        avatar_url: avatarUrl,
+        phone,
+      }),
+    },
+    false
+  );
 }
 
 export async function loginWithEmail(email, name = null, avatarUrl = null) {
-  return request("/auth/email-login", {
-    method: "POST",
-    body: JSON.stringify({
-      email,
-      name,
-      avatar_url: avatarUrl,
-    }),
-  }, false);
+  return request(
+    "/auth/email-login",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email,
+        name,
+        avatar_url: avatarUrl,
+      }),
+    },
+    false
+  );
 }
 
 export async function getMe() {
   return request("/auth/me");
 }
 
-export async function deleteAccount() {
+export async function deleteAccount(reauthToken = null) {
+  const headers = {};
+  if (reauthToken) {
+    headers["X-Reauth-Token"] = reauthToken;
+  }
   return request("/auth/me", {
     method: "DELETE",
+    headers,
+  });
+}
+
+export async function resetUserData(scope = "all_logs", confirmation = "RESET", reauthToken = null) {
+  const headers = {};
+  if (reauthToken) {
+    headers["X-Reauth-Token"] = reauthToken;
+  }
+  return request("/settings/reset-data", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ scope, confirmation }),
   });
 }
 
 export async function requestPublicDataDeletion(identifier, reason = null) {
-  return request("/auth/request-data-deletion", {
-    method: "POST",
-    body: JSON.stringify({ identifier, reason }),
-  }, false);
+  return request(
+    "/auth/request-data-deletion",
+    {
+      method: "POST",
+      body: JSON.stringify({ identifier, reason }),
+    },
+    false
+  );
 }
 
 // --- Meals ---
@@ -248,7 +352,13 @@ export async function logMeal(rawInput, mealType, mealDate = null, imageUrl = nu
   });
 }
 
-export async function scanMealImage(imageFile, rawInput = "", mealType = "lunch", mealDate = null, imageUrl = null) {
+export async function scanMealImage(
+  imageFile,
+  rawInput = "",
+  mealType = "lunch",
+  mealDate = null,
+  imageUrl = null
+) {
   const formData = new FormData();
   formData.append("image", imageFile);
   if (rawInput) formData.append("raw_input", rawInput);
@@ -307,15 +417,51 @@ export async function selectMealPlan(mealPlan) {
   });
 }
 
-export async function swapMealPlan(sourceMealType, targetMealType, mealPlan = null) {
+/**
+ * Swap two meal slots or persist a full-plan drag-and-drop reorder.
+ * - Discrete swap: pass string meal types or numeric indices -> sends source_meal_type & target_meal_type.
+ * - Full-plan reorder: pass null/null with mealPlan -> omits source_meal_type & target_meal_type so backend takes save_meal_plan_reorder.
+ */
+export async function swapMealPlan(sourceOrType, targetOrType, mealPlan = null) {
+  let sourceMealType = typeof sourceOrType === "string" && sourceOrType.trim() ? sourceOrType.trim() : null;
+  let targetMealType = typeof targetOrType === "string" && targetOrType.trim() ? targetOrType.trim() : null;
+  let plan = mealPlan;
+
+  if (
+    (!sourceMealType || !targetMealType) &&
+    typeof sourceOrType === "number" &&
+    typeof targetOrType === "number"
+  ) {
+    if (plan && Array.isArray(plan.meals)) {
+      sourceMealType = plan.meals[sourceOrType]?.meal_type || null;
+      targetMealType = plan.meals[targetOrType]?.meal_type || null;
+    } else {
+      try {
+        const settings = await getSettings();
+        const loadedPlan =
+          typeof settings?.selected_meal_plan === "string"
+            ? JSON.parse(settings.selected_meal_plan)
+            : settings?.selected_meal_plan;
+        if (loadedPlan && Array.isArray(loadedPlan.meals)) {
+          sourceMealType = loadedPlan.meals[sourceOrType]?.meal_type || null;
+          targetMealType = loadedPlan.meals[targetOrType]?.meal_type || null;
+          if (!plan) plan = loadedPlan;
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
+
   const body = {};
   if (sourceMealType && targetMealType) {
     body.source_meal_type = sourceMealType;
     body.target_meal_type = targetMealType;
   }
-  if (mealPlan) {
-    body.meal_plan = mealPlan;
+  if (plan) {
+    body.meal_plan = plan;
   }
+
   return request("/settings/meal-plan/swap", {
     method: "POST",
     body: JSON.stringify(body),
@@ -361,7 +507,8 @@ export async function deleteWeightLog(logId) {
 // --- Morning Briefing ---
 
 export async function getMorningBriefing(clientHour = null) {
-  const hourParam = clientHour !== null ? `?client_hour=${clientHour}` : `?client_hour=${new Date().getHours()}`;
+  const hourParam =
+    clientHour !== null ? `?client_hour=${clientHour}` : `?client_hour=${new Date().getHours()}`;
   return request(`/daily-summary/morning-briefing${hourParam}`);
 }
 
@@ -424,5 +571,39 @@ export async function verifyPaymentSignature(payload, idempotencyKey = null) {
   });
 }
 
+// --- AI Health Coach ---
 
+export async function sendCoachMessage(message, clientHour = null, localDate = null) {
+  const hour = clientHour !== null && clientHour !== undefined ? clientHour : new Date().getHours();
+  const dateStr = localDate || new Date().toISOString().split("T")[0];
+  return request("/coach/chat", {
+    method: "POST",
+    body: JSON.stringify({
+      message,
+      client_hour: hour,
+      local_date: dateStr,
+    }),
+    timeoutMs: 30000,
+  });
+}
 
+export async function getCoachHistory() {
+  return request("/coach/history");
+}
+
+export async function clearCoachHistory() {
+  return request("/coach/history", {
+    method: "DELETE",
+  });
+}
+
+export async function confirmCoachAction(actionId, type, payload = {}) {
+  return request("/coach/confirm-action", {
+    method: "POST",
+    body: JSON.stringify({
+      action_id: actionId,
+      type,
+      payload,
+    }),
+  });
+}
