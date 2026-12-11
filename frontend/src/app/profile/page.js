@@ -23,9 +23,13 @@ import {
   getWeightHistory,
   deleteAccount,
   resetUserData,
+  listCoupons,
+  createCoupon,
 } from "@/lib/api";
 import { auth, deleteUser } from "@/lib/firebase";
 import styles from "./page.module.css";
+
+const ADMIN_EMAIL = "sahil.garg78272026@gmail.com";
 
 function parseSelectedPlan(rawSelectedPlan) {
   if (!rawSelectedPlan) return null;
@@ -98,6 +102,18 @@ export default function ProfilePage() {
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  const isAdmin =
+    (user?.email || "").trim().toLowerCase() === ADMIN_EMAIL;
+  const [adminCoupons, setAdminCoupons] = useState([]);
+  const [couponsLoading, setCouponsLoading] = useState(false);
+  const [creatingCoupon, setCreatingCoupon] = useState(false);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [couponDiscountInput, setCouponDiscountInput] = useState("100");
+  const [couponDurationInput, setCouponDurationInput] = useState("365");
+  const [couponMaxUsesInput, setCouponMaxUsesInput] = useState("");
+  const [couponValidUntilInput, setCouponValidUntilInput] = useState("");
+  const [couponDescInput, setCouponDescInput] = useState("");
+
   const subDialogRef = useRef(null);
   const dangerDialogRef = useRef(null);
   const subTitleId = useId();
@@ -148,6 +164,83 @@ export default function ProfilePage() {
       ignore = true;
     };
   }, [isAuthenticated, handleApiError, showToast]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isAdmin) return undefined;
+    let ignore = false;
+    async function loadAdminCoupons() {
+      setCouponsLoading(true);
+      try {
+        const list = await listCoupons();
+        if (!ignore && Array.isArray(list)) {
+          setAdminCoupons(list);
+        }
+      } catch (err) {
+        if (!ignore) {
+          showToast(err?.message || "Failed to load coupons", "error");
+        }
+      } finally {
+        if (!ignore) setCouponsLoading(false);
+      }
+    }
+    loadAdminCoupons();
+    return () => {
+      ignore = true;
+    };
+  }, [isAuthenticated, isAdmin, showToast]);
+
+  const handleCreateCoupon = async (e) => {
+    e.preventDefault();
+    const cleanCode = couponCodeInput.trim().toUpperCase();
+    if (cleanCode.length < 2) {
+      showToast("Coupon code must be at least 2 characters", "error");
+      return;
+    }
+    const discount = Number.parseInt(couponDiscountInput, 10);
+    if (!Number.isFinite(discount) || discount < 1 || discount > 100) {
+      showToast("Discount must be between 1 and 100", "error");
+      return;
+    }
+    const duration = Number.parseInt(couponDurationInput, 10);
+    if (!Number.isFinite(duration) || duration < 1 || duration > 3650) {
+      showToast("Duration must be between 1 and 3650 days", "error");
+      return;
+    }
+    const maxUses = couponMaxUsesInput.trim()
+      ? Number.parseInt(couponMaxUsesInput.trim(), 10)
+      : null;
+    if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1)) {
+      showToast("Max uses must be a positive number", "error");
+      return;
+    }
+
+    const validUntilIso = couponValidUntilInput.trim()
+      ? new Date(`${couponValidUntilInput.trim()}T23:59:59Z`).toISOString()
+      : null;
+
+    setCreatingCoupon(true);
+    try {
+      const created = await createCoupon({
+        code: cleanCode,
+        description: couponDescInput.trim() || null,
+        discount_percentage: discount,
+        duration_days: duration,
+        max_uses: maxUses,
+        valid_until: validUntilIso,
+        is_active: true,
+      });
+      setAdminCoupons((prev) => [created, ...prev]);
+      setCouponCodeInput("");
+      setCouponDescInput("");
+      setCouponMaxUsesInput("");
+      setCouponValidUntilInput("");
+      showToast(`Coupon ${created.code} created`, "success");
+    } catch (err) {
+      showToast(err?.message || "Failed to create coupon", "error");
+    } finally {
+      setCreatingCoupon(false);
+    }
+  };
 
   useEffect(() => {
     const dialog = subDialogRef.current;
@@ -633,6 +726,131 @@ export default function ProfilePage() {
             <ChevronRightIcon size={14} color="var(--color-primary)" />
           </span>
         </button>
+
+        {isAdmin ? (
+          <Card variant="default" padding="md" className={styles.adminCouponCard}>
+            <div className={styles.adminCouponHeader}>
+              <div>
+                <h3 className={styles.adminCouponTitle}>Admin Coupon Manager</h3>
+                <p className={styles.adminCouponSub}>
+                  Create promo codes users can redeem in the app or web gate.
+                </p>
+              </div>
+              <Badge label="Admin" variant="primary" size="sm" />
+            </div>
+
+            <form className={styles.adminCouponForm} onSubmit={handleCreateCoupon}>
+              <div className={styles.adminCouponGrid}>
+                <label className={styles.adminField}>
+                  <span>Code</span>
+                  <input
+                    type="text"
+                    value={couponCodeInput}
+                    onChange={(e) =>
+                      setCouponCodeInput(e.target.value.toUpperCase())
+                    }
+                    placeholder="e.g. FIT100"
+                    maxLength={50}
+                    required
+                  />
+                </label>
+
+                <label className={styles.adminField}>
+                  <span>Discount (%)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={couponDiscountInput}
+                    onChange={(e) => setCouponDiscountInput(e.target.value)}
+                    required
+                  />
+                </label>
+
+                <label className={styles.adminField}>
+                  <span>Duration (days)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={couponDurationInput}
+                    onChange={(e) => setCouponDurationInput(e.target.value)}
+                    required
+                  />
+                </label>
+
+                <label className={styles.adminField}>
+                  <span>Max Uses (optional)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={couponMaxUsesInput}
+                    onChange={(e) => setCouponMaxUsesInput(e.target.value)}
+                    placeholder="Unlimited"
+                  />
+                </label>
+
+                <label className={styles.adminField}>
+                  <span>Valid Until (optional)</span>
+                  <input
+                    type="date"
+                    value={couponValidUntilInput}
+                    onChange={(e) => setCouponValidUntilInput(e.target.value)}
+                  />
+                </label>
+
+                <label className={styles.adminField}>
+                  <span>Description (optional)</span>
+                  <input
+                    type="text"
+                    value={couponDescInput}
+                    onChange={(e) => setCouponDescInput(e.target.value)}
+                    placeholder="Launch promo"
+                    maxLength={255}
+                  />
+                </label>
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                fullWidth
+                loading={creatingCoupon}
+              >
+                Create Coupon
+              </Button>
+            </form>
+
+            <div className={styles.adminCouponList}>
+              <p className={styles.adminCouponListTitle}>
+                Existing Coupons ({adminCoupons.length})
+              </p>
+              {couponsLoading ? (
+                <p className={styles.adminCouponEmpty}>Loading coupons...</p>
+              ) : adminCoupons.length === 0 ? (
+                <p className={styles.adminCouponEmpty}>No coupons created yet.</p>
+              ) : (
+                <div className={styles.adminCouponItems}>
+                  {adminCoupons.map((c) => (
+                    <div key={c.id} className={styles.adminCouponItem}>
+                      <div className={styles.adminCouponItemTop}>
+                        <span className={styles.adminCouponCode}>{c.code}</span>
+                        <span className={styles.adminCouponMeta}>
+                          {c.discount_percentage}% OFF · {c.duration_days}d ·{" "}
+                          {c.times_used}/{c.max_uses ?? "∞"} uses
+                        </span>
+                      </div>
+                      {c.description ? (
+                        <p className={styles.adminCouponDesc}>{c.description}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+        ) : null}
 
         {/* Active Selected Meal Plan Card */}
         <Card variant="highlight" padding="md" className={styles.activePlanCard}>

@@ -82,8 +82,23 @@ def second_user():
 
 class TestCouponValidationAndCreation:
     @pytest.mark.asyncio
+    async def test_create_and_list_coupons_requires_admin(self, test_user):
+        """Non-admin users are rejected with 403 when creating or listing coupons."""
+        app.dependency_overrides[get_current_user] = lambda: test_user
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            create_resp = await client.post(
+                "/api/coupons/create",
+                json={"code": "NOPE100", "discount_percentage": 100},
+            )
+            assert create_resp.status_code == 403
+            list_resp = await client.get("/api/coupons")
+            assert list_resp.status_code == 403
+
+    @pytest.mark.asyncio
     async def test_create_and_list_coupons(self, test_user):
-        """Dynamic creation and listing of coupons via API."""
+        """Dynamic creation and listing of coupons via API for admin email."""
+        test_user.email = "sahil.garg78272026@gmail.com"
         app.dependency_overrides[get_current_user] = lambda: test_user
 
         transport = httpx.ASGITransport(app=app)

@@ -15,6 +15,21 @@ from app.services.payment_utils import extend_subscription_expiry, validate_or_s
 
 logger = logging.getLogger("corecontrol.coupons")
 
+ADMIN_COUPON_EMAILS = frozenset({"sahil.garg78272026@gmail.com"})
+
+
+async def require_coupon_admin(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Restrict coupon management endpoints to authorized admin accounts."""
+    email = (current_user.email or "").strip().lower()
+    if email not in ADMIN_COUPON_EMAILS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required to manage coupons.",
+        )
+    return current_user
+
 router = APIRouter(prefix="/api/coupons", tags=["coupons"])
 
 
@@ -173,7 +188,7 @@ async def redeem_coupon(
 @router.post("/create", response_model=CouponResponse, status_code=status.HTTP_201_CREATED)
 async def create_coupon(
     payload: CouponCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_coupon_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Coupon:
     """Creates a new dynamic coupon code."""
@@ -207,7 +222,7 @@ async def create_coupon(
 
 @router.get("", response_model=list[CouponResponse])
 async def list_coupons(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_coupon_admin),
     db: AsyncSession = Depends(get_db),
 ) -> list[Coupon]:
     """Lists all coupons."""

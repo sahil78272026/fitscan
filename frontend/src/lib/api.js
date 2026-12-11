@@ -543,6 +543,17 @@ export async function redeemCoupon(code, planType = "annual", idempotencyKey = n
   });
 }
 
+export async function listCoupons() {
+  return request("/coupons");
+}
+
+export async function createCoupon(payload) {
+  return request("/coupons/create", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 // --- Razorpay Payments ---
 
 export async function getPricingPlans() {
