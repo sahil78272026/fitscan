@@ -429,14 +429,26 @@ export default function MealPlanPage() {
   };
 
   const handleDownloadMealPlan = () => {
-    if (!requireAccess("Upgrade to CoreControl Pro to export meal plans as PDF.")) {
+    if (!requireAccess("Get the FitScan app on Google Play to export meal plans as PDF.")) {
       return;
     }
     if (!selectedPlan) {
       showToast("No active meal plan found to export.", "warning");
       return;
     }
+    const prevTitle = document.title;
+    const safeTitle = String(selectedPlan.title || "Meal_Plan")
+      .trim()
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 48) || "Meal_Plan";
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    document.title = `CoreControl_${safeTitle}_${dateStr}`;
     window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 300);
   };
 
   const isOutsideDialog = (e, dialog) => {

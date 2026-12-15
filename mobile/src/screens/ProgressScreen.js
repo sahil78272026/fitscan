@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -19,6 +19,13 @@ import { getWeightHistory, logWeight, deleteWeightLog, getSettings, getAdherence
 import useSubscription from '../hooks/useSubscription';
 import WeightTrendChart from '../components/WeightTrendChart';
 import AdherenceCard from '../components/AdherenceCard';
+import {
+  useProgressMotionScene,
+  MotionProgressHeroCard,
+  MotionWeightEntryCard,
+  MotionWeightHistoryCard,
+} from '../components/MotionProgressElements';
+import { MotionLoadingOverlay } from '../components/MotionLoader';
 
 export default function ProgressScreen() {
   const { hasAccess, requireAccess, handleApiError, openUpgradeModal } = useSubscription();
@@ -31,10 +38,16 @@ export default function ProgressScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingLogIds, setDeletingLogIds] = useState([]);
+  const hasLoadedOnceRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const motionFrame = useProgressMotionScene();
 
-  const loadData = useCallback(async (days = timeframe) => {
+  const loadData = useCallback(async (days = timeframe, { silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent && !hasLoadedOnceRef.current) {
+        setLoading(true);
+      }
       const [histData, settingsData, statsData] = await Promise.all([
         getWeightHistory(days).catch((e) => {
           handleApiError(e);
@@ -55,6 +68,8 @@ export default function ProgressScreen() {
       if (histData) setHistory(histData);
       if (settingsData) setUserSettings(settingsData);
       if (statsData) setAdherenceStats(statsData);
+      hasLoadedOnceRef.current = true;
+      lastFetchedAtRef.current = Date.now();
     } catch (err) {
       handleApiError(err);
       console.warn('ProgressScreen load error:', err);
@@ -66,13 +81,17 @@ export default function ProgressScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadData(timeframe);
+      const isFresh =
+        hasLoadedOnceRef.current && Date.now() - lastFetchedAtRef.current < 15000;
+      if (!isFresh) {
+        loadData(timeframe, { silent: hasLoadedOnceRef.current });
+      }
     }, [loadData, timeframe])
   );
 
   const handleTimeframeChange = (days) => {
     setTimeframe(days);
-    loadData(days);
+    loadData(days, { silent: true });
   };
 
   const handleSaveWeight = async () => {
@@ -112,30 +131,25 @@ export default function ProgressScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
+          setDeletingLogIds((prev) => [...prev, logId]);
           try {
-            await deleteWeightLog(logId);
-            await loadData(timeframe);
+            await Promise.all([
+              deleteWeightLog(logId),
+              new Promise((r) => setTimeout(r, 380)),
+            ]);
+            await loadData(timeframe, { silent: true });
           } catch (err) {
             if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to delete weight entries.')) {
               return;
             }
             Alert.alert('Error', 'Failed to delete weight entry');
+          } finally {
+            setDeletingLogIds((prev) => prev.filter((id) => id !== logId));
           }
         },
       },
     ]);
   };
-
-  if (loading && !refreshing) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-        <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loaderText}>Loading Progress...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   const rawLogs = history?.logs || [];
   const logs = rawLogs.filter((item) => item.weight_kg >= 25 && item.weight_kg <= 300);
@@ -162,6 +176,7 @@ export default function ProgressScreen() {
         title="Progress & Adherence"
         subtitle="Weight Trend & Habit Analytics"
       />
+      <MotionLoadingOverlay visible={loading && !refreshing} seed={1} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -200,43 +215,14 @@ export default function ProgressScreen() {
         {/* Weight Progress & Targets Section */}
         <Text style={styles.sectionTitle}>Weight Trend & Targets</Text>
 
-        {/* Weight Hero & Change Stats Box */}
-        <Card variant="default" style={styles.heroCard}>
-          <Text style={styles.heroLabel}>CURRENT WEIGHT</Text>
-          <View style={styles.weightDisplayRow}>
-            <Text style={styles.weightVal}>{currentWeight}</Text>
-            <Text style={styles.weightUnit}>kg</Text>
-          </View>
-          <Text style={styles.heroSubtext}>
-            Goal: {(userSettings?.goal_type || 'fat_loss').replace('_', ' ')} • target ~0.4 kg / week
-          </Text>
-
-          {/* 3 Metrics: Start | Current | Net Change */}
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Start</Text>
-              <Text style={styles.statVal}>{startWeight ? `${startWeight} kg` : '--'}</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Current</Text>
-              <Text style={styles.statVal}>{currentWeight ? `${currentWeight} kg` : '--'}</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Net Change</Text>
-              <Text
-                style={[
-                  styles.statVal,
-                  netChange < 0 && styles.lossText,
-                  netChange > 0 && styles.gainText,
-                ]}
-              >
-                {netChange !== null && netChange !== undefined
-                  ? `${netChange > 0 ? '+' : ''}${netChange} kg`
-                  : '--'}
-              </Text>
-            </View>
-          </View>
-        </Card>
+        {/* Redesigned Motion-UI Weight Hero & Change Stats Box */}
+        <MotionProgressHeroCard
+          currentWeight={currentWeight}
+          startWeight={startWeight}
+          netChange={netChange}
+          goalType={userSettings?.goal_type || 'fat_loss'}
+          frame={motionFrame}
+        />
 
         {/* Visual Weight Trend Curve Chart */}
         <WeightTrendChart
@@ -246,63 +232,27 @@ export default function ProgressScreen() {
           targetWeight={userSettings?.target_weight}
         />
 
-        {/* Quick Log Weight Form */}
-        <Text style={styles.sectionTitle}>Log Weight Entry</Text>
-        <Card variant="default" style={styles.card}>
-          <View style={styles.weightRow}>
-            <TextInput
-              style={[styles.input, { flex: 1, marginBottom: 0 }]}
-              placeholder="Enter weight in kg (e.g. 74.5)"
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="decimal-pad"
-              value={weightInput}
-              onChangeText={(t) => {
-                setWeightInput(t);
-                if (weightError) setWeightError('');
-              }}
-            />
-            <Button
-              title="Save"
-              onPress={handleSaveWeight}
-              loading={submitting}
-              variant="primary"
-              size="md"
-              style={styles.saveBtn}
-            />
-          </View>
-          {weightError ? (
-            <Text style={{ color: colors.dangerText, fontSize: 12, marginTop: 6 }}>{weightError}</Text>
-          ) : null}
-        </Card>
+        {/* Redesigned Motion-UI Quick Log Weight Form */}
+        <MotionWeightEntryCard
+          weightInput={weightInput}
+          onChangeWeight={(t) => {
+            setWeightInput(t);
+            if (weightError) setWeightError('');
+          }}
+          weightError={weightError}
+          submitting={submitting}
+          onSave={handleSaveWeight}
+          frame={motionFrame}
+        />
 
-        {/* Weight Log History List */}
-        <Text style={styles.sectionTitle}>History (Past {timeframe} Days)</Text>
-        <Card variant="default" style={styles.card}>
-          {logs.length === 0 ? (
-            <Text style={styles.emptyText}>No weight entries logged for this timeframe.</Text>
-          ) : (
-            logs
-              .slice()
-              .reverse()
-              .map((item) => (
-                <View key={item.id} style={styles.historyRow}>
-                  <View>
-                    <Text style={styles.historyDate}>{item.logged_date}</Text>
-                  </View>
-                  <View style={styles.historyRight}>
-                    <Text style={styles.historyVal}>{item.weight_kg} kg</Text>
-                    <Button
-                      title="Delete"
-                      onPress={() => handleDeleteEntry(item.id)}
-                      variant="ghost"
-                      size="sm"
-                      textStyle={{ color: colors.dangerText, fontSize: 13 }}
-                    />
-                  </View>
-                </View>
-              ))
-          )}
-        </Card>
+        {/* Redesigned Motion-UI Weight Log History List */}
+        <MotionWeightHistoryCard
+          logs={logs}
+          timeframe={timeframe}
+          deletingIds={deletingLogIds}
+          onDelete={handleDeleteEntry}
+          frame={motionFrame}
+        />
       </ScrollView>
     </SafeAreaView>
   );

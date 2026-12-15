@@ -136,6 +136,15 @@ class TestCouponValidationAndCreation:
             coupons = list_resp.json()
             assert any(c["code"] == "LAUNCH100" for c in coupons)
 
+            # 4. Cancel coupon as admin
+            cancel_resp = await client.post(f"/api/coupons/{data['id']}/cancel")
+            assert cancel_resp.status_code == 200
+            assert cancel_resp.json()["is_active"] is False
+
+            # 5. Cancelled coupon is rejected on validate
+            val_resp = await client.post("/api/coupons/validate", json={"code": "LAUNCH100"})
+            assert val_resp.status_code == 400
+
     @pytest.mark.asyncio
     async def test_validate_coupon_success(self, test_user):
         """Validating an active, non-expired coupon returns valid details."""

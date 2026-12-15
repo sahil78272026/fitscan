@@ -638,11 +638,58 @@
   flex-wrap: wrap;
 }
 
+.adminCouponCodeGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .adminCouponCode {
   font-size: 13px;
   font-weight: 800;
   color: var(--color-primary);
   letter-spacing: 0.4px;
+}
+
+.adminCouponStatusActive {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--color-primary-light, #edf4e8);
+  color: var(--color-primary);
+}
+
+.adminCouponStatusInactive {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--color-danger-subtle, #fcebe8);
+  color: var(--color-danger-text, #c04537);
+}
+
+.adminCouponActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adminCouponCancelBtn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 93, 78, 0.35);
+  background: var(--color-danger-subtle, #fcebe8);
+  color: var(--color-danger-text, #c04537);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.adminCouponCancelBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .adminCouponMeta {

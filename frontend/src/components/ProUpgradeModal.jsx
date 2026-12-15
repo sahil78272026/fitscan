@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useId } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { validateCoupon, redeemCoupon, deleteAccount } from "@/lib/api";
 import { auth, deleteUser } from "@/lib/firebase";
 import SafeActionModal from "@/components/SafeActionModal";
@@ -59,6 +60,8 @@ export default function ProUpgradeModal({
 }) {
   const open = Boolean(isOpen ?? visible);
   const router = useRouter();
+  const pathname = usePathname();
+  const { triggerUpgradeCelebration } = useSubscription();
   const { user: authUser, token, login, logout } = useAuth();
   const effectiveUser = userProp || authUser;
 
@@ -233,15 +236,13 @@ export default function ProUpgradeModal({
         });
       }
       setSuccessNotice("CoreControl Pro activated!");
+      triggerUpgradeCelebration();
       if (onSuccess) await onSuccess(redeemResult);
+      if (pathname !== "/") {
+        router.push("/");
+      }
       if (!hardWall) {
-        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = setTimeout(() => {
-          closeTimerRef.current = null;
-          if (isMountedRef.current) {
-            onClose?.();
-          }
-        }, 900);
+        onClose?.();
       }
     } catch (err) {
       if (err?.status === 409) {
@@ -265,6 +266,9 @@ export default function ProUpgradeModal({
     onSuccess,
     hardWall,
     onClose,
+    triggerUpgradeCelebration,
+    pathname,
+    router,
   ]);
 
   const handleSignOutClick = useCallback(() => {
@@ -403,6 +407,11 @@ export default function ProUpgradeModal({
                   : "Get the FitScan Android App"}
             </h1>
             <p className={styles.subtitle}>{trialSubtitle}</p>
+            {effectiveEmail ? (
+              <div className={styles.accountEmailPill}>
+                <span>Signed in as {effectiveEmail}</span>
+              </div>
+            ) : null}
           </div>
 
           {effectiveSuspended ? (
@@ -432,11 +441,11 @@ export default function ProUpgradeModal({
           <div className={styles.featuresList}>
             <div className={styles.featureItem}>
               <div className={styles.featureIconBox}>
-                <RefreshIcon size={18} color="var(--color-primary)" />
+                <SparkleIcon size={16} color="var(--color-primary)" />
               </div>
               <div className={styles.featureText}>
-                <strong>Unlimited Meal Plan Rotations</strong>
-                <p>Generate personalized recipes and shift goals on demand without waiting.</p>
+                <strong>Snap &amp; Log in 3 Seconds</strong>
+                <p>Photo or text to instant calories &amp; macros.</p>
               </div>
             </div>
 
@@ -445,18 +454,18 @@ export default function ProUpgradeModal({
                 <TargetIcon size={18} color="var(--color-primary)" />
               </div>
               <div className={styles.featureText}>
-                <strong>Deep Macro & Calorie Precision</strong>
-                <p>Sub-dish macro breakdowns calibrated for sustainable fitness progress.</p>
+                <strong>Hit Your Protein &amp; Calorie Goals</strong>
+                <p>Smart portion tracking built for real results.</p>
               </div>
             </div>
 
             <div className={styles.featureItem}>
               <div className={styles.featureIconBox}>
-                <SparkleIcon size={16} color="var(--color-primary)" />
+                <RefreshIcon size={18} color="var(--color-primary)" />
               </div>
               <div className={styles.featureText}>
-                <strong>Instant AI Photo Nutritionist</strong>
-                <p>High-accuracy visual scanning for complex plates, mixed dishes, and ingredients.</p>
+                <strong>Meals Tailored to Your Budget</strong>
+                <p>Indian &amp; global plans that adapt as you progress.</p>
               </div>
             </div>
 
@@ -465,8 +474,8 @@ export default function ProUpgradeModal({
                 <ShieldIcon size={18} color="var(--color-primary)" />
               </div>
               <div className={styles.featureText}>
-                <strong>Streak Protection & Full History</strong>
-                <p>Permanent calendar logs, daily reminders, and Health Connect sync on Android.</p>
+                <strong>Never Lose Your Streak</strong>
+                <p>Full meal history, reminders, and Health Connect sync.</p>
               </div>
             </div>
           </div>

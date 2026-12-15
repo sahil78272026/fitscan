@@ -1,0 +1,153 @@
+.dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: 440px;
+  width: calc(100% - 28px);
+}
+
+.dialog::backdrop {
+  background: rgba(26, 36, 26, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--color-bg, #f7f3ed);
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.28));
+  border-radius: 24px;
+  padding: 24px 22px;
+  box-shadow: 0 20px 50px rgba(26, 36, 26, 0.22);
+}
+
+.flareWrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.flareRing {
+  position: absolute;
+  width: 76px;
+  height: 76px;
+  border-radius: 9999px;
+  background: var(--color-primary-light, #edf4e8);
+  border: 2px solid var(--color-primary, #2e6b34);
+  animation: proFlarePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes proFlarePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.24);
+    opacity: 0.14;
+  }
+}
+
+.crownCircle {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  border-radius: 9999px;
+  background: var(--color-primary-light, #edf4e8);
+  border: 2px solid var(--color-primary, #2e6b34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.congratsPill {
+  background: var(--color-primary, #2e6b34);
+  color: var(--color-text-on-primary, #ffffff);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  margin-bottom: 10px;
+}
+
+.title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.benefitsCard {
+  width: 100%;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.benefitRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.benefitCheck {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--color-primary-light, #edf4e8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.benefitTextCol strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.benefitTextCol p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.ctaBtn {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 14px;
+  background: var(--color-primary, #2e6b34);
+  color: var(--color-text-on-primary, #ffffff);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -17,6 +17,12 @@ import Svg, { Path, Circle, Rect, Line } from 'react-native-svg';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { ScreenHeader, Card, Button, Badge } from '../components/ui';
 import {
+  useProfileMotionScene,
+  MotionProfileUserCard,
+  MotionProfileMetricsGrid,
+} from '../components/MotionProfileElements';
+import { MotionLoadingOverlay } from '../components/MotionLoader';
+import {
   getSettings,
   updateMorningBriefingPreferences,
   deleteAccount,
@@ -152,6 +158,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
   const [rcDetails, setRcDetails] = useState(null);
   const [loadingRcDetails, setLoadingRcDetails] = useState(false);
+  const profileFrame = useProfileMotionScene();
 
   const fetchSettings = async () => {
     try {
@@ -394,17 +401,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   };
 
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-        <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loaderText}>Loading Profile...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   const rawSelectedPlan = userSettings?.selected_meal_plan;
   let selectedPlan = null;
   if (rawSelectedPlan) {
@@ -451,7 +447,7 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 
   const formattedStatusLabel = isPro
     ? subscriptionStatus === 'canceled_grace'
-      ? 'Canceled (Grace Period)'
+      ? 'Active (Grace Period)'
       : subscriptionStatus === 'active_coupon'
         ? 'Promo Access Active'
         : 'Google Play Active'
@@ -474,9 +470,28 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
     });
   };
 
-  const activeExpiryIso = isPro
-    ? (rcDetails?.expirationDate || subscriptionExpiresAt)
-    : trialEndsAt;
+  const resolveProExpiryIso = () => {
+    if (rcDetails?.isSandbox) {
+      const anchorRaw =
+        rcDetails.latestPurchaseDate ||
+        rcDetails.originalPurchaseDate ||
+        subscriptionExpiresAt;
+      const anchor = anchorRaw ? new Date(anchorRaw) : new Date();
+      if (!Number.isNaN(anchor.getTime())) {
+        if (tierKey === 'pro_annual' || tierKey === 'annual') {
+          anchor.setFullYear(anchor.getFullYear() + 1);
+          return anchor.toISOString();
+        }
+        if (tierKey === 'pro_monthly' || tierKey === 'monthly') {
+          anchor.setMonth(anchor.getMonth() + 1);
+          return anchor.toISOString();
+        }
+      }
+    }
+    return rcDetails?.expirationDate || subscriptionExpiresAt;
+  };
+
+  const activeExpiryIso = isPro ? resolveProExpiryIso() : trialEndsAt;
   const formattedExpiryDate = formatMembershipDateTime(activeExpiryIso);
   const formattedStartedDate = formatMembershipDateTime(
     isPro ? rcDetails?.originalPurchaseDate : user?.created_at
@@ -525,75 +540,25 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
       {/* Navigation Header */}
       <ScreenHeader
         title="Profile & Goals"
-        subtitle="Personal metrics & account"
       />
+      <MotionLoadingOverlay visible={loading} seed={2} />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* User Card */}
-        <Card variant="default" style={styles.userCard}>
-          <View style={styles.avatar}>
-            {user?.avatar_url ? (
-              <Image
-                source={{ uri: user.avatar_url }}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <Text style={styles.avatarText}>
-                {(user?.name || user?.email || user?.phone || 'U')[0].toUpperCase()}
-              </Text>
-            )}
-          </View>
-          <View style={styles.userInfo}>
-            <View style={styles.userHeaderRow}>
-              <Text style={styles.userName}>{user?.name || 'CoreControl User'}</Text>
-              {isPro && (
-                <View style={styles.proCrownBadge}>
-                  <Text style={styles.proCrownBadgeText}>PRO</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.userPhone}>{user?.email || user?.phone || 'Account Active'}</Text>
-
-            {/* Subscription & Trial Status Badge (shown for trial/expired; Pro uses header badge) */}
-            {!isPro && (
-              <View style={styles.subStatusRow}>
-                <View
-                  style={[
-                    styles.subBadge,
-                    isTrialActive
-                      ? styles.subBadgeTrial
-                      : styles.subBadgeExpired,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.subBadgeText,
-                      isTrialActive
-                        ? styles.subBadgeTextTrial
-                        : styles.subBadgeTextExpired,
-                    ]}
-                    maxFontSizeMultiplier={1.15}
-                  >
-                    {isTrialActive ? shortTrialBadgeText : 'Trial Expired'}
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.upgradeBtnTrigger}
-                  onPress={() =>
-                    openPaywall(
-                      'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
-                    )
-                  }
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.upgradeBtnTriggerText} maxFontSizeMultiplier={1.15}>Upgrade →</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </Card>
+        {/* Redesigned Motion-UI User Card with Shining PRO Badge */}
+        <MotionProfileUserCard
+          name={user?.name || 'CoreControl User'}
+          contact={user?.email || user?.phone || 'Account Active'}
+          avatarUrl={user?.avatar_url}
+          isPro={isPro}
+          isTrialActive={isTrialActive}
+          trialLabel={shortTrialBadgeText}
+          onPressUpgrade={() =>
+            openPaywall(
+              'Upgrade to CoreControl Pro for unlimited AI meal scanning, coaching, and insights.'
+            )
+          }
+          frame={profileFrame}
+        />
 
         {/* Compact Subscription & Billing Trigger Card */}
         <TouchableOpacity
@@ -652,9 +617,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           </View>
 
           <Text style={styles.planTitle}>{selectedPlanTitle || 'No Meal Plan Selected'}</Text>
-          <Text style={styles.planTagline}>
-            {selectedPlan?.tagline || 'Set your physical metrics to generate AI daily meal plans'}
-          </Text>
 
           {selectedPlan && (
             <View style={styles.macroPills}>
@@ -667,85 +629,67 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
 
           {/* Action Buttons */}
           <View style={styles.actionBtnStack}>
-            {selectedPlan && (
+            {selectedPlan ? (
               <Button
                 variant="primary"
                 size="md"
                 fullWidth
-                title="View Full Meal Plan Schedule →"
+                title="View Meal Plan →"
                 onPress={() => navigation.navigate('Meals')}
               />
+            ) : (
+              <Button
+                variant="primary"
+                size="md"
+                fullWidth
+                title="Generate Meal Plan"
+                onPress={handleOpenPlanSelector}
+              />
             )}
-
-            <Button
-              variant={selectedPlan ? 'secondary' : 'primary'}
-              size="md"
-              fullWidth
-              title={
-                selectedPlan
-                  ? userSettings?.can_change_plan === false
-                    ? `Change Plan (${userSettings.hours_until_next_plan_change || 1}h cooldown)`
-                    : 'Change AI Meal Plan'
-                  : 'Generate AI Meal Plans'
-              }
-              onPress={handleOpenPlanSelector}
-            />
 
             <Button
               variant="outline"
               size="md"
               fullWidth
-              title="Re-run Onboarding & Goals"
+              title="Update Goals"
               onPress={handleOpenWizard}
             />
           </View>
         </Card>
 
-        {/* Personal Metrics Grid */}
+        {/* Redesigned Motion-UI Personal Metrics Grid */}
         <Text style={styles.sectionTitle}>Personal Metrics & Preferences</Text>
-        <View style={styles.metricsGrid}>
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Goal Type</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {(userSettings?.goal_type || 'fat_loss').replace('_', ' ').toUpperCase()}
-            </Text>
-          </Card>
-
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Diet Type</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {(userSettings?.diet_type || 'veg').replace('_', ' ').toUpperCase()}
-            </Text>
-          </Card>
-
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Budget Tier</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {(userSettings?.budget_tier || 'moderate').replace('_', ' ').toUpperCase()}
-            </Text>
-          </Card>
-
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Current Weight</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {userSettings?.weight_kg ? `${userSettings.weight_kg} kg` : 'Not Set'}
-            </Text>
-          </Card>
-
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Height</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {userSettings?.height_cm ? `${userSettings.height_cm} cm` : 'Not Set'}
-            </Text>
-          </Card>
-
-          <Card variant="elevated" style={styles.metricCard}>
-            <Text style={styles.metricLabel}>Activity</Text>
-            <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {(userSettings?.activity_level || 'moderate').replace('_', ' ').toUpperCase()}
-            </Text>
-          </Card>
-        </View>
+        <MotionProfileMetricsGrid
+          frame={profileFrame}
+          metrics={[
+            {
+              label: 'Goal Type',
+              value: (userSettings?.goal_type || 'fat_loss').replace('_', ' ').toUpperCase(),
+            },
+            {
+              label: 'Diet Type',
+              value: (userSettings?.diet_type || 'veg').replace('_', ' ').toUpperCase(),
+            },
+            {
+              label: 'Budget Tier',
+              value: (userSettings?.budget_tier || 'moderate').replace('_', ' ').toUpperCase(),
+            },
+            {
+              label: 'Current Weight',
+              value: userSettings?.weight_kg ? `${userSettings.weight_kg} kg` : 'Not Set',
+              tabular: true,
+            },
+            {
+              label: 'Height',
+              value: userSettings?.height_cm ? `${userSettings.height_cm} cm` : 'Not Set',
+              tabular: true,
+            },
+            {
+              label: 'Activity',
+              value: (userSettings?.activity_level || 'moderate').replace('_', ' ').toUpperCase(),
+            },
+          ]}
+        />
 
         {/* Account Session & Management */}
         <View style={styles.accountSection}>
@@ -819,7 +763,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
                   <Text style={styles.billingMetaValue}>{formattedStartedDate}</Text>
                 </View>
               )}
-              {formattedRenewedDate && (
+              {formattedRenewedDate &&
+                formattedRenewedDate !== formattedStartedDate && (
                 <View style={styles.billingMetaRow}>
                   <Text style={styles.billingMetaLabel}>Last Renewed</Text>
                   <Text style={styles.billingMetaValue}>{formattedRenewedDate}</Text>

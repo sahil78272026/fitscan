@@ -1,12 +1,13 @@
 import React, { useContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ProUpgradeModal from '../components/ProUpgradeModal';
+import ProCelebrationModal from '../components/ProCelebrationModal';
 import { AuthContext } from '../context/AuthContext';
 import { useSubscription } from '../hooks/useSubscription';
 import ActivityDetailScreen from '../screens/ActivityDetailScreen';
@@ -160,9 +161,9 @@ function SubscriptionLoadingGate() {
       <StatusBar style="dark" />
       <View style={styles.subscriptionGateCard}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.subscriptionGateTitle}>Verifying Membership</Text>
+        <Text style={styles.subscriptionGateTitle}>Setting Up Your Plan</Text>
         <Text style={styles.subscriptionGateSubtitle}>
-          Checking your CoreControl trial and subscription status...
+          Syncing your targets & meals...
         </Text>
       </View>
     </View>
@@ -173,6 +174,7 @@ export default function AppNavigator({ user }) {
   const { onLogout } = useContext(AuthContext);
   const {
     subResolved,
+    subError,
     hasAccess,
     isPro,
     isSuspended,
@@ -183,11 +185,57 @@ export default function AppNavigator({ user }) {
     paywallReason,
     isPaywallOpen,
     closePaywall,
+    justUpgradedCelebration,
+    dismissUpgradeCelebration,
     refreshSubscription,
   } = useSubscription();
 
+  React.useEffect(() => {
+    if (
+      justUpgradedCelebration &&
+      user &&
+      subResolved &&
+      hasAccess &&
+      navigationRef.isReady()
+    ) {
+      try {
+        navigationRef.navigate('MainApp', { screen: 'Today' });
+      } catch (_err) {
+        // Ignore if already on MainApp
+      }
+    }
+  }, [justUpgradedCelebration, user, subResolved, hasAccess]);
+
   if (user && !subResolved) {
     return <SubscriptionLoadingGate />;
+  }
+
+  if (user && subResolved && subError && !hasAccess) {
+    return (
+      <View style={styles.subscriptionGateContainer}>
+        <StatusBar style="dark" />
+        <View style={styles.subscriptionGateCard}>
+          <Text style={styles.subscriptionGateTitle}>Connection Issue</Text>
+          <Text style={styles.subscriptionGateSubtitle}>
+            Unable to verify your membership right now. Please check your internet and try again.
+          </Text>
+          <TouchableOpacity
+            style={styles.retryGateBtn}
+            onPress={() => refreshSubscription({ force: true })}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.retryGateBtnText}>Retry</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.signOutGateBtn}
+            onPress={onLogout}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.signOutGateBtnText}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
   }
 
   if (user && subResolved && !hasAccess) {
@@ -239,20 +287,26 @@ export default function AppNavigator({ user }) {
       </NavigationContainer>
 
       {user && subResolved && hasAccess && (
-        <ProUpgradeModal
-          visible={isPaywallOpen}
-          hardWall={false}
-          onClose={closePaywall}
-          currentTier={isPro ? (subscriptionTier || 'pro') : 'free'}
-          subscriptionStatus={subscriptionStatus}
-          isSuspended={isSuspended}
-          daysRemaining={trialDaysRemaining}
-          hoursRemaining={trialHoursRemaining}
-          paywallReason={paywallReason}
-          user={user}
-          onSuccess={() => refreshSubscription({ force: true })}
-          onSignOut={onLogout}
-        />
+        <>
+          <ProUpgradeModal
+            visible={isPaywallOpen}
+            hardWall={false}
+            onClose={closePaywall}
+            currentTier={isPro ? (subscriptionTier || 'pro') : 'free'}
+            subscriptionStatus={subscriptionStatus}
+            isSuspended={isSuspended}
+            daysRemaining={trialDaysRemaining}
+            hoursRemaining={trialHoursRemaining}
+            paywallReason={paywallReason}
+            user={user}
+            onSuccess={() => refreshSubscription({ force: true })}
+            onSignOut={onLogout}
+          />
+          <ProCelebrationModal
+            visible={Boolean(justUpgradedCelebration && isPro)}
+            onDismiss={dismissUpgradeCelebration}
+          />
+        </>
       )}
     </>
   );
@@ -363,5 +417,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceDark || '#1C3D24',
     borderColor: colors.primaryLight,
     transform: [{ scale: 1.06 }],
+  },
+  retryGateBtn: {
+    marginTop: 16,
+    width: '100%',
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  retryGateBtnText: {
+    color: colors.textOnPrimary || '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  signOutGateBtn: {
+    marginTop: 10,
+    width: '100%',
+    minHeight: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  signOutGateBtnText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

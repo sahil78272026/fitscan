@@ -45,7 +45,9 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "babel-preset-expo": "*"
+    "@types/react": "~19.2.4",
+    "babel-preset-expo": "*",
+    "typescript": "~6.0.3"
   },
   "private": true
 }

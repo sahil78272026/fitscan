@@ -229,3 +229,24 @@ async def list_coupons(
     stmt = select(Coupon).order_by(Coupon.created_at.desc())
     result = await db.execute(stmt)
     return list(result.scalars().all())
+
+
+@router.post("/{coupon_id}/cancel", response_model=CouponResponse)
+async def cancel_coupon(
+    coupon_id: int,
+    current_user: User = Depends(require_coupon_admin),
+    db: AsyncSession = Depends(get_db),
+) -> Coupon:
+    """Deactivates (cancels) a coupon so it can no longer be redeemed."""
+    stmt = select(Coupon).where(Coupon.id == coupon_id)
+    coupon = (await db.execute(stmt)).scalar_one_or_none()
+    if not coupon:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Coupon not found.",
+        )
+    coupon.is_active = False
+    await db.commit()
+    await db.refresh(coupon)
+    logger.info(f"Admin {current_user.email} cancelled coupon {coupon.code} (id={coupon.id})")
+    return coupon

@@ -71,6 +71,19 @@
   letter-spacing: -0.2px;
 }
 
+.proHeaderBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary, #ffffff);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  line-height: 1.4;
+}
+
 .headerCenter {
   display: flex;
   align-items: center;

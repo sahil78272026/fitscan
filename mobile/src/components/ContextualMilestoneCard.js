@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path } from 'react-native-svg';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { getActiveMilestones } from '../utils/personalizationEngine';
+
+const DISMISSED_MILESTONES_KEY = 'fitscan_dismissed_milestones';
+
+function getMilestoneDismissKey(m) {
+  return `${m.id}:${m.subtitle || ''}`;
+}
 
 function CloseIcon({ size = 11, color = colors.textSecondary || '#667766' }) {
   return (
@@ -25,6 +32,26 @@ export default function ContextualMilestoneCard({
   navigation,
 }) {
   const [dismissedIds, setDismissedIds] = useState(new Set());
+  const [storageLoaded, setStorageLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(DISMISSED_MILESTONES_KEY)
+      .then((raw) => {
+        if (!active) return;
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          setDismissedIds(new Set(parsed));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStorageLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const milestones = getActiveMilestones({
     adherenceStats,
@@ -34,15 +61,25 @@ export default function ContextualMilestoneCard({
   });
 
   // Filter out any dismissed milestone
-  const activeMilestones = milestones.filter((m) => !dismissedIds.has(m.id));
+  const activeMilestones = milestones.filter(
+    (m) => !dismissedIds.has(getMilestoneDismissKey(m)) && !dismissedIds.has(m.id)
+  );
 
-  if (activeMilestones.length === 0) return null;
+  if (!storageLoaded || activeMilestones.length === 0) return null;
 
   // Take the highest priority active milestone
   const current = activeMilestones[0];
 
   const handleDismiss = () => {
-    setDismissedIds((prev) => new Set(prev).add(current.id));
+    const key = getMilestoneDismissKey(current);
+    setDismissedIds((prev) => {
+      const next = new Set(prev).add(key);
+      AsyncStorage.setItem(
+        DISMISSED_MILESTONES_KEY,
+        JSON.stringify([...next])
+      ).catch(() => {});
+      return next;
+    });
   };
 
   const isCelebration = current.variant === 'celebration' || current.variant === 'macro_success';

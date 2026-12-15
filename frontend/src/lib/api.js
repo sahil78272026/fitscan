@@ -554,6 +554,12 @@ export async function createCoupon(payload) {
   });
 }
 
+export async function cancelCoupon(couponId) {
+  return request(`/coupons/${couponId}/cancel`, {
+    method: "POST",
+  });
+}
+
 // --- Razorpay Payments ---
 
 export async function getPricingPlans() {

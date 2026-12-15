@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { updateUserGoals } from '../services/api';
 import { colors, radius, typography } from '../theme';
+import { radii, innerRadius, font } from '../theme/tokens';
+import { spring, clamp01 } from '../motion/spring';
 
 const GOALS = [
   {
@@ -299,11 +301,16 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
   const [weightInput, setWeightInput] = useState(String(initialWeight));
   const [heightUnit, setHeightUnit] = useState('cm');
   const [loading, setLoading] = useState(false);
+  const [showStickyProfileSummary, setShowStickyProfileSummary] = useState(false);
+  const [stickyT, setStickyT] = useState(0);
+  const stickyTimerRef = useRef(null);
 
   const scrollViewRef = useRef(null);
+  const heightCardTopRef = useRef(150);
 
   useEffect(() => {
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+    setShowStickyProfileSummary(false);
   }, [step]);
 
   useEffect(() => {
@@ -547,6 +554,28 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                 </Text>
               </View>
             </View>
+
+            {/* Scroll-triggered sticky summary of top selections below the 4 steps */}
+            {step === 4 && showStickyProfileSummary && (
+              <TouchableOpacity
+                style={[
+                  styles.stickySummaryBar,
+                  {
+                    opacity: clamp01(spring(stickyT, 'soft', 0, 1)),
+                    transform: [{ translateY: spring(stickyT, 'settle', -8, 0) }],
+                  },
+                ]}
+                onPress={() => scrollViewRef.current?.scrollTo({ y: 0, animated: true })}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Scroll back to body profile inputs"
+              >
+                <Text style={[styles.stickySummaryText, font.tabular]} numberOfLines={1}>
+                  {gender === 'male' ? 'Male' : 'Female'}  •  {age}y  •  {weightUnit === 'kg' ? `${weightKg} kg` : `${kgToLbs(weightKg)} lbs`}  •  {heightUnit === 'cm' ? `${heightCm} cm` : `${cmToFtIn(heightCm).feet}'${cmToFtIn(heightCm).inches}"`}
+                </Text>
+                <Text style={styles.stickySummaryUp}>↑</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <ScrollView
@@ -554,6 +583,28 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              if (step !== 4) return;
+              const y = e.nativeEvent.contentOffset.y;
+              const shouldShow = y > Math.max(110, heightCardTopRef.current - 10);
+              if (shouldShow !== showStickyProfileSummary) {
+                setShowStickyProfileSummary(shouldShow);
+                if (stickyTimerRef.current) clearInterval(stickyTimerRef.current);
+                if (shouldShow) {
+                  let cur = 0;
+                  setStickyT(0);
+                  stickyTimerRef.current = setInterval(() => {
+                    cur = Math.min(1, cur + 1 / 20);
+                    setStickyT(cur);
+                    if (cur >= 1 && stickyTimerRef.current) {
+                      clearInterval(stickyTimerRef.current);
+                      stickyTimerRef.current = null;
+                    }
+                  }, 1000 / 60);
+                }
+              }
+            }}
           >
             {/* STEP 1: GOALS */}
             {step === 1 && (
@@ -643,9 +694,6 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
             {/* STEP 4: BODY PROFILE & ACTIVITY */}
             {step === 4 && (
               <View style={styles.stepContainer}>
-                <Text style={styles.screenTitle}>Your Body Profile & Activity</Text>
-                <Text style={styles.screenSubtitle}>Used to compute your baseline energy expenditure and precision macro targets.</Text>
-
                 {/* Section 1: Biological Sex & Age */}
                 <View style={styles.metricCard}>
                   <Text style={styles.cardSectionTitle}>Biological Sex & Age</Text>
@@ -675,13 +723,13 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                   {/* Age Stepper */}
                   <View style={styles.stepperContainer}>
                     <Text style={styles.inputFieldLabel}>Age</Text>
-                    <View style={styles.stepperControl}>
+                    <View style={[styles.stepperControl, { flex: 1 }]}>
                       <TouchableOpacity style={styles.stepperBtn} onPress={() => stepAge(-1)} activeOpacity={0.6}>
                         <Text style={styles.stepperBtnText}>–</Text>
                       </TouchableOpacity>
                       <View style={styles.stepperValWrapper}>
                         <TextInput
-                          style={styles.stepperInput}
+                          style={[styles.stepperInput, font.tabular]}
                           value={String(age)}
                           onChangeText={(v) => {
                             setAge(Math.max(12, Math.min(99, parseInt(v, 10) || 25)));
@@ -698,7 +746,12 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                 </View>
 
                 {/* Section 2: Weight & Height */}
-                <View style={styles.metricCard}>
+                <View
+                  style={styles.metricCard}
+                  onLayout={(e) => {
+                    heightCardTopRef.current = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.cardSectionTitle}>Height & Current Weight</Text>
 
                   {/* Weight */}
@@ -827,7 +880,6 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                 {/* Section 3: Activity Level */}
                 <View style={styles.metricCard}>
                   <Text style={styles.cardSectionTitle}>Weekly Activity Level</Text>
-                  <Text style={styles.cardSectionSub}>Select the category matching your average weekly exercise</Text>
 
                   <View style={styles.activityList}>
                     {ACTIVITIES.map((act) => {
@@ -845,7 +897,6 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                               <Text style={[styles.activityPillText, isSelected && styles.activityPillTextActive]}>{act.schedule}</Text>
                             </View>
                           </View>
-                          <Text style={styles.activityDesc}>{act.desc}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -1004,8 +1055,8 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 36,
+    paddingTop: 16,
+    paddingBottom: 84,
   },
   stepContainer: {
     flex: 1,
@@ -1095,9 +1146,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: radii.xl, // 24
+    padding: 12,
     marginBottom: 14,
+    gap: 12,
+  },
+  stickySummaryBar: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm, // 12
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    gap: 8,
+  },
+  stickySummaryText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  stickySummaryUp: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.primary,
   },
   cardSectionTitle: {
     fontSize: 14,
@@ -1182,12 +1258,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
   },
   stepperControl: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surfaceElevated,
-    borderRadius: 10,
+    borderRadius: radii.sm, // 24 - 12 = 12
     borderWidth: 1,
     borderColor: colors.border,
     padding: 4,
@@ -1195,8 +1272,10 @@ const styles = StyleSheet.create({
   stepperBtn: {
     width: 36,
     height: 36,
-    borderRadius: 8,
+    borderRadius: innerRadius(radii.sm, 4), // 12 - 4 = 8
     backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1249,15 +1328,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activityList: {
-    gap: 8,
-    marginTop: 6,
+    gap: 6,
   },
   activityItem: {
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: radii.sm, // 24 - 12 = 12
+    paddingVertical: 9,
+    paddingHorizontal: 12,
   },
   activityItemActive: {
     borderColor: colors.primary,
@@ -1267,7 +1346,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
   },
   activityTitle: {
     fontSize: 14,

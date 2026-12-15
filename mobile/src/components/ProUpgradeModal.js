@@ -189,6 +189,7 @@ export default function ProUpgradeModal({
     ownsPlayListeners,
     subscribePlayFeedback,
     refreshSubscription,
+    triggerUpgradeCelebration,
     isSuspended: contextIsSuspended,
     billingIssue: contextBillingIssue,
   } = useSubscription();
@@ -488,21 +489,10 @@ export default function ProUpgradeModal({
         }
         if (!isMountedRef.current) return;
         setSuspendedBilling(false);
-        Alert.alert(
-          'Subscription Active',
-          'Your CoreControl Pro subscription is verified and active on this account.',
-          [
-            {
-              text: 'Continue',
-              onPress: () => {
-                if (!hardWallRef.current && onCloseRef.current) {
-                  onCloseRef.current();
-                }
-              },
-            },
-          ],
-          { cancelable: false }
-        );
+        triggerUpgradeCelebration();
+        if (!hardWallRef.current && onCloseRef.current) {
+          onCloseRef.current();
+        }
       } else {
         if (!isMountedRef.current) return;
         setError(
@@ -534,21 +524,10 @@ export default function ProUpgradeModal({
       if (!isMountedRef.current) return;
       setSuspendedBilling(false);
       setLoading(false);
-      Alert.alert(
-        'Subscription Activated',
-        'Your CoreControl Pro subscription is now active.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => {
-              if (!hardWallRef.current && onCloseRef.current) {
-                onCloseRef.current();
-              }
-            },
-          },
-        ],
-        { cancelable: false }
-      );
+      triggerUpgradeCelebration();
+      if (!hardWallRef.current && onCloseRef.current) {
+        onCloseRef.current();
+      }
     },
     onPending: (pending) => {
       primaryActionInFlightRef.current = false;
@@ -658,21 +637,10 @@ export default function ProUpgradeModal({
         }
 
         if (isMountedRef.current) {
-          Alert.alert(
-            'Pro Access Unlocked',
-            'Your promo code has been redeemed. CoreControl Pro is now active.',
-            [
-              {
-                text: 'Start Using Pro',
-                onPress: () => {
-                  if (!hardWallRef.current && onCloseRef.current) {
-                    onCloseRef.current();
-                  }
-                },
-              },
-            ],
-            { cancelable: false }
-          );
+          triggerUpgradeCelebration();
+          if (!hardWallRef.current && onCloseRef.current) {
+            onCloseRef.current();
+          }
         }
         return;
       } catch (err) {
@@ -696,21 +664,10 @@ export default function ProUpgradeModal({
                 await onSuccessRef.current(fresh);
               }
               if (isMountedRef.current) {
-                Alert.alert(
-                  'Pro Access Unlocked',
-                  'Your promo code has been redeemed. CoreControl Pro is now active.',
-                  [
-                    {
-                      text: 'Start Using Pro',
-                      onPress: () => {
-                        if (!hardWallRef.current && onCloseRef.current) {
-                          onCloseRef.current();
-                        }
-                      },
-                    },
-                  ],
-                  { cancelable: false }
-                );
+                triggerUpgradeCelebration();
+                if (!hardWallRef.current && onCloseRef.current) {
+                  onCloseRef.current();
+                }
               }
               return;
             }
@@ -965,6 +922,13 @@ export default function ProUpgradeModal({
                         : 'Unlock CoreControl Pro'}
                   </Text>
                   <Text style={styles.subtitle}>{trialSubtitle}</Text>
+                  {effectiveEmail ? (
+                    <View style={styles.accountEmailPill}>
+                      <Text style={styles.accountEmailText}>
+                        Signed in as {effectiveEmail}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 {/* Suspended / Billing Issue Banner */}
@@ -990,12 +954,12 @@ export default function ProUpgradeModal({
                 <View style={styles.featuresList}>
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <RefreshIcon size={18} color={colors.primary} />
+                      <SparkleIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Unlimited Meal Plan Rotations</Text>
+                      <Text style={styles.featureTitle}>Snap & Log in 3 Seconds</Text>
                       <Text style={styles.featureDesc}>
-                        Generate personalized recipes and shift goals on demand without waiting.
+                        Photo or text to instant calories & macros.
                       </Text>
                     </View>
                   </View>
@@ -1005,21 +969,21 @@ export default function ProUpgradeModal({
                       <TargetIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Deep Macro & Calorie Precision</Text>
+                      <Text style={styles.featureTitle}>Hit Your Protein & Calorie Goals</Text>
                       <Text style={styles.featureDesc}>
-                        Sub-dish macro breakdowns calibrated for sustainable fitness progress.
+                        Smart portion tracking built for real results.
                       </Text>
                     </View>
                   </View>
 
                   <View style={styles.featureItem}>
                     <View style={styles.featureIconBox}>
-                      <SparkleIcon size={18} color={colors.primary} />
+                      <RefreshIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Instant AI Photo Nutritionist</Text>
+                      <Text style={styles.featureTitle}>Meals Tailored to Your Budget</Text>
                       <Text style={styles.featureDesc}>
-                        High-accuracy visual scanning for complex plates, mixed dishes, and ingredients.
+                        Indian & global plans that adapt as you progress.
                       </Text>
                     </View>
                   </View>
@@ -1029,9 +993,9 @@ export default function ProUpgradeModal({
                       <ShieldIcon size={18} color={colors.primary} />
                     </View>
                     <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Streak Protection & Full History</Text>
+                      <Text style={styles.featureTitle}>Never Lose Your Streak</Text>
                       <Text style={styles.featureDesc}>
-                        Permanent calendar logs, PDF meal plan exports, and automated grocery lists.
+                        Full meal history, reminders, and progress insights.
                       </Text>
                     </View>
                   </View>
@@ -1483,6 +1447,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
     marginBottom: 16,
+  },
+  accountEmailPill: {
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+  },
+  accountEmailText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary || '#667766',
   },
   crownCircle: {
     width: 56,

@@ -123,7 +123,7 @@ function HomePageContent() {
   const searchParams = useSearchParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { showToast } = useToast();
-  const { hasAccess, subResolved, refreshSubscription, requireAccess, handleApiError } =
+  const { hasAccess, isPro, subResolved, refreshSubscription, requireAccess, handleApiError } =
     useSubscription();
 
   const todayKey = useSyncExternalStore(subscribeNoop, getClientTodayKey, () => "");
@@ -724,6 +724,7 @@ function HomePageContent() {
           <div className={styles.logoRow}>
             <DumbbellIcon size={21} color="var(--color-primary)" />
             <span className={styles.logoText}>CoreControl</span>
+            {isPro ? <span className={styles.proHeaderBadge}>PRO</span> : null}
           </div>
 
           <div

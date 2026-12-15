@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, typography, radius } from '../theme';
+import { font } from '../theme/tokens';
 
 // Semantic vector Plus icon (Zero raw emojis)
 function PlusIcon({ size = 12, color = colors.primary }) {
@@ -71,6 +72,62 @@ export default function RecentMealsChips({
     return result.slice(0, 10);
   }, [recentItems, currentMealType]);
 
+  const scrollRef = useRef(null);
+  const offsetRef = useRef(0);
+  const contentWidthRef = useRef(0);
+  const containerWidthRef = useRef(0);
+  const pausedRef = useRef(false);
+  const resumeTimerRef = useRef(null);
+  const [canScroll, setCanScroll] = useState(false);
+
+  const pauseAutoScroll = () => {
+    pausedRef.current = true;
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => {
+      pausedRef.current = false;
+    }, 3000);
+  };
+
+  useEffect(() => {
+    offsetRef.current = 0;
+    scrollRef.current?.scrollTo({ x: 0, animated: false });
+  }, [currentMealType, filteredItems.length]);
+
+  useEffect(() => {
+    if (!canScroll || filteredItems.length <= 1) return;
+    let direction = 1;
+    let dwellTicks = 45; // brief pause before starting
+
+    const id = setInterval(() => {
+      if (pausedRef.current) return;
+      const maxScroll = Math.max(0, contentWidthRef.current - containerWidthRef.current);
+      if (maxScroll <= 8) return;
+
+      if (dwellTicks > 0) {
+        dwellTicks -= 1;
+        return;
+      }
+
+      offsetRef.current += 0.55 * direction;
+      if (offsetRef.current >= maxScroll) {
+        offsetRef.current = maxScroll;
+        direction = -1;
+        dwellTicks = 75;
+      } else if (offsetRef.current <= 0) {
+        offsetRef.current = 0;
+        direction = 1;
+        dwellTicks = 75;
+      }
+
+      scrollRef.current?.scrollTo({ x: offsetRef.current, animated: false });
+    }, 1000 / 60);
+
+    return () => {
+      clearInterval(id);
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    };
+  }, [canScroll, filteredItems.length]);
+
   if (filteredItems.length === 0) {
     return null;
   }
@@ -82,9 +139,26 @@ export default function RecentMealsChips({
         <Text style={styles.sectionHint}>Tap to add</Text>
       </View>
       <ScrollView
+        ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollRow}
+        onLayout={(e) => {
+          containerWidthRef.current = e.nativeEvent.layout.width;
+          setCanScroll(contentWidthRef.current > containerWidthRef.current + 8);
+        }}
+        onContentSizeChange={(w) => {
+          contentWidthRef.current = w;
+          setCanScroll(w > containerWidthRef.current + 8);
+        }}
+        onScroll={(e) => {
+          if (pausedRef.current) {
+            offsetRef.current = e.nativeEvent.contentOffset.x;
+          }
+        }}
+        scrollEventThrottle={16}
+        onScrollBeginDrag={pauseAutoScroll}
+        onTouchStart={pauseAutoScroll}
       >
         {filteredItems.map((item, idx) => (
           <TouchableOpacity
@@ -101,7 +175,7 @@ export default function RecentMealsChips({
             </Text>
             {item.calories > 0 && (
               <View style={styles.calBadge}>
-                <Text style={styles.calText}>{item.calories}</Text>
+                <Text style={[styles.calText, font.tabular]}>{item.calories}</Text>
               </View>
             )}
             {typeof onQuickLog === 'function' && (

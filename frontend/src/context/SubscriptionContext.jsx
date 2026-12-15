@@ -15,6 +15,7 @@ import {
   setOnTrialExpiredHandler,
 } from "@/lib/api";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
+import ProCelebrationModal from "@/components/ProCelebrationModal";
 import { AlertTriangleIcon, CloseIcon, RefreshIcon } from "@/components/ui/Icons";
 
 const PLAY_STORE_URL =
@@ -92,6 +93,9 @@ export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   openPaywall: () => {},
   closeUpgradeModal: () => {},
   closePaywall: () => {},
+  justUpgradedCelebration: false,
+  triggerUpgradeCelebration: () => {},
+  dismissUpgradeCelebration: () => {},
   paywallReason: null,
   handleApiError: () => false,
 });
@@ -153,6 +157,7 @@ export function SubscriptionProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [subError, setSubError] = useState(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [justUpgradedCelebration, setJustUpgradedCelebration] = useState(false);
   const [paywallReason, setPaywallReason] = useState(null);
   const [dismissedNudgeKey, setDismissedNudgeKey] = useState(null);
 
@@ -317,6 +322,14 @@ export function SubscriptionProvider({ children }) {
     setPaywallReason(null);
   }, []);
 
+  const triggerUpgradeCelebration = useCallback(() => {
+    setJustUpgradedCelebration(true);
+  }, []);
+
+  const dismissUpgradeCelebration = useCallback(() => {
+    setJustUpgradedCelebration(false);
+  }, []);
+
   const isPro = Boolean(subResolved && !subError && isPaidStatus(subStatus));
   const subStateLower = String(subStatus?.subscription_status || "").toLowerCase();
   const isSuspended = Boolean(
@@ -419,6 +432,9 @@ export function SubscriptionProvider({ children }) {
       openPaywall: openUpgradeModal,
       closeUpgradeModal,
       closePaywall: closeUpgradeModal,
+      justUpgradedCelebration,
+      triggerUpgradeCelebration,
+      dismissUpgradeCelebration,
       paywallReason,
       handleApiError,
     }),
@@ -442,8 +458,11 @@ export function SubscriptionProvider({ children }) {
       refreshSubscription,
       requireAccess,
       showUpgradeModal,
+      justUpgradedCelebration,
       openUpgradeModal,
       closeUpgradeModal,
+      triggerUpgradeCelebration,
+      dismissUpgradeCelebration,
       paywallReason,
       handleApiError,
     ]
@@ -544,8 +563,8 @@ export function SubscriptionProvider({ children }) {
               }}
             >
               {daysRemaining <= 1
-                ? "Final day of your web trial — download the FitScan app for a more personalized experience."
-                : `${daysRemaining} days left in your trial — get the FitScan app on Google Play for a more personalized experience.`}
+                ? "Last day of your web trial — get the FitScan app for a more personalized experience."
+                : `${daysRemaining}d left in trial — get the FitScan app for a more personalized experience.`}
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
               <a
@@ -606,6 +625,13 @@ export function SubscriptionProvider({ children }) {
           user={user}
           onSuccess={() => refreshSubscription({ force: true })}
           onSignOut={handleSignOut}
+        />
+      ) : null}
+
+      {canFetch && justUpgradedCelebration && isPro ? (
+        <ProCelebrationModal
+          visible={true}
+          onDismiss={dismissUpgradeCelebration}
         />
       ) : null}
     </SubscriptionContext.Provider>

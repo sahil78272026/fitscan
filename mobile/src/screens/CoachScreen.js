@@ -17,6 +17,7 @@ import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { useToast } from '../context/ToastContext';
 import useSubscription from '../hooks/useSubscription';
+import { MotionLoadingOverlay } from '../components/MotionLoader';
 import {
   sendCoachMessage,
   getCoachHistory,
@@ -473,12 +474,7 @@ export default function CoachScreen() {
 
   const renderEmptyState = () => {
     if (loadingHistory) {
-      return (
-        <View style={styles.centerState}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading your conversation...</Text>
-        </View>
-      );
+      return null;
     }
 
     return (
@@ -518,6 +514,7 @@ export default function CoachScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <MotionLoadingOverlay visible={loadingHistory} seed={4} />
       <KeyboardAvoidingView
         style={styles.flexContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

@@ -26,6 +26,7 @@ import { applyUpdatedMealToSummary } from '../utils/formatPortion';
 import DynamicGreetingHeader from '../components/DynamicGreetingHeader';
 import ContextualMilestoneCard from '../components/ContextualMilestoneCard';
 import { estimateMealCost } from '../utils/mealCostEstimator';
+import { getPlannedMealStatus } from '../utils/plannedMealStatus';
 import {
   getDailySummary,
   getCalendarMonth,
@@ -45,6 +46,15 @@ import OnboardingModal from '../components/OnboardingModal';
 import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
 import MissedMealBanner from '../components/MissedMealBanner';
 import CalorieRing, { getCalorieTargetStatus } from '../components/CalorieRing';
+import {
+  useHomeMotionScene,
+  MotionStreakBanner,
+  MotionCalorieHeroCard,
+  MotionQuickLogCard,
+  MotionFloatingLogButton,
+} from '../components/MotionHomeElements';
+import MotionProBadge from '../components/MotionProBadge';
+import { RecedeExit } from '../motion/RecedeExit';
 import useSubscription from '../hooks/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -200,6 +210,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
   const {
     hasAccess,
+    isPro,
     refreshSubscription,
     requireAccess,
     handleApiError,
@@ -251,9 +262,31 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
   const [userSettings, setUserSettings] = useState(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [deletingMealIds, setDeletingMealIds] = useState([]);
   const hasCheckedOnboarding = React.useRef(false);
   const isInitialMountDate = React.useRef(true);
   const isDataLoadingRef = React.useRef(false);
+  const hasLoadedOnceRef = React.useRef(false);
+  const lastFetchedAtRef = React.useRef(0);
+
+  // Deterministic motion-ui scene timeline (pure renderAt(t))
+  const motionFrame = useHomeMotionScene();
+  const scrollViewRef = useRef(null);
+  const quickLogYRef = useRef(0);
+  const quickLogInputRef = useRef(null);
+
+  const handleFabLogMeal = () => {
+    if (!isToday) {
+      setSelectedDate(new Date());
+    }
+    scrollViewRef.current?.scrollTo({
+      y: Math.max(0, quickLogYRef.current - 12),
+      animated: true,
+    });
+    setTimeout(() => {
+      quickLogInputRef.current?.focus?.();
+    }, 280);
+  };
 
   // Animated scroll tracking for buttery-smooth header streak transition
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -308,14 +341,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
   const isPlannedMealLogged = useCallback(
     (plannedMeal) => {
-      if (!summary?.meals?.length || !plannedMeal) return false;
-      const pType = (plannedMeal.meal_type || '').toLowerCase().trim();
-      const pName = (plannedMeal.dish_name || '').toLowerCase().trim();
-      return summary.meals.some((logged) => {
-        const lType = (logged.meal_type || '').toLowerCase().trim();
-        const lRaw = (logged.raw_input || '').toLowerCase().trim();
-        return (pType && lType === pType) || (pName && lRaw && (lRaw.includes(pName) || pName.includes(lRaw)));
-      });
+      return getPlannedMealStatus(plannedMeal, summary?.meals).status !== 'unlogged';
     },
     [summary?.meals]
   );
@@ -460,17 +486,21 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     }
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async ({ silent = false } = {}) => {
     if (isDataLoadingRef.current) return;
     isDataLoadingRef.current = true;
     try {
-      setLoading(true);
+      if (!silent && !hasLoadedOnceRef.current) {
+        setLoading(true);
+      }
       setLoadError(null);
       const dateStr = formatDateStr(selectedDate);
 
       // Prioritize critical query first: getDailySummary
       const sumData = await getDailySummary(dateStr);
       setSummary(sumData);
+      hasLoadedOnceRef.current = true;
+      lastFetchedAtRef.current = Date.now();
       
       const selYear = selectedDate.getFullYear();
       const selMonth = selectedDate.getMonth() + 1;
@@ -565,7 +595,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       isInitialMountDate.current = false;
       return;
     }
-    loadData();
+    loadData({ silent: hasLoadedOnceRef.current });
   }, [selectedDate, loadData]);
 
   useFocusEffect(
@@ -577,7 +607,11 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       ) {
         setSelectedDate(today);
       } else {
-        loadData();
+        const isFresh =
+          hasLoadedOnceRef.current && Date.now() - lastFetchedAtRef.current < 15000;
+        if (!isFresh) {
+          loadData({ silent: hasLoadedOnceRef.current });
+        }
       }
       refreshSubscription();
     }, [loadData, refreshSubscription, route?.params?.selectedDate, selectedDate])
@@ -635,14 +669,20 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
+          setDeletingMealIds((prev) => [...prev, mealId]);
           try {
-            await deleteMeal(mealId);
-            await loadData();
+            await Promise.all([
+              deleteMeal(mealId),
+              new Promise((r) => setTimeout(r, 380)),
+            ]);
+            await loadData({ silent: true });
           } catch (err) {
             if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to manage logged meals.')) {
               return;
             }
             Alert.alert('Error', 'Failed to delete meal');
+          } finally {
+            setDeletingMealIds((prev) => prev.filter((id) => id !== mealId));
           }
         },
       },
@@ -713,6 +753,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         <View style={styles.logoRow}>
           <DumbbellIcon size={22} color={colors.primary} />
           <Text style={styles.logoText}>CoreControl</Text>
+          {isPro && <MotionProBadge compact />}
         </View>
 
         {/* Smooth Animated Streak Pill moving to header when scrolling past banner */}
@@ -750,6 +791,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       </View>
 
       <Animated.ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={styles.scroll}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -809,175 +851,39 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           navigation={navigation}
         />
 
-        {/* Compact Streak Banner matching Web (stable, non-jerking) */}
-        <TouchableOpacity
-          style={styles.streakBanner}
+        {/* Redesigned Motion-UI Streak & Weekly Adherence Banner */}
+        <MotionStreakBanner
+          streakDays={adherenceStats?.current_streak ?? 0}
+          weeklyAdherence={adherenceStats?.weekly_adherence_score ?? 0}
+          frame={motionFrame}
           onPress={() => navigation.navigate('Progress')}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={`Streak banner: ${adherenceStats?.current_streak ?? 0} day streak, ${Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly adherence. Tap to view details.`}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <FlameIcon size={16} color={colors.primary} />
-            <Text style={styles.streakBannerText}>
-              <Text style={styles.boldText}>{adherenceStats?.current_streak ?? 0}</Text> day streak
-            </Text>
-          </View>
-          <Text style={styles.streakDot}>•</Text>
-          <Text style={styles.streakBannerSub}>
-            {Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly
-          </Text>
-          <Text style={styles.streakArrow}>→</Text>
-        </TouchableOpacity>
+        />
 
-        {/* Daily Nutrition & Calorie Budget Card */}
-        <View style={styles.card}>
-          {/* Header Row */}
-          <View style={styles.nutritionBudgetHeader}>
-            <View>
-              <Text style={styles.cardTitle}>Daily Calorie Budget</Text>
-              <Text style={styles.nutritionBudgetSub}>
-                {isSurplus
-                  ? `Over budget by ${surplusCals.toLocaleString()} kcal`
-                  : `Target: ${goalCals.toLocaleString()} kcal • ${calPercent}% consumed`}
-              </Text>
-            </View>
-            <Badge
-              variant={calorieTarget.badgeVariant}
-              label={calorieTarget.badgeLabel}
-              size="sm"
-            />
-          </View>
-
-          {/* Centered Circular Progress Ring with Dynamic Target Colors */}
-          <CalorieRing
-            consumed={consumedCals}
-            goal={goalCals}
-            size={156}
-            onPress={() =>
-              navigation.navigate('ActivityDetail', {
-                selectedDate: formatDateStr(selectedDate),
-                summary,
-              })
-            }
-            accessibilityLabel={`Calorie progress: ${consumedCals} of ${goalCals} kcal eaten. Tap to view activity details.`}
-          />
-
-          {/* 3 Metric Nutrition Stats Row: Protein • Carbs • Fat */}
-          <View style={styles.fitStatsRow}>
-            <View style={styles.fitStatItem}>
-              <Text style={[styles.fitStatVal, { color: colors.protein }]}>
-                {summary?.total_protein || 0}g
-              </Text>
-              <Text style={styles.fitStatLbl}>
-                Protein ({summary?.protein_goal || 150}g)
-              </Text>
-            </View>
-            <View style={styles.fitStatDivider} />
-            <View style={styles.fitStatItem}>
-              <Text style={[styles.fitStatVal, { color: colors.carbs }]}>
-                {summary?.total_carbs || 0}g
-              </Text>
-              <Text style={styles.fitStatLbl}>
-                Carbs ({summary?.carbs_goal || 200}g)
-              </Text>
-            </View>
-            <View style={styles.fitStatDivider} />
-            <View style={styles.fitStatItem}>
-              <Text style={[styles.fitStatVal, { color: colors.fatText }]}>
-                {summary?.total_fat || 0}g
-              </Text>
-              <Text style={styles.fitStatLbl}>
-                Fat ({summary?.fat_goal || 65}g)
-              </Text>
-            </View>
-          </View>
-
-          {/* Mini Macro Distribution Progress Bars */}
-          <View style={styles.miniMacroTracksContainer}>
-            <View style={styles.miniMacroTrackItem}>
-              <View style={styles.miniMacroTrackHeader}>
-                <Text style={[styles.miniMacroTrackName, { color: colors.protein }]}>Protein</Text>
-                <Text style={styles.miniMacroTrackPct}>
-                  {Math.round(((summary?.total_protein || 0) / (summary?.protein_goal || 150)) * 100)}%
-                </Text>
-              </View>
-              <View style={styles.miniMacroTrackBg}>
-                <View
-                  style={[
-                    styles.miniMacroTrackFill,
-                    {
-                      width: `${Math.min(((summary?.total_protein || 0) / (summary?.protein_goal || 150)) * 100, 100)}%`,
-                      backgroundColor: colors.protein,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-
-            <View style={styles.miniMacroTrackItem}>
-              <View style={styles.miniMacroTrackHeader}>
-                <Text style={[styles.miniMacroTrackName, { color: colors.carbs }]}>Carbs</Text>
-                <Text style={styles.miniMacroTrackPct}>
-                  {Math.round(((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100)}%
-                </Text>
-              </View>
-              <View style={styles.miniMacroTrackBg}>
-                <View
-                  style={[
-                    styles.miniMacroTrackFill,
-                    {
-                      width: `${Math.min(((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100, 100)}%`,
-                      backgroundColor: colors.carbs,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-
-            <View style={styles.miniMacroTrackItem}>
-              <View style={styles.miniMacroTrackHeader}>
-                <Text style={[styles.miniMacroTrackName, { color: colors.fatText }]}>Fat</Text>
-                <Text style={styles.miniMacroTrackPct}>
-                  {Math.round(((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100)}%
-                </Text>
-              </View>
-              <View style={styles.miniMacroTrackBg}>
-                <View
-                  style={[
-                    styles.miniMacroTrackFill,
-                    {
-                      width: `${Math.min(((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100, 100)}%`,
-                      backgroundColor: colors.fat,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* Quick Nutrition Insights Footer */}
-          <TouchableOpacity
-            style={styles.nutritionCardFooter}
-            onPress={() =>
-              navigation.navigate('ActivityDetail', {
-                selectedDate: formatDateStr(selectedDate),
-                summary,
-              })
-            }
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="View full nutrition activity breakdown"
-          >
-            <View style={styles.fitFooterLeft}>
-              <View style={[styles.fitStatusDot, { backgroundColor: colors.primary }]} />
-              <Text style={styles.fitFooterHint}>
-                {summary?.meal_count || 0} meals logged today • Tap for detailed analytics
-              </Text>
-            </View>
-            <Text style={styles.fitFooterArrow}>→</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Redesigned Motion-UI Daily Calorie Budget & Macro Hero Card */}
+        <MotionCalorieHeroCard
+          consumedCals={consumedCals}
+          goalCals={goalCals}
+          protein={summary?.total_protein || 0}
+          proteinGoal={summary?.protein_goal || 150}
+          carbs={summary?.total_carbs || 0}
+          carbsGoal={summary?.carbs_goal || 200}
+          fat={summary?.total_fat || 0}
+          fatGoal={summary?.fat_goal || 65}
+          mealCount={summary?.meal_count || 0}
+          frame={motionFrame}
+          onPressRing={() =>
+            navigation.navigate('ActivityDetail', {
+              selectedDate: formatDateStr(selectedDate),
+              summary,
+            })
+          }
+          onPressFooter={() =>
+            navigation.navigate('ActivityDetail', {
+              selectedDate: formatDateStr(selectedDate),
+              summary,
+            })
+          }
+        />
 
         {/* Today's Planned Meals Quick-Access Widget */}
         {isToday && activePlan?.meals?.length > 0 && (
@@ -995,13 +901,15 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                     />
                   )}
                 </View>
-                <Text style={styles.plannedSubTitle}>
-                  {isDayNutritionComplete
-                    ? areAllPlannedMealsLogged
-                      ? '100% of daily scheduled meals logged • Rest & recover'
-                      : 'Dinner completed • Evening nutrition goal reached'
-                    : (activePlan.title || 'AI Daily Schedule')}
-                </Text>
+                {(isDayNutritionComplete || activePlan.title) && (
+                  <Text style={styles.plannedSubTitle}>
+                    {isDayNutritionComplete
+                      ? areAllPlannedMealsLogged
+                        ? '100% of daily scheduled meals logged • Rest & recover'
+                        : 'Dinner completed • Evening nutrition goal reached'
+                      : activePlan.title}
+                  </Text>
+                )}
               </View>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Meals')}
@@ -1065,7 +973,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
               {activePlan.meals.map((m, idx) => {
                 const typeLower = (m.meal_type || 'lunch').toLowerCase();
-                const logged = isPlannedMealLogged(m);
+                const mealStatus = getPlannedMealStatus(m, summary?.meals);
                 const isCurrentSlot = nextUpIndex === idx;
                 const isLoggingThis = loggingPlannedMeal === typeLower;
                 const costInfo = estimateMealCost(m, activePlan, userSettings);
@@ -1098,21 +1006,33 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
                     {/* Macros & Cost Badges */}
                     <View style={styles.plannedMacroRow}>
-                      <Text style={styles.plannedMacroText}>
-                        P: <Text style={{ color: colors.protein, fontWeight: '700' }}>{m.protein}g</Text> • C: {m.carbs}g
+                      <Text style={[styles.plannedMacroText, { fontVariant: ['tabular-nums'] }]}>
+                        P: <Text style={{ color: colors.protein, fontWeight: '700' }}>{m.protein ?? 0}g</Text> • C: {m.carbs ?? 0}g • F: {m.fat ?? 0}g
                       </Text>
                       <Badge variant="warning" size="sm" label={costInfo.formatted} />
                     </View>
 
-                    {/* 1-Tap Action Button */}
+                    {/* 1-Tap Action / Status Area */}
                     <View style={styles.plannedActionArea}>
-                      {logged ? (
+                      {mealStatus.status === 'on_plan' ? (
                         <Badge
                           variant="success"
                           label="Logged to Diary"
                           size="md"
                           style={{ width: '100%', justifyContent: 'center' }}
                         />
+                      ) : mealStatus.status === 'substituted' ? (
+                        <View style={styles.substitutedBox}>
+                          <Text style={styles.substitutedBadgeText}>Substituted</Text>
+                          {mealStatus.summaryLabel ? (
+                            <Text
+                              style={[styles.substitutedSummaryText, { fontVariant: ['tabular-nums'] }]}
+                              numberOfLines={2}
+                            >
+                              {mealStatus.summaryLabel}
+                            </Text>
+                          ) : null}
+                        </View>
                       ) : (
                         <Button
                           variant="primary"
@@ -1157,164 +1077,61 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           />
         )}
 
-        {/* Quick Log Meal Section */}
+        {/* Redesigned Motion-UI Quick Log Meal Section */}
         {isToday && (
-          <Card variant="default" style={styles.quickLogCard}>
-            {/* Card Header with Icon, Subtitle, and Active Badge */}
-            <View style={styles.quickLogHeaderRow}>
-              <View style={styles.quickLogHeaderLeft}>
-                <View style={styles.quickLogTitleRow}>
-                  <ZapIcon size={18} color={colors.primary} />
-                  <Text style={styles.quickLogTitle}>Quick Log Meal</Text>
-                </View>
-                <Text style={styles.quickLogSubTitle}>
-                  Type food or snap a photo for instant macro breakdown
-                </Text>
-              </View>
-              <Badge
-                variant="primary"
-                label={mealType.toUpperCase()}
-                size="sm"
-              />
-            </View>
-
-            {/* Enhanced Input Field with Leading Icon, Focus Glow & Clear Button */}
-            <View
-              style={[
-                styles.quickLogInputWrapper,
-                isInputFocused && styles.quickLogInputFocused,
-              ]}
-            >
-              <SearchIcon size={16} color={colors.textSecondary} />
-              <TextInput
-                style={styles.quickLogTextInput}
-                placeholder="e.g. 2 eggs, 1 toast with butter"
-                placeholderTextColor={colors.textSecondary}
-                value={rawInput}
-                onChangeText={setRawInput}
-                onFocus={() => setIsInputFocused(true)}
-                onBlur={() => setIsInputFocused(false)}
-                returnKeyType="done"
-                onSubmitEditing={handleLogMeal}
-                blurOnSubmit
-              />
-              {rawInput.length > 0 && (
-                <TouchableOpacity
-                  style={styles.quickLogClearBtn}
-                  onPress={() => setRawInput('')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear meal description"
-                >
-                  <CloseIcon size={12} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Meal Type Pills */}
-            <View style={styles.quickLogTypeRow}>
-              {['breakfast', 'lunch', 'snack', 'dinner'].map((t) => {
-                const isSelected = mealType === t;
-                const label = t.charAt(0).toUpperCase() + t.slice(1);
-                return (
-                  <TouchableOpacity
-                    key={t}
-                    style={[
-                      styles.quickLogTypePill,
-                      isSelected && styles.quickLogTypePillActive,
-                    ]}
-                    onPress={() => setMealType(t)}
-                    activeOpacity={0.8}
-                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`${label} meal`}
-                  >
-                    <Text
-                      style={[
-                        styles.quickLogTypePillText,
-                        isSelected && styles.quickLogTypePillTextActive,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
+          <View
+            onLayout={(e) => {
+              quickLogYRef.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <MotionQuickLogCard
+              inputRef={quickLogInputRef}
+              mealType={mealType}
+            onSelectMealType={setMealType}
+            rawInput={rawInput}
+            onChangeRawInput={setRawInput}
+            isInputFocused={isInputFocused}
+            onFocusInput={() => setIsInputFocused(true)}
+            onBlurInput={() => setIsInputFocused(false)}
+            submitting={submitting}
+            onSubmitMeal={handleLogMeal}
+            onScanPhoto={() => {
+              if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
+                return;
+              }
+              if (!userSettings?.height_cm || !userSettings?.weight_kg) {
+                Alert.alert(
+                  'Goal Required',
+                  'Please set your fitness and calorie goal before scanning meals.',
+                  [
+                    { text: 'Set Goal', onPress: () => setWizardOpen(true) },
+                    { text: 'Cancel', style: 'cancel' },
+                  ]
                 );
-              })}
-            </View>
-
-            {/* Previously Eaten Meal Suggestions */}
-            <RecentMealsChips
-              recentItems={summary?.recent_items}
-              currentMealType={mealType}
-              onSelectSuggestion={(itemName) => {
-                setRawInput((prev) => {
-                  const trimmed = prev.trim();
-                  if (!trimmed) return itemName;
-                  return `${trimmed}, ${itemName}`;
-                });
-              }}
-              onQuickLog={async (item) => {
-                if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) {
-                  return;
-                }
-                if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-                  Alert.alert(
-                    'Goal Required',
-                    'Please set your fitness and calorie goal before logging meals.',
-                    [
-                      { text: 'Set Goal', onPress: () => setWizardOpen(true) },
-                      { text: 'Cancel', style: 'cancel' },
-                    ]
-                  );
-                  return;
-                }
-                const itemMealType = (item.meal_type || mealType).toLowerCase();
-                try {
-                  setSubmitting(true);
-                  const dateStr = formatDateStr(selectedDate);
-                  await logMeal(item.name, itemMealType, dateStr);
-                  await loadData();
-                  showToast({
-                    type: 'success',
-                    title: 'Meal Logged',
-                    message: `${item.name} added to today's diary.`,
-                    badge: itemMealType,
+                return;
+              }
+              navigation.navigate('Scan', { mealDate: formatDateStr(selectedDate) });
+            }}
+            frame={motionFrame}
+            recentChips={
+              <RecentMealsChips
+                recentItems={summary?.recent_items}
+                currentMealType={mealType}
+                onSelectSuggestion={(itemName) => {
+                  setRawInput((prev) => {
+                    const trimmed = prev.trim();
+                    if (!trimmed) return itemName;
+                    return `${trimmed}, ${itemName}`;
                   });
-                } catch (err) {
-                  if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
-                    return;
-                  }
-                  Alert.alert('Logging Failed', err.message || 'Failed to log meal.');
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
-              disabled={submitting}
-            />
-
-            {/* Symmetrical Action Buttons Row */}
-            <View style={styles.quickLogActionRow}>
-              <Button
-                title="Log Meal"
-                onPress={handleLogMeal}
-                loading={submitting}
-                variant="primary"
-                size="md"
-                style={styles.quickLogBtnFlex}
-                disabled={submitting}
-              />
-              <Button
-                title="Scan Photo"
-                onPress={() => {
-                  if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
+                }}
+                onQuickLog={async (item) => {
+                  if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) {
                     return;
                   }
                   if (!userSettings?.height_cm || !userSettings?.weight_kg) {
                     Alert.alert(
                       'Goal Required',
-                      'Please set your fitness and calorie goal before scanning meals.',
+                      'Please set your fitness and calorie goal before logging meals.',
                       [
                         { text: 'Set Goal', onPress: () => setWizardOpen(true) },
                         { text: 'Cancel', style: 'cancel' },
@@ -1322,15 +1139,32 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                     );
                     return;
                   }
-                  navigation.navigate('Scan', { mealDate: formatDateStr(selectedDate) });
+                  const itemMealType = (item.meal_type || mealType).toLowerCase();
+                  try {
+                    setSubmitting(true);
+                    const dateStr = formatDateStr(selectedDate);
+                    await logMeal(item.name, itemMealType, dateStr);
+                    await loadData();
+                    showToast({
+                      type: 'success',
+                      title: 'Meal Logged',
+                      message: `${item.name} added to today's diary.`,
+                      badge: itemMealType,
+                    });
+                  } catch (err) {
+                    if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
+                      return;
+                    }
+                    Alert.alert('Logging Failed', err.message || 'Failed to log meal.');
+                  } finally {
+                    setSubmitting(false);
+                  }
                 }}
-                variant="secondary"
-                size="md"
-                style={styles.quickLogBtnFlex}
                 disabled={submitting}
               />
-            </View>
-          </Card>
+            }
+          />
+          </View>
         )}
 
         {/* Logged Meals List */}
@@ -1347,18 +1181,26 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             </View>
           ) : (
             summary?.meals?.map((m) => (
-              <MealCard
-                key={m.id}
-                meal={m}
-                isToday={isToday}
-                onDelete={handleDeleteMeal}
-                onPreviewImage={setPreviewImage}
-                onUpdateItemPortion={handleUpdateItemPortion}
-              />
+              <RecedeExit key={m.id} exiting={deletingMealIds.includes(m.id)}>
+                <MealCard
+                  meal={m}
+                  isToday={isToday}
+                  onDelete={handleDeleteMeal}
+                  onPreviewImage={setPreviewImage}
+                  onUpdateItemPortion={handleUpdateItemPortion}
+                />
+              </RecedeExit>
             ))
           )}
         </View>
       </Animated.ScrollView>
+
+      {/* Floating Bottom-Right Log Meal Button */}
+      <MotionFloatingLogButton
+        frame={motionFrame}
+        onPress={handleFabLogMeal}
+        bottomInset={insets.bottom}
+      />
 
       {/* Meal Image Full Preview Modal */}
       <Modal
@@ -1520,6 +1362,28 @@ const styles = StyleSheet.create({
     minHeight: 38,
     justifyContent: 'center',
   },
+  substitutedBox: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 3,
+  },
+  substitutedBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  substitutedSummaryText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    lineHeight: 15,
+  },
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1548,6 +1412,18 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: colors.primary,
+  },
+  proHeaderBadge: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  proHeaderBadgeText: {
+    color: colors.textOnPrimary || '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   headerCenter: {
     flex: 1,

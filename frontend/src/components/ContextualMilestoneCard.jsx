@@ -6,6 +6,23 @@ import { CloseIcon, ChevronRightIcon } from "@/components/ui/Icons";
 import { getActiveMilestones } from "@/lib/personalizationEngine";
 import styles from "./ContextualMilestoneCard.module.css";
 
+const DISMISSED_MILESTONES_KEY = "fitscan_dismissed_milestones";
+
+function loadDismissedMilestones() {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(DISMISSED_MILESTONES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? new Set(parsed) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function getMilestoneDismissKey(m) {
+  return `${m.id}:${m.subtitle || ""}`;
+}
+
 export default function ContextualMilestoneCard({
   adherenceStats,
   weightData,
@@ -13,7 +30,7 @@ export default function ContextualMilestoneCard({
   userSettings,
   achievementsHref = "/streak",
 }) {
-  const [dismissedIds, setDismissedIds] = useState(() => new Set());
+  const [dismissedIds, setDismissedIds] = useState(loadDismissedMilestones);
 
   const milestones = getActiveMilestones({
     adherenceStats,
@@ -22,7 +39,9 @@ export default function ContextualMilestoneCard({
     userSettings,
   });
 
-  const activeMilestones = milestones.filter((m) => !dismissedIds.has(m.id));
+  const activeMilestones = milestones.filter(
+    (m) => !dismissedIds.has(getMilestoneDismissKey(m)) && !dismissedIds.has(m.id)
+  );
   if (activeMilestones.length === 0) return null;
 
   const current = activeMilestones[0];
@@ -30,9 +49,17 @@ export default function ContextualMilestoneCard({
     current.variant === "celebration" || current.variant === "macro_success";
 
   const handleDismiss = () => {
+    const key = getMilestoneDismissKey(current);
     setDismissedIds((prev) => {
       const next = new Set(prev);
-      next.add(current.id);
+      next.add(key);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(DISMISSED_MILESTONES_KEY, JSON.stringify([...next]));
+        } catch {
+          // Ignore storage errors
+        }
+      }
       return next;
     });
   };

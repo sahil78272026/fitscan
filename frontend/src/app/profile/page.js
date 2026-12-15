@@ -25,6 +25,7 @@ import {
   resetUserData,
   listCoupons,
   createCoupon,
+  cancelCoupon,
 } from "@/lib/api";
 import { auth, deleteUser } from "@/lib/firebase";
 import styles from "./page.module.css";
@@ -107,6 +108,7 @@ export default function ProfilePage() {
   const [adminCoupons, setAdminCoupons] = useState([]);
   const [couponsLoading, setCouponsLoading] = useState(false);
   const [creatingCoupon, setCreatingCoupon] = useState(false);
+  const [cancellingCouponId, setCancellingCouponId] = useState(null);
   const [couponCodeInput, setCouponCodeInput] = useState("");
   const [couponDiscountInput, setCouponDiscountInput] = useState("100");
   const [couponDurationInput, setCouponDurationInput] = useState("365");
@@ -239,6 +241,22 @@ export default function ProfilePage() {
       showToast(err?.message || "Failed to create coupon", "error");
     } finally {
       setCreatingCoupon(false);
+    }
+  };
+
+  const handleCancelCoupon = async (coupon) => {
+    if (!coupon?.id || cancellingCouponId === coupon.id) return;
+    setCancellingCouponId(coupon.id);
+    try {
+      const updated = await cancelCoupon(coupon.id);
+      setAdminCoupons((prev) =>
+        prev.map((item) => (item.id === coupon.id ? updated : item))
+      );
+      showToast(`Coupon ${coupon.code} cancelled`, "success");
+    } catch (err) {
+      showToast(err?.message || "Failed to cancel coupon", "error");
+    } finally {
+      setCancellingCouponId(null);
     }
   };
 
@@ -554,7 +572,7 @@ export default function ProfilePage() {
 
   const formattedStatusLabel = isPro
     ? subscriptionStatus === "canceled_grace"
-      ? "Canceled (Grace Period)"
+      ? "Active (Grace Period)"
       : subscriptionStatus === "active_coupon"
         ? "Promo Access Active"
         : "Web Pro Active"
@@ -835,11 +853,36 @@ export default function ProfilePage() {
                   {adminCoupons.map((c) => (
                     <div key={c.id} className={styles.adminCouponItem}>
                       <div className={styles.adminCouponItemTop}>
-                        <span className={styles.adminCouponCode}>{c.code}</span>
-                        <span className={styles.adminCouponMeta}>
-                          {c.discount_percentage}% OFF · {c.duration_days}d ·{" "}
-                          {c.times_used}/{c.max_uses ?? "∞"} uses
-                        </span>
+                        <div className={styles.adminCouponCodeGroup}>
+                          <span className={styles.adminCouponCode}>{c.code}</span>
+                          <span
+                            className={
+                              c.is_active
+                                ? styles.adminCouponStatusActive
+                                : styles.adminCouponStatusInactive
+                            }
+                          >
+                            {c.is_active ? "Active" : "Cancelled"}
+                          </span>
+                        </div>
+                        <div className={styles.adminCouponActions}>
+                          <span className={styles.adminCouponMeta}>
+                            {c.discount_percentage}% OFF · {c.duration_days}d ·{" "}
+                            {c.times_used}/{c.max_uses ?? "∞"} uses
+                          </span>
+                          {c.is_active ? (
+                            <button
+                              type="button"
+                              className={styles.adminCouponCancelBtn}
+                              onClick={() => handleCancelCoupon(c)}
+                              disabled={cancellingCouponId === c.id}
+                            >
+                              {cancellingCouponId === c.id
+                                ? "Cancelling..."
+                                : "Cancel"}
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
                       {c.description ? (
                         <p className={styles.adminCouponDesc}>{c.description}</p>

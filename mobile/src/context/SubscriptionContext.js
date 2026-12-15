@@ -46,6 +46,7 @@ export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   subStatus: null,
   loading: false,
   subResolved: false,
+  subError: false,
   hasAccess: false,
   isTrialActive: false,
   isPro: false,
@@ -73,6 +74,9 @@ export const FAIL_CLOSED_FALLBACK_SUBSCRIPTION = Object.freeze({
   openPaywall: () => {},
   closeUpgradeModal: () => {},
   closePaywall: () => {},
+  justUpgradedCelebration: false,
+  triggerUpgradeCelebration: () => {},
+  dismissUpgradeCelebration: () => {},
   paywallReason: null,
   handleApiError: () => false,
 });
@@ -130,8 +134,11 @@ export function SubscriptionProvider({ user = null, children }) {
 
   const [subStatus, setSubStatus] = useState(null);
   const [resolvedUserId, setResolvedUserId] = useState(null);
+  const [subError, setSubError] = useState(false);
+  const [initialPlaySyncDone, setInitialPlaySyncDone] = useState(false);
   const [loading, setLoading] = useState(hasUser);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [justUpgradedCelebration, setJustUpgradedCelebration] = useState(false);
   const [paywallReason, setPaywallReason] = useState(null);
   const [billingIssue, setBillingIssue] = useState(null);
 
@@ -169,7 +176,11 @@ export function SubscriptionProvider({ user = null, children }) {
     }
   }, []);
 
-  const subResolved = Boolean(hasUser && resolvedUserId === userId);
+  const subResolved = Boolean(
+    hasUser &&
+      resolvedUserId === userId &&
+      (!canUsePlayBilling || initialPlaySyncDone)
+  );
 
   const refreshSubscription = useCallback(async ({ force = false } = {}) => {
     const targetUserId = activeUserIdRef.current;
@@ -207,6 +218,7 @@ export function SubscriptionProvider({ user = null, children }) {
         }
 
         setSubStatus(data || null);
+        setSubError(false);
         setResolvedUserId(targetUserId);
         if (data) {
           await reconcileCachedUserSubscription(data);
@@ -217,8 +229,7 @@ export function SubscriptionProvider({ user = null, children }) {
           seq === requestSeqRef.current &&
           activeUserIdRef.current === targetUserId
         ) {
-          // Fail closed: never synthesize access on network/server failure
-          setSubStatus(null);
+          setSubError(true);
           setResolvedUserId(targetUserId);
         }
         return null;
@@ -287,6 +298,8 @@ export function SubscriptionProvider({ user = null, children }) {
               expiration_date: summary.expirationDate,
             });
             setBillingIssue(null);
+            setShowUpgradeModal(false);
+            setPaywallReason(null);
             await reconcileCachedUserSubscription({
               has_active_subscription: true,
               subscription_tier: syncRes?.subscription_tier || 'pro',
@@ -321,8 +334,11 @@ export function SubscriptionProvider({ user = null, children }) {
     lastAutoRestoreAtRef.current = 0;
     autoRestoreInFlightRef.current = null;
     setSubStatus(null);
+    setSubError(false);
     setResolvedUserId(null);
+    setInitialPlaySyncDone(!canUsePlayBilling);
     setShowUpgradeModal(false);
+    setJustUpgradedCelebration(false);
     setPaywallReason(null);
     setBillingIssue(null);
 
@@ -331,11 +347,21 @@ export function SubscriptionProvider({ user = null, children }) {
       return;
     }
 
+    let effectActive = true;
     setLoading(true);
     void refreshSubscription({ force: true });
     if (canUsePlayBilling) {
-      void recoverPlayPurchases({ force: true, onlyUnacknowledged: false });
+      void recoverPlayPurchases({ force: true, onlyUnacknowledged: false }).finally(
+        () => {
+          if (effectActive) {
+            setInitialPlaySyncDone(true);
+          }
+        }
+      );
     }
+    return () => {
+      effectActive = false;
+    };
   }, [hasUser, userId, canUsePlayBilling, refreshSubscription, recoverPlayPurchases]);
 
   // App-root RevenueCat initialization & CustomerInfo listener
@@ -363,6 +389,8 @@ export function SubscriptionProvider({ user = null, children }) {
                 expiration_date: summary.expirationDate,
               });
               setBillingIssue(null);
+              setShowUpgradeModal(false);
+              setPaywallReason(null);
               await reconcileCachedUserSubscription({
                 has_active_subscription: true,
                 subscription_tier: syncRes?.subscription_tier || 'pro',
@@ -463,6 +491,14 @@ export function SubscriptionProvider({ user = null, children }) {
     setPaywallReason(null);
   }, []);
 
+  const triggerUpgradeCelebration = useCallback(() => {
+    setJustUpgradedCelebration(true);
+  }, []);
+
+  const dismissUpgradeCelebration = useCallback(() => {
+    setJustUpgradedCelebration(false);
+  }, []);
+
   const isPro = Boolean(subResolved && isPaidStatus(subStatus));
   isProRef.current = isPro;
   const subStateLower = String(subStatus?.subscription_status || '').toLowerCase();
@@ -536,6 +572,7 @@ export function SubscriptionProvider({ user = null, children }) {
       subStatus,
       loading,
       subResolved,
+      subError,
       hasAccess,
       isTrialActive,
       isPro,
@@ -563,6 +600,9 @@ export function SubscriptionProvider({ user = null, children }) {
       openPaywall: openUpgradeModal,
       closeUpgradeModal,
       closePaywall: closeUpgradeModal,
+      justUpgradedCelebration,
+      triggerUpgradeCelebration,
+      dismissUpgradeCelebration,
       paywallReason,
       handleApiError,
     }),
@@ -570,6 +610,7 @@ export function SubscriptionProvider({ user = null, children }) {
       subStatus,
       loading,
       subResolved,
+      subError,
       hasAccess,
       isTrialActive,
       isPro,
@@ -588,8 +629,11 @@ export function SubscriptionProvider({ user = null, children }) {
       subscribePlayFeedback,
       requireAccess,
       showUpgradeModal,
+      justUpgradedCelebration,
       openUpgradeModal,
       closeUpgradeModal,
+      triggerUpgradeCelebration,
+      dismissUpgradeCelebration,
       paywallReason,
       handleApiError,
     ]

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -15,18 +15,25 @@ import { ScreenHeader } from '../components/ui';
 import { getAdherenceStats } from '../services/api';
 import useSubscription from '../hooks/useSubscription';
 import AdherenceCard from '../components/AdherenceCard';
+import { MotionLoadingOverlay } from '../components/MotionLoader';
 
 export default function StreakScreen({ navigation }) {
   const { hasAccess, handleApiError, openUpgradeModal } = useSubscription();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedOnceRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
 
-  const loadStats = useCallback(async () => {
+  const loadStats = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent && !hasLoadedOnceRef.current) {
+        setLoading(true);
+      }
       const res = await getAdherenceStats();
       setStats(res);
+      hasLoadedOnceRef.current = true;
+      lastFetchedAtRef.current = Date.now();
     } catch (err) {
       handleApiError(err);
       console.warn('StreakScreen load error:', err);
@@ -38,24 +45,13 @@ export default function StreakScreen({ navigation }) {
 
   useFocusEffect(
     useCallback(() => {
-      loadStats();
+      const isFresh =
+        hasLoadedOnceRef.current && Date.now() - lastFetchedAtRef.current < 15000;
+      if (!isFresh) {
+        loadStats({ silent: hasLoadedOnceRef.current });
+      }
     }, [loadStats])
   );
-
-  if (loading && !refreshing) {
-    return (
-      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-        <ScreenHeader
-          title="Streak & Achievements"
-          onBack={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation.navigate('MainApp'))}
-        />
-        <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary || '#2E6B34'} />
-          <Text style={styles.loaderText}>Loading Streak Stats...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -63,6 +59,7 @@ export default function StreakScreen({ navigation }) {
         title="Streak & Achievements"
         onBack={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation.navigate('MainApp'))}
       />
+      <MotionLoadingOverlay visible={loading && !refreshing} seed={3} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
