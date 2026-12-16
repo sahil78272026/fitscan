@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { ScreenHeader } from "@/components/ui";
 import AdherenceWidget from "@/components/AdherenceWidget";
+import { MotionLoadingOverlay } from "@/components/MotionLoader";
 import { getAdherenceStats } from "@/lib/api";
 import styles from "./page.module.css";
 
@@ -54,10 +55,7 @@ export default function StreakPage() {
           backHref="/"
           maxWidth="560px"
         />
-        <div className={styles.loader}>
-          <div className={styles.loaderSpinner} />
-          <span>Loading Streak Stats...</span>
-        </div>
+        <MotionLoadingOverlay visible />
       </main>
     );
   }

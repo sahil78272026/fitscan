@@ -11,6 +11,7 @@ export function Badge({
   selected = false,
   onClick,
   onPress,
+  tabularNums = true,
   className = "",
   ...props
 }) {
@@ -23,6 +24,7 @@ export function Badge({
     styles[`badgeVariant_${variant}`] || styles.badgeVariant_neutral,
     selected ? styles.badgeSelected : "",
     handleClick ? styles.badgeInteractive : "",
+    tabularNums ? styles.tabularNums : "",
     className,
   ]
     .filter(Boolean)

@@ -1,7 +1,6 @@
 /* === Card Primitive === */
 .cardBase {
-  border-radius: var(--radius-card, 22px);
-  transition: border-color 0.2s var(--ease-smooth), transform 0.2s var(--ease-smooth), box-shadow 0.2s var(--ease-smooth);
+  border-radius: var(--radius-card, 24px);
 }
 
 .cardInteractive {
@@ -15,7 +14,6 @@
 
 .cardInteractive:hover {
   border-color: var(--color-border-hover);
-  transform: translateY(-1px);
 }
 
 .cardInteractive:active {
@@ -25,46 +23,37 @@
 .card_default {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
 }
 
 .card_elevated {
   background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border-subtle);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--color-border);
 }
 
 .card_highlight {
   background: var(--color-surface);
   border: 1.5px solid var(--color-primary-border);
-  box-shadow: var(--shadow-primary-glow);
 }
 
 .card_hero {
   background: var(--color-surface-hero);
   color: var(--color-text-inverse);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: var(--shadow-md);
 }
 
 .card_soft {
   background: var(--color-surface-soft);
   border: 1px solid var(--color-primary-border);
-  box-shadow: var(--shadow-sm);
 }
 
 .card_glass {
-  background: var(--color-surface-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
 }
 
 .card_emerald {
   background: var(--color-surface);
   border: 1px solid var(--color-primary-border);
-  box-shadow: var(--shadow-primary-glow);
 }
 
 .card_outlined {
@@ -86,11 +75,11 @@
 }
 
 .pad_md {
-  padding: 16px;
+  padding: 12px;
 }
 
 .pad_lg {
-  padding: 20px;
+  padding: 16px;
 }
 
 /* === Button Primitive === */
@@ -99,14 +88,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: var(--radius-md, 10px);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: var(--radius-sm, 12px);
   min-width: 48px;
   font-family: inherit;
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth), transform 0.15s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth), opacity 0.18s var(--ease-smooth);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -139,7 +128,7 @@
 }
 
 .btnPill {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md, 16px);
 }
 
 .btnFullWidth {
@@ -149,19 +138,18 @@
 .btnVariant_primary {
   background: var(--color-primary);
   color: var(--color-text-on-primary);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: var(--shadow-primary-glow);
+  border-color: var(--color-primary);
 }
 
 .btnVariant_primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
 }
 
 .btnVariant_secondary {
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
   border-color: var(--color-border);
-  box-shadow: var(--shadow-sm);
 }
 
 .btnVariant_secondary:hover:not(:disabled) {
@@ -201,11 +189,12 @@
 .btnVariant_danger {
   background: var(--color-danger);
   color: #FFFFFF;
-  box-shadow: var(--shadow-sm);
+  border-color: var(--color-danger);
 }
 
 .btnVariant_danger:hover:not(:disabled) {
   background: var(--color-danger-text);
+  border-color: var(--color-danger-text);
 }
 
 .btnVariant_subtleDanger {
@@ -223,7 +212,7 @@
   height: 16px;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  border-radius: 50%;
+  border-radius: 9999px;
   animation: uiSpin 0.65s linear infinite;
 }
 
@@ -239,9 +228,10 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm, 12px);
   border: 1px solid transparent;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -250,7 +240,6 @@
   cursor: pointer;
   min-height: 36px;
   font-family: inherit;
-  transition: transform 0.15s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .badgeInteractive:active {
@@ -293,45 +282,45 @@
 }
 
 .badgeVariant_protein {
-  background: var(--color-protein-subtle);
-  border-color: rgba(217, 93, 78, 0.25);
-  color: var(--color-protein);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .badgeVariant_carbs {
-  background: var(--color-carbs-subtle);
-  border-color: rgba(59, 130, 196, 0.25);
-  color: var(--color-carbs);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .badgeVariant_fat {
-  background: var(--color-fat-subtle);
-  border-color: rgba(223, 160, 53, 0.25);
-  color: var(--color-fat-text);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .badgeVariant_success {
   background: var(--color-success-subtle);
-  border-color: rgba(46, 107, 52, 0.25);
+  border-color: var(--color-primary-border);
   color: var(--color-success);
 }
 
 .badgeVariant_warning {
-  background: var(--color-warning-subtle);
-  border-color: rgba(223, 160, 53, 0.25);
-  color: var(--color-warning);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .badgeVariant_danger {
   background: var(--color-danger-subtle);
-  border-color: rgba(217, 93, 78, 0.25);
+  border-color: rgba(217, 93, 78, 0.35);
   color: var(--color-danger-text);
 }
 
 .badgeVariant_info {
-  background: var(--color-info-subtle);
-  border-color: rgba(59, 130, 196, 0.25);
-  color: var(--color-info);
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
 }
 
 /* === ScreenHeader Primitive === */
@@ -373,7 +362,7 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 6px 0 2px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm, 12px);
   border: none;
   background: transparent;
   color: var(--color-primary);
@@ -382,7 +371,6 @@
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.16s ease;
 }
 
 .headerBackBtn:hover {
@@ -412,6 +400,7 @@
 
 .headerSubtitle {
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
   margin-top: 2px;
   white-space: nowrap;
@@ -425,4 +414,8 @@
   align-items: center;
   justify-content: flex-end;
   min-width: 48px;
+}
+
+.tabularNums {
+  font-variant-numeric: tabular-nums;
 }

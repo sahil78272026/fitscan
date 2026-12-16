@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -14,6 +13,12 @@ import OnboardingWizard from "@/components/OnboardingWizard";
 import MealPlanSelector from "@/components/MealPlanSelector";
 import ConfirmPlanChangeModal from "@/components/ConfirmPlanChangeModal";
 import SafeActionModal from "@/components/SafeActionModal";
+import { MotionLoadingOverlay } from "@/components/MotionLoader";
+import {
+  useProfileMotionScene,
+  MotionProfileUserCard,
+  MotionProfileMetricsGrid,
+} from "@/components/MotionProfileElements";
 import {
   getSettings,
   updateUserGoals,
@@ -102,6 +107,7 @@ export default function ProfilePage() {
   const [resetDataModalOpen, setResetDataModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const motionFrame = useProfileMotionScene(1.2);
 
   const isAdmin =
     (user?.email || "").trim().toLowerCase() === ADMIN_EMAIL;
@@ -527,10 +533,7 @@ export default function ProfilePage() {
           title="Profile & Goals"
           subtitle="Personal metrics & account"
         />
-        <div className={styles.loader}>
-          <div className={styles.loaderSpinner} />
-          <span>Loading Profile...</span>
-        </div>
+        <MotionLoadingOverlay visible />
       </main>
     );
   }
@@ -648,65 +651,20 @@ export default function ProfilePage() {
 
       <div className={styles.container}>
         {/* User Card */}
-        <Card variant="default" padding="md" className={styles.userCard}>
-          <div className={styles.avatar}>
-            {user?.avatar_url ? (
-              <Image
-                unoptimized
-                src={user.avatar_url}
-                alt={user?.name ? `${user.name} avatar` : "User avatar"}
-                width={48}
-                height={48}
-                className={styles.avatarImage}
-              />
-            ) : (
-              <span className={styles.avatarText}>
-                {(user?.name || user?.email || user?.phone || "U")[0].toUpperCase()}
-              </span>
-            )}
-          </div>
-
-          <div className={styles.userInfo}>
-            <div className={styles.userHeaderRow}>
-              <h2 className={styles.userName}>
-                {user?.name || "CoreControl User"}
-              </h2>
-              {isPro ? (
-                <span className={styles.proCrownBadge}>PRO</span>
-              ) : null}
-            </div>
-            <p className={styles.userPhone}>
-              {user?.email || user?.phone || "Account Active"}
-            </p>
-
-            {!isPro ? (
-              <div className={styles.subStatusRow}>
-                <span
-                  className={`${styles.subBadge} ${
-                    isTrialActive
-                      ? styles.subBadgeTrial
-                      : styles.subBadgeExpired
-                  }`}
-                >
-                  {isTrialActive ? shortTrialBadgeText : "Trial Expired"}
-                </span>
-
-                <button
-                  type="button"
-                  className={styles.upgradeBtnTrigger}
-                  onClick={() =>
-                    openPaywall(
-                      "Download the FitScan app on Google Play for a more personalized experience."
-                    )
-                  }
-                >
-                  <span>Get App</span>
-                  <ChevronRightIcon size={12} color="#FFFFFF" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </Card>
+        <MotionProfileUserCard
+          name={user?.name || "CoreControl User"}
+          contact={user?.email || user?.phone || "Account Active"}
+          avatarUrl={user?.avatar_url}
+          isPro={isPro}
+          isTrialActive={isTrialActive}
+          trialLabel={shortTrialBadgeText}
+          onPressUpgrade={() =>
+            openPaywall(
+              "Download the FitScan app on Google Play for a more personalized experience."
+            )
+          }
+          frame={motionFrame}
+        />
 
         {/* Compact Subscription & Billing Trigger Card */}
         <button
@@ -998,57 +956,47 @@ export default function ProfilePage() {
           <h3 className={styles.sectionTitle}>
             Personal Metrics &amp; Preferences
           </h3>
-          <div className={styles.metricsGrid}>
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Goal Type</span>
-              <span className={styles.metricValue}>
-                {(userSettings?.goal_type || "fat_loss")
+          <MotionProfileMetricsGrid
+            frame={motionFrame}
+            metrics={[
+              {
+                label: "Goal Type",
+                value: (userSettings?.goal_type || "fat_loss")
                   .replace(/_/g, " ")
-                  .toUpperCase()}
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Diet Type</span>
-              <span className={styles.metricValue}>
-                {(userSettings?.diet_type || "veg")
+                  .toUpperCase(),
+              },
+              {
+                label: "Diet Type",
+                value: (userSettings?.diet_type || "veg")
                   .replace(/_/g, " ")
-                  .toUpperCase()}
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Budget Tier</span>
-              <span className={styles.metricValue}>
-                {(userSettings?.budget_tier || "moderate")
+                  .toUpperCase(),
+              },
+              {
+                label: "Budget Tier",
+                value: (userSettings?.budget_tier || "moderate")
                   .replace(/_/g, " ")
-                  .toUpperCase()}
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Current Weight</span>
-              <span className={styles.metricValue}>{currentWeightVal}</span>
-            </Card>
-
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Height</span>
-              <span className={styles.metricValue}>
-                {userSettings?.height_cm
+                  .toUpperCase(),
+              },
+              {
+                label: "Current Weight",
+                value: currentWeightVal,
+                tabular: true,
+              },
+              {
+                label: "Height",
+                value: userSettings?.height_cm
                   ? `${userSettings.height_cm} cm`
-                  : "Not Set"}
-              </span>
-            </Card>
-
-            <Card variant="elevated" padding="sm" className={styles.metricCard}>
-              <span className={styles.metricLabel}>Activity</span>
-              <span className={styles.metricValue}>
-                {(userSettings?.activity_level || "moderate")
+                  : "Not Set",
+                tabular: true,
+              },
+              {
+                label: "Activity",
+                value: (userSettings?.activity_level || "moderate")
                   .replace(/_/g, " ")
-                  .toUpperCase()}
-              </span>
-            </Card>
-          </div>
+                  .toUpperCase(),
+              },
+            ]}
+          />
         </section>
 
         {/* Quick Calorie Goal Target */}

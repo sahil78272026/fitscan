@@ -1,0 +1,50 @@
+/* outer 12 - pad 2 = inner 10 */
+.outerHalo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 2px;
+  border: 1px solid rgba(46, 107, 52, 0.22);
+}
+
+.badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary, #2E6B34);
+  padding: 3px 8px;
+  /* outer 12 - pad 2 = inner 10 */
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.badgeCompact {
+  padding: 2px 7px;
+}
+
+.sheenBand {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  left: 0;
+  width: 12px;
+  background: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+.text {
+  position: relative;
+  z-index: 1;
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  line-height: 1.2;
+}
+
+.textCompact {
+  font-size: 10px;
+  letter-spacing: 0.6px;
+}

@@ -14,13 +14,11 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useSubscription } from "@/hooks/useSubscription";
-import { Card, Button, Badge } from "@/components/ui";
+import { Button, Badge } from "@/components/ui";
 import {
   DumbbellIcon,
   FlameIcon,
   AlertTriangleIcon,
-  ZapIcon,
-  SearchIcon,
   PlateUtensilsIcon,
   CloseIcon,
   CheckCircleIcon,
@@ -28,7 +26,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@/components/ui/Icons";
-import CalorieRing, { getCalorieTargetStatus } from "@/components/CalorieRing";
 import DynamicGreetingHeader from "@/components/DynamicGreetingHeader";
 import ContextualMilestoneCard from "@/components/ContextualMilestoneCard";
 import MorningBriefingCard from "@/components/MorningBriefingCard";
@@ -38,6 +35,17 @@ import MealCard from "@/components/MealCard";
 import MealDetailModal from "@/components/MealDetailModal";
 import OnboardingWizard from "@/components/OnboardingWizard";
 import MealPlanSelector from "@/components/MealPlanSelector";
+import MotionProBadge from "@/components/MotionProBadge";
+import { MotionLoadingOverlay } from "@/components/MotionLoader";
+import {
+  useHomeMotionScene,
+  MotionStreakBanner,
+  MotionCalorieHeroCard,
+  MotionQuickLogCard,
+  MotionFloatingLogButton,
+} from "@/components/MotionHomeElements";
+import RecedeExit, { EXIT_DURATION } from "@/motion/RecedeExit";
+import { getPlannedMealStatus } from "@/lib/plannedMealStatus";
 import { applyUpdatedMealToSummary } from "@/lib/formatPortion";
 import { estimateMealCost } from "@/lib/mealCostEstimator";
 import {
@@ -158,6 +166,9 @@ function HomePageContent() {
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
   const [suggestedPlans, setSuggestedPlans] = useState(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isQuickInputFocused, setIsQuickInputFocused] = useState(false);
+  const [deletingMealIds, setDeletingMealIds] = useState([]);
+  const motionFrame = useHomeMotionScene(1.4);
 
   const quickLogInputRef = useRef(null);
   const previewDialogRef = useRef(null);
@@ -615,8 +626,12 @@ function HomePageContent() {
     if (!requireAccess("Upgrade to CoreControl Pro to modify or delete logged meals.")) {
       return;
     }
+    setDeletingMealIds((prev) => (prev.includes(mealId) ? prev : [...prev, mealId]));
     try {
-      await deleteMeal(mealId);
+      await Promise.all([
+        deleteMeal(mealId),
+        new Promise((resolve) => setTimeout(resolve, EXIT_DURATION * 1000)),
+      ]);
       await loadData(selectedDateStr);
       showToast("Meal removed from diary.");
     } catch (err) {
@@ -629,6 +644,8 @@ function HomePageContent() {
         return;
       }
       showToast("Failed to delete meal", "error");
+    } finally {
+      setDeletingMealIds((prev) => prev.filter((id) => id !== mealId));
     }
   };
 
@@ -678,10 +695,6 @@ function HomePageContent() {
 
   const consumedCals = summary?.total_calories || 0;
   const goalCals = summary?.calorie_goal || 2000;
-  const calorieTarget = getCalorieTargetStatus(consumedCals, goalCals);
-  const isSurplus = calorieTarget.status === "exceeded";
-  const surplusCals = calorieTarget.surplus;
-  const calPercent = calorieTarget.percent;
 
   const dateLabel = useMemo(() => {
     if (!selectedDateStr) return "Today";
@@ -724,7 +737,7 @@ function HomePageContent() {
           <div className={styles.logoRow}>
             <DumbbellIcon size={21} color="var(--color-primary)" />
             <span className={styles.logoText}>CoreControl</span>
-            {isPro ? <span className={styles.proHeaderBadge}>PRO</span> : null}
+            {isPro ? <MotionProBadge compact /> : null}
           </div>
 
           <div
@@ -803,191 +816,28 @@ function HomePageContent() {
         />
 
         {/* Compact Streak Banner */}
-        <Link
-          href="/streak"
-          className={styles.streakBanner}
-          aria-label={`Streak banner: ${adherenceStats?.current_streak ?? 0} day streak, ${Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly adherence.`}
-        >
-          <span className={styles.streakBannerLeft}>
-            <FlameIcon size={16} color="var(--color-primary)" />
-            <span className={styles.streakBannerText}>
-              <strong className={styles.boldText}>
-                {adherenceStats?.current_streak ?? 0}
-              </strong>{" "}
-              day streak
-            </span>
-          </span>
-          <span className={styles.streakDot}>•</span>
-          <span className={styles.streakBannerSub}>
-            {Math.round(adherenceStats?.weekly_adherence_score ?? 0)}% weekly
-          </span>
-          <ChevronRightIcon size={16} color="var(--color-primary)" />
-        </Link>
+        <MotionStreakBanner
+          streakDays={adherenceStats?.current_streak ?? 0}
+          weeklyAdherence={adherenceStats?.weekly_adherence_score ?? 0}
+          frame={motionFrame}
+          onPress={() => router.push("/streak")}
+        />
 
         {/* Daily Calorie Budget Card */}
-        <section className={styles.card} aria-label="Daily Calorie Budget">
-          <div className={styles.nutritionBudgetHeader}>
-            <div>
-              <h2 className={styles.cardTitle}>Daily Calorie Budget</h2>
-              <p className={styles.nutritionBudgetSub}>
-                {isSurplus
-                  ? `Over budget by ${surplusCals.toLocaleString()} kcal`
-                  : `Target: ${goalCals.toLocaleString()} kcal • ${calPercent}% consumed`}
-              </p>
-            </div>
-            <Badge
-              variant={calorieTarget.badgeVariant}
-              label={calorieTarget.badgeLabel}
-              size="sm"
-            />
-          </div>
-
-          <CalorieRing
-            consumed={consumedCals}
-            goal={goalCals}
-            size={156}
-            href={activityHref}
-            accessibilityLabel={`Calorie progress: ${consumedCals} of ${goalCals} kcal eaten. Tap to view activity details.`}
-          />
-
-          {/* 3-Col Macro Summary */}
-          <div className={styles.fitStatsRow}>
-            <div className={styles.fitStatItem}>
-              <span className={styles.fitStatVal} style={{ color: "var(--color-protein)" }}>
-                {summary?.total_protein || 0}g
-              </span>
-              <span className={styles.fitStatLbl}>
-                Protein ({summary?.protein_goal || 150}g)
-              </span>
-            </div>
-            <div className={styles.fitStatDivider} />
-            <div className={styles.fitStatItem}>
-              <span className={styles.fitStatVal} style={{ color: "var(--color-carbs)" }}>
-                {summary?.total_carbs || 0}g
-              </span>
-              <span className={styles.fitStatLbl}>
-                Carbs ({summary?.carbs_goal || 200}g)
-              </span>
-            </div>
-            <div className={styles.fitStatDivider} />
-            <div className={styles.fitStatItem}>
-              <span
-                className={styles.fitStatVal}
-                style={{ color: "var(--color-fat-text)" }}
-              >
-                {summary?.total_fat || 0}g
-              </span>
-              <span className={styles.fitStatLbl}>
-                Fat ({summary?.fat_goal || 65}g)
-              </span>
-            </div>
-          </div>
-
-          {/* 3 Mini 4px Macro Distribution Tracks */}
-          <div className={styles.miniMacroTracksContainer}>
-            <div className={styles.miniMacroTrackItem}>
-              <div className={styles.miniMacroTrackHeader}>
-                <span
-                  className={styles.miniMacroTrackName}
-                  style={{ color: "var(--color-protein)" }}
-                >
-                  Protein
-                </span>
-                <span className={styles.miniMacroTrackPct}>
-                  {Math.round(
-                    ((summary?.total_protein || 0) / (summary?.protein_goal || 150)) * 100
-                  )}
-                  %
-                </span>
-              </div>
-              <div className={styles.miniMacroTrackBg}>
-                <div
-                  className={styles.miniMacroTrackFill}
-                  style={{
-                    width: `${Math.min(
-                      ((summary?.total_protein || 0) / (summary?.protein_goal || 150)) *
-                        100,
-                      100
-                    )}%`,
-                    backgroundColor: "var(--color-protein)",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className={styles.miniMacroTrackItem}>
-              <div className={styles.miniMacroTrackHeader}>
-                <span
-                  className={styles.miniMacroTrackName}
-                  style={{ color: "var(--color-carbs)" }}
-                >
-                  Carbs
-                </span>
-                <span className={styles.miniMacroTrackPct}>
-                  {Math.round(
-                    ((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100
-                  )}
-                  %
-                </span>
-              </div>
-              <div className={styles.miniMacroTrackBg}>
-                <div
-                  className={styles.miniMacroTrackFill}
-                  style={{
-                    width: `${Math.min(
-                      ((summary?.total_carbs || 0) / (summary?.carbs_goal || 200)) * 100,
-                      100
-                    )}%`,
-                    backgroundColor: "var(--color-carbs)",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className={styles.miniMacroTrackItem}>
-              <div className={styles.miniMacroTrackHeader}>
-                <span
-                  className={styles.miniMacroTrackName}
-                  style={{ color: "var(--color-fat-text)" }}
-                >
-                  Fat
-                </span>
-                <span className={styles.miniMacroTrackPct}>
-                  {Math.round(
-                    ((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100
-                  )}
-                  %
-                </span>
-              </div>
-              <div className={styles.miniMacroTrackBg}>
-                <div
-                  className={styles.miniMacroTrackFill}
-                  style={{
-                    width: `${Math.min(
-                      ((summary?.total_fat || 0) / (summary?.fat_goal || 65)) * 100,
-                      100
-                    )}%`,
-                    backgroundColor: "var(--color-fat)",
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <Link
-            href={activityHref}
-            className={styles.nutritionCardFooter}
-            aria-label="View full nutrition activity breakdown"
-          >
-            <span className={styles.fitFooterLeft}>
-              <span className={styles.fitStatusDot} />
-              <span className={styles.fitFooterHint}>
-                {summary?.meal_count || 0} meals logged {isToday ? "today" : `on ${dateLabel}`} • Tap for detailed analytics
-              </span>
-            </span>
-            <ChevronRightIcon size={15} color="var(--color-primary)" />
-          </Link>
-        </section>
+        <MotionCalorieHeroCard
+          consumedCals={consumedCals}
+          goalCals={goalCals}
+          protein={summary?.total_protein || 0}
+          proteinGoal={summary?.protein_goal || 150}
+          carbs={summary?.total_carbs || 0}
+          carbsGoal={summary?.carbs_goal || 200}
+          fat={summary?.total_fat || 0}
+          fatGoal={summary?.fat_goal || 65}
+          mealCount={summary?.meal_count || 0}
+          frame={motionFrame}
+          onPressRing={() => router.push(activityHref)}
+          onPressFooter={() => router.push(activityHref)}
+        />
 
         {/* Today's Planned Meals Horizontal Carousel */}
         {isToday && activePlan?.meals?.length > 0 ? (
@@ -1064,7 +914,8 @@ function HomePageContent() {
 
               {activePlan.meals.map((m, idx) => {
                 const typeLower = (m.meal_type || "lunch").toLowerCase();
-                const logged = isPlannedMealLogged(m);
+                const mealStatus = getPlannedMealStatus(m, summaryMeals);
+                const logged = mealStatus.status !== "unlogged";
                 const isCurrentSlot = nextUpIndex === idx;
                 const isLoggingThis = loggingPlannedMeal === typeLower;
                 const costInfo = estimateMealCost(m, activePlan, userSettings);
@@ -1116,8 +967,8 @@ function HomePageContent() {
                     >
                       {logged ? (
                         <Badge
-                          variant="success"
-                          label="Logged to Diary"
+                          variant={mealStatus.status === "substituted" ? "warning" : "success"}
+                          label={mealStatus.status === "substituted" ? "Substituted" : "Logged to Diary"}
                           size="md"
                           className={styles.loggedFullBadge}
                         />
@@ -1170,143 +1021,76 @@ function HomePageContent() {
 
         {/* Quick Log Meal Card */}
         {isToday ? (
-          <Card variant="default" padding="lg" className={styles.quickLogCard}>
-          <form onSubmit={handleLogMeal}>
-            <div className={styles.quickLogHeaderRow}>
-              <div className={styles.quickLogHeaderLeft}>
-                <div className={styles.quickLogTitleRow}>
-                  <ZapIcon size={18} color="var(--color-primary)" />
-                  <h2 className={styles.quickLogTitle}>Quick Log Meal</h2>
-                </div>
-                <p className={styles.quickLogSubTitle}>
-                  Type food or snap a photo for instant macro breakdown
-                </p>
-              </div>
-              <Badge variant="primary" label={mealType.toUpperCase()} size="sm" />
-            </div>
-
-            <div className={styles.quickLogInputWrapper}>
-              <SearchIcon size={16} color="var(--color-text-secondary)" />
-              <input
-                ref={quickLogInputRef}
-                id="meal-input"
-                type="text"
-                className={styles.quickLogTextInput}
-                placeholder="e.g. 2 eggs, 1 toast with butter"
-                value={rawInput}
-                onChange={(e) => setRawInput(e.target.value)}
-                disabled={submitting}
-                maxLength={500}
-              />
-              {rawInput.length > 0 ? (
-                <button
-                  type="button"
-                  className={styles.quickLogClearBtn}
-                  onClick={() => setRawInput("")}
-                  aria-label="Clear meal description"
-                >
-                  <CloseIcon size={12} color="var(--color-text-secondary)" />
-                </button>
-              ) : null}
-            </div>
-
-            <div className={styles.quickLogTypeRow}>
-              {["breakfast", "lunch", "snack", "dinner"].map((t) => {
-                const isSelected = mealType === t;
-                const label = t.charAt(0).toUpperCase() + t.slice(1);
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`${styles.quickLogTypePill} ${
-                      isSelected ? styles.quickLogTypePillActive : ""
-                    }`}
-                    onClick={() => setSelectedMealType(t)}
-                    aria-pressed={isSelected}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <RecentMealsChips
-              recentItems={summary?.recent_items}
-              currentMealType={mealType}
-              onSelectSuggestion={(itemName) => {
-                setRawInput((prev) => {
-                  const trimmed = prev.trim();
-                  if (!trimmed) return itemName;
-                  return `${trimmed}, ${itemName}`;
-                });
-              }}
-              onQuickLog={async (item) => {
-                if (
-                  !requireAccess("Upgrade to CoreControl Pro to quick-log meals.")
-                ) {
-                  return;
-                }
-                if (!ensureGoalsConfigured()) return;
-                const itemMealType = (item.meal_type || mealType).toLowerCase();
-                try {
-                  setSubmitting(true);
-                  const dateStr = selectedDateStr || formatLocalDateKey(new Date());
-                  const created = await logMeal(item.name, itemMealType, dateStr);
-                  triggerConfettiReward();
-                  await loadData(dateStr);
-                  showToast({
-                    type: "success",
-                    title: "Meal Logged",
-                    message: `${item.name} added to today's diary.`,
-                    badge: itemMealType,
-                    calories: created?.total_calories ?? item.calories ?? null,
-                    macros: created
-                      ? {
-                          protein: created.total_protein ?? item.protein ?? 0,
-                          carbs: created.total_carbs ?? item.carbs ?? 0,
-                          fat: created.total_fat ?? item.fat ?? 0,
-                        }
-                      : null,
+          <MotionQuickLogCard
+            mealType={mealType}
+            onSelectMealType={setSelectedMealType}
+            rawInput={rawInput}
+            onChangeRawInput={setRawInput}
+            isInputFocused={isQuickInputFocused}
+            onFocusInput={() => setIsQuickInputFocused(true)}
+            onBlurInput={() => setIsQuickInputFocused(false)}
+            submitting={submitting}
+            onSubmitMeal={handleLogMeal}
+            onScanPhoto={handleScanPhotoNav}
+            frame={motionFrame}
+            inputRef={quickLogInputRef}
+            recentChips={
+              <RecentMealsChips
+                recentItems={summary?.recent_items}
+                currentMealType={mealType}
+                onSelectSuggestion={(itemName) => {
+                  setRawInput((prev) => {
+                    const trimmed = prev.trim();
+                    if (!trimmed) return itemName;
+                    return `${trimmed}, ${itemName}`;
                   });
-                } catch (err) {
+                }}
+                onQuickLog={async (item) => {
                   if (
-                    handleApiError(
-                      err,
-                      "Your 7-day free trial has ended. Upgrade to log meals."
-                    )
+                    !requireAccess("Upgrade to CoreControl Pro to quick-log meals.")
                   ) {
                     return;
                   }
-                  showToast(err?.message || "Failed to log meal.", "error");
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
-              disabled={submitting}
-            />
-
-            <div className={styles.quickLogActionRow}>
-              <Button
-                type="submit"
-                title="Log Meal"
-                loading={submitting}
-                variant="primary"
-                size="md"
-                className={styles.quickLogBtnFlex}
+                  if (!ensureGoalsConfigured()) return;
+                  const itemMealType = (item.meal_type || mealType).toLowerCase();
+                  try {
+                    setSubmitting(true);
+                    const dateStr = selectedDateStr || formatLocalDateKey(new Date());
+                    const created = await logMeal(item.name, itemMealType, dateStr);
+                    triggerConfettiReward();
+                    await loadData(dateStr);
+                    showToast({
+                      type: "success",
+                      title: "Meal Logged",
+                      message: `${item.name} added to today's diary.`,
+                      badge: itemMealType,
+                      calories: created?.total_calories ?? item.calories ?? null,
+                      macros: created
+                        ? {
+                            protein: created.total_protein ?? item.protein ?? 0,
+                            carbs: created.total_carbs ?? item.carbs ?? 0,
+                            fat: created.total_fat ?? item.fat ?? 0,
+                          }
+                        : null,
+                    });
+                  } catch (err) {
+                    if (
+                      handleApiError(
+                        err,
+                        "Your 7-day free trial has ended. Upgrade to log meals."
+                      )
+                    ) {
+                      return;
+                    }
+                    showToast(err?.message || "Failed to log meal.", "error");
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
                 disabled={submitting}
               />
-              <Button
-                type="button"
-                title="Scan Photo"
-                onClick={handleScanPhotoNav}
-                variant="secondary"
-                size="md"
-                className={styles.quickLogBtnFlex}
-                disabled={submitting}
-              />
-            </div>
-          </form>
-        </Card>
+            }
+          />
         ) : null}
 
         {/* Logged Meals List */}
@@ -1331,14 +1115,15 @@ function HomePageContent() {
             </div>
           ) : (
             summary.meals.map((m) => (
-              <MealCard
-                key={m.id}
-                meal={m}
-                isToday={isToday}
-                onDelete={handleDeleteMeal}
-                onPreviewImage={setPreviewImage}
-                onUpdateItemPortion={handleUpdateItemPortion}
-              />
+              <RecedeExit key={m.id} exiting={deletingMealIds.includes(m.id)}>
+                <MealCard
+                  meal={m}
+                  isToday={isToday}
+                  onDelete={handleDeleteMeal}
+                  onPreviewImage={setPreviewImage}
+                  onUpdateItemPortion={handleUpdateItemPortion}
+                />
+              </RecedeExit>
             ))
           )}
         </section>
@@ -1366,6 +1151,16 @@ function HomePageContent() {
           </span>
         </a>
       </div>
+
+      {/* Floating Quick Log Button */}
+      {isToday ? (
+        <MotionFloatingLogButton
+          frame={motionFrame}
+          onPress={() => handleTriggerMealLog()}
+        />
+      ) : null}
+
+      <MotionLoadingOverlay visible={loading && !summary} />
 
       {/* Meal Image Full Preview <dialog> */}
       <dialog

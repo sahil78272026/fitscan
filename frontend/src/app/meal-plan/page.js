@@ -17,7 +17,6 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { ScreenHeader, Card, Button, Badge } from "@/components/ui";
 import {
   AlertTriangleIcon,
-  CheckIcon,
   ChevronRightIcon,
   CloseIcon,
   PlateUtensilsIcon,
@@ -26,6 +25,13 @@ import {
 import MealDetailModal from "@/components/MealDetailModal";
 import MealPlanSelector from "@/components/MealPlanSelector";
 import ConfirmPlanChangeModal from "@/components/ConfirmPlanChangeModal";
+import { MotionLoadingOverlay } from "@/components/MotionLoader";
+import {
+  useMealsMotionScene,
+  MotionMasterPlanCard,
+  MotionPlannedMealItem,
+} from "@/components/MotionMealsElements";
+import { getPlannedMealStatus } from "@/lib/plannedMealStatus";
 import {
   getDailySummary,
   getSettings,
@@ -69,21 +75,6 @@ function parseSelectedPlan(rawSelectedPlan) {
   return null;
 }
 
-function buildMealSummary(meal) {
-  if (!meal) return "";
-  if (meal.description && String(meal.description).trim()) {
-    return String(meal.description).trim();
-  }
-  if (Array.isArray(meal.ingredients) && meal.ingredients.length > 0) {
-    return meal.ingredients
-      .slice(0, 3)
-      .map((ing) => String(ing).split("(")[0].trim())
-      .filter(Boolean)
-      .join(" · ");
-  }
-  return "";
-}
-
 export default function MealPlanPage() {
   const router = useRouter();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -111,6 +102,7 @@ export default function MealPlanPage() {
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
+  const motionFrame = useMealsMotionScene(1.35);
 
   const swapDialogRef = useRef(null);
   const swapTitleId = useId();
@@ -496,12 +488,6 @@ export default function MealPlanPage() {
   const planCarbs = selectedPlan?.carbs_g || userSettings?.carbs_goal || 200;
   const planFat = selectedPlan?.fat_g || userSettings?.fat_goal || 65;
 
-  const totalMacroCals =
-    planProtein * 4 + planCarbs * 4 + planFat * 9 || 1;
-  const planProteinPct = Math.round(((planProtein * 4) / totalMacroCals) * 100);
-  const planCarbsPct = Math.round(((planCarbs * 4) / totalMacroCals) * 100);
-  const planFatPct = Math.max(0, 100 - planProteinPct - planCarbsPct);
-
   const mealsList = Array.isArray(selectedPlan?.meals) ? selectedPlan.meals : [];
 
   return (
@@ -579,132 +565,24 @@ export default function MealPlanPage() {
         ) : (
           <>
             {/* Master Meal Plan Overview Card */}
-            <section className={styles.masterPlanCard} aria-label="Active Meal Plan Overview">
-              <div className={styles.masterHeaderBanner}>
-                <span className={styles.masterHeaderBadge}>
-                  <span className={styles.masterHeaderBadgeText}>DAILY PLAN</span>
-                </span>
-                <span className={styles.masterStatusPill}>
-                  <span className={styles.activeDot} aria-hidden="true" />
-                  <span className={styles.masterStatusText}>Active</span>
-                </span>
-              </div>
-
-              <h2 className={styles.masterPlanTitle}>
-                {selectedPlan.title || selectedPlan.plan_name || "Personalized AI Meal Plan"}
-              </h2>
-              {selectedPlan.tagline ? (
-                <p className={styles.masterPlanTagline}>{selectedPlan.tagline}</p>
-              ) : null}
-
-              <div className={styles.masterBadgesRow}>
-                <Badge
-                  variant="neutral"
-                  label={(userSettings?.goal_type || "fat_loss")
-                    .replace(/_/g, " ")
-                    .toUpperCase()}
-                  size="sm"
-                />
-                <Badge
-                  variant="neutral"
-                  label={(userSettings?.diet_type || "veg")
-                    .replace(/_/g, " ")
-                    .toUpperCase()}
-                  size="sm"
-                />
-                {selectedPlan.estimated_cost ? (
-                  <Badge
-                    variant="neutral"
-                    label={selectedPlan.estimated_cost}
-                    size="sm"
-                  />
-                ) : null}
-                {userSettings?.can_change_plan === false && !isPro ? (
-                  <Badge
-                    variant="warning"
-                    label={`Change in ${userSettings.hours_until_next_plan_change || 1}h`}
-                    size="sm"
-                  />
-                ) : null}
-              </div>
-
-              {/* 4px 3-Segment Macro Ratio Track */}
-              <div className={styles.masterMacroTrack} aria-hidden="true">
-                <div
-                  className={styles.masterBarSeg}
-                  style={{
-                    width: `${planProteinPct}%`,
-                    backgroundColor: "var(--color-protein)",
-                  }}
-                />
-                <div
-                  className={styles.masterBarSeg}
-                  style={{
-                    width: `${planCarbsPct}%`,
-                    backgroundColor: "var(--color-carbs)",
-                  }}
-                />
-                <div
-                  className={styles.masterBarSeg}
-                  style={{
-                    width: `${planFatPct}%`,
-                    backgroundColor: "var(--color-fat)",
-                  }}
-                />
-              </div>
-
-              {/* 4-Column Macro Stats Grid */}
-              <div className={styles.masterMacroStatsGrid}>
-                <div className={styles.masterStatItem}>
-                  <span className={styles.masterStatVal}>{planCalories}</span>
-                  <span className={styles.masterStatLabel}>Calories</span>
-                </div>
-                <div className={styles.masterStatItem}>
-                  <span
-                    className={styles.masterStatVal}
-                    style={{ color: "var(--color-protein)" }}
-                  >
-                    {planProtein}g
-                  </span>
-                  <span className={styles.masterStatLabel}>Protein</span>
-                </div>
-                <div className={styles.masterStatItem}>
-                  <span
-                    className={styles.masterStatVal}
-                    style={{ color: "var(--color-carbs)" }}
-                  >
-                    {planCarbs}g
-                  </span>
-                  <span className={styles.masterStatLabel}>Carbs</span>
-                </div>
-                <div className={styles.masterStatItem}>
-                  <span
-                    className={styles.masterStatVal}
-                    style={{ color: "var(--color-fat-text)" }}
-                  >
-                    {planFat}g
-                  </span>
-                  <span className={styles.masterStatLabel}>Fat</span>
-                </div>
-              </div>
-
-              <div className={styles.masterActionsRow}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  title="Switch Plan"
-                  onClick={handleOpenPlanSelector}
-                  className={styles.masterActionBtn}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="Browse Plans"
-                  onClick={handleOpenPlanSelector}
-                  className={styles.masterActionBtn}
-                />
-              </div>
-            </section>
+            <MotionMasterPlanCard
+              title={selectedPlan.title || selectedPlan.plan_name || "Personalized AI Meal Plan"}
+              goalType={userSettings?.goal_type || "fat_loss"}
+              dietType={userSettings?.diet_type || "veg"}
+              estimatedCost={selectedPlan.estimated_cost}
+              hoursUntilNextChange={
+                userSettings?.can_change_plan === false && !isPro
+                  ? userSettings.hours_until_next_plan_change || 1
+                  : null
+              }
+              calories={planCalories}
+              protein={planProtein}
+              carbs={planCarbs}
+              fat={planFat}
+              frame={motionFrame}
+              onSwitchPlan={handleOpenPlanSelector}
+              onBrowsePlans={handleOpenPlanSelector}
+            />
 
             {/* Daily Schedule Section Header */}
             <div className={styles.sectionHeaderRow}>
@@ -727,125 +605,39 @@ export default function MealPlanPage() {
                 {mealsList.map((m, idx) => {
                   const typeLower = (m.meal_type || "lunch").toLowerCase();
                   const costInfo = estimateMealCost(m, selectedPlan, userSettings);
-                  const logged = isMealLoggedToday(m);
+                  const mealStatusInfo = getPlannedMealStatus(m, todayMeals);
                   const isLoggingThis = loggingMealType === typeLower;
-                  const foodSummary = buildMealSummary(m);
 
                   return (
-                    <article
+                    <MotionPlannedMealItem
                       key={`${m.meal_type || "meal"}-${idx}`}
-                      className={styles.conciseMealCard}
-                    >
-                      {/* Top Meta Row */}
-                      <div className={styles.conciseTopRow}>
-                        <span className={styles.mealSlotPill}>
-                          <span className={styles.mealSlotPillText}>
-                            {m.meal_type || "Meal"}
-                          </span>
-                        </span>
-
-                        <div className={styles.conciseRightPills}>
-                          {logged ? (
-                            <span className={styles.loggedPill}>
-                              <CheckIcon size={12} color="var(--color-success)" />
-                              <span>Logged</span>
-                            </span>
-                          ) : null}
-                          <span className={styles.conciseCalText}>
-                            {m.calories} kcal
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Clickable Body Opening Recipe Modal */}
-                      <button
-                        type="button"
-                        className={styles.cardMainButton}
-                        onClick={() => setActiveMeal(m)}
-                        aria-label={`${m.meal_type}: ${m.dish_name}, ${m.calories} calories. Open full recipe.`}
-                      >
-                        <div className={styles.conciseTitleRow}>
-                          <h3 className={styles.conciseDishTitle}>{m.dish_name}</h3>
-                          {costInfo?.formatted ? (
-                            <span className={styles.conciseCostBadge}>
-                              {costInfo.formatted}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {foodSummary ? (
-                          <p className={styles.conciseSummaryText}>{foodSummary}</p>
-                        ) : null}
-                      </button>
-
-                      {/* Glanceable Macro Row & Recipe Button */}
-                      <div className={styles.glanceableMacroRow}>
-                        <div className={styles.glanceableMacroText}>
-                          <span className={styles.macroProtein}>{m.protein}g P</span>
-                          <span className={styles.macroSep}>·</span>
-                          <span className={styles.macroCarbs}>{m.carbs}g C</span>
-                          <span className={styles.macroSep}>·</span>
-                          <span className={styles.macroFat}>{m.fat}g F</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          className={styles.recipeOpenBtn}
-                          onClick={() => setActiveMeal(m)}
-                          aria-label={`View recipe for ${m.dish_name}`}
-                        >
-                          <span>Recipe</span>
-                          <ChevronRightIcon size={14} color="var(--color-primary)" />
-                        </button>
-                      </div>
-
-                      {/* Compact Action Footer: Swap Slot & 1-Tap Log Meal */}
-                      <div className={styles.conciseActionRow}>
-                        <button
-                          type="button"
-                          className={styles.swapAffordanceBtn}
-                          disabled={isSwapping || mealsList.length <= 1}
-                          onClick={() => {
-                            if (
-                              !requireAccess(
-                                "Upgrade to CoreControl Pro to customize and swap meal slots."
-                              )
-                            ) {
-                              return;
-                            }
-                            setSwapSourceIndex(idx);
-                          }}
-                          aria-label={`Swap slot for ${m.dish_name}`}
-                        >
-                          <SwapIcon size={13} color="var(--color-text-secondary)" />
-                          <span>Swap Slot</span>
-                        </button>
-
-                        {logged ? (
-                          <span className={styles.actionLoggedBox}>
-                            <CheckIcon size={13} color="var(--color-success)" />
-                            <span>Completed</span>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.quickMarkEatenBtn}
-                            onClick={() => handleLogMeal(m)}
-                            disabled={isLoggingThis}
-                            aria-label={`Log ${m.dish_name} to today's diary`}
-                          >
-                            {isLoggingThis ? (
-                              <span
-                                className={styles.btnMiniSpinner}
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <span>Log Meal</span>
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    </article>
+                      index={idx}
+                      mealType={m.meal_type || "Meal"}
+                      dishName={m.dish_name}
+                      calories={m.calories}
+                      protein={m.protein}
+                      carbs={m.carbs}
+                      fat={m.fat}
+                      costFormatted={costInfo?.formatted}
+                      logged={mealStatusInfo.status !== "unlogged"}
+                      mealStatus={mealStatusInfo.status}
+                      substitutionSummary={mealStatusInfo.summaryLabel}
+                      loading={isLoggingThis}
+                      swapDisabled={isSwapping || mealsList.length <= 1}
+                      frame={motionFrame}
+                      onPressCard={() => setActiveMeal(m)}
+                      onPressSwap={() => {
+                        if (
+                          !requireAccess(
+                            "Upgrade to CoreControl Pro to customize and swap meal slots."
+                          )
+                        ) {
+                          return;
+                        }
+                        setSwapSourceIndex(idx);
+                      }}
+                      onPressLog={() => handleLogMeal(m)}
+                    />
                   );
                 })}
               </div>
@@ -900,6 +692,8 @@ export default function MealPlanPage() {
         onConfirm={handleConfirmPlanChange}
         currentPlan={selectedPlan}
       />
+
+      <MotionLoadingOverlay visible={loading && !selectedPlan} />
 
       {/* AI Meal Plan Selector Modal */}
       {planSelectorOpen ? (

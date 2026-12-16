@@ -16,6 +16,7 @@ export function Button({
   icon = null,
   iconPosition = "left",
   type = "button",
+  tabularNums = false,
   className = "",
   ...props
 }) {
@@ -29,6 +30,7 @@ export function Button({
     styles[`btnVariant_${variant}`] || styles.btnVariant_primary,
     pill ? styles.btnPill : "",
     fullWidth ? styles.btnFullWidth : "",
+    tabularNums ? styles.tabularNums : "",
     className,
   ]
     .filter(Boolean)

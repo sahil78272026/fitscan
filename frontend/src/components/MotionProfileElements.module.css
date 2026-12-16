@@ -1,0 +1,156 @@
+/* Profile Motion Elements — outer 24 - pad 12 = inner 12 */
+.userCard {
+  display: flex;
+  align-items: center;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  gap: 12px;
+}
+
+.avatarRing {
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatarImage {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+
+.avatarText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.userInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.userHeaderRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.userName {
+  font-family: var(--font-display);
+  color: var(--color-text-primary, #1A241A);
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userContact {
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 2px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subStatusRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.trialPill {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 10px;
+}
+
+.trialPillText {
+  color: var(--color-text-secondary, #667766);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.upgradeBtn {
+  background: var(--color-primary, #2E6B34);
+  border: none;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.upgradeBtn:hover {
+  background: var(--color-primary-hover, #24582A);
+}
+
+.upgradeBtnText {
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.metricsCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metricTile {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.metricLabel {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.metricValue {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

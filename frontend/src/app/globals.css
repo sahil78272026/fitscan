@@ -1,112 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&display=swap');
-
-:root {
-  /* Warm Botanical Linen Palette — 100% Parity with mobile/src/theme/colors.js */
-  --color-primary: #2E6B34;
-  --color-primary-hover: #24582A;
-  --color-primary-dark: #17361A;
-  --color-primary-light: #EDF4E8;
-  --color-primary-glow: rgba(46, 107, 52, 0.16);
-  --color-primary-subtle: rgba(46, 107, 52, 0.08);
-  --color-primary-border: rgba(46, 107, 52, 0.22);
-  --color-accent: #4A7C3D;
-
-  /* Surfaces & Canvas */
-  --color-bg: #FAF7F2;
-  --color-background: #FAF7F2;
-  --color-surface: #FFFFFF;
-  --color-surface-elevated: #F4EFEA;
-  --color-surface-active: #EAE3D9;
-  --color-surface-hover: #F4EFEA;
-  --color-surface-glass: rgba(255, 255, 255, 0.94);
-  --color-surface-soft: #EDF4E8;
-  --color-surface-dark: #1C3D24;
-  --color-surface-hero: #1C3D24;
-  --color-surface-modal: #FFFFFF;
-  --color-surface-overlay: rgba(24, 38, 25, 0.45);
-
-  /* Borders & Dividers */
-  --color-border: #E8E2D8;
-  --color-border-subtle: rgba(46, 60, 46, 0.07);
-  --color-border-muted: #EBE6DC;
-  --color-border-focus: #2E6B34;
-  --color-border-hover: #D2C9BB;
-
-  /* Typography & Foreground */
-  --color-text-primary: #1A241A;
-  --color-text: #1A241A;
-  --color-text-secondary: #667766;
-  --color-text-tertiary: #8E9E8E;
-  --color-text-muted: #8E9E8E;
-  --color-text-inverse: #FAF7F2;
-  --color-text-on-primary: #FFFFFF;
-  --color-brand-accent: #4A7C3D;
-
-  /* Macro Accents */
-  --color-protein: #D95D4E;
-  --color-protein-subtle: #FCEBE8;
-  --color-protein-text: #D95D4E;
-  --color-carbs: #3B82C4;
-  --color-carbs-subtle: #EBF3FA;
-  --color-carbs-text: #3B82C4;
-  --color-fat: #DFA035;
-  --color-fat-subtle: #FCF6E8;
-  --color-fat-text: #DFA035;
-
-  /* Domain & Functional Accents */
-  --color-gauge-track: #EAE5DB;
-  --color-tab-bar-bg: rgba(255, 255, 255, 0.95);
-  --color-tab-active-pill: #EDF4E8;
-  --color-hydration-sky: #3B82C4;
-  --color-streak-purple: #8E5AB5;
-  --color-accent-amber: #DFA035;
-  --color-accent-emerald: #2E6B34;
-  --color-accent-sky: #3B82C4;
-  --color-accent-purple: #8E5AB5;
-  --color-accent-purple-subtle: rgba(142, 90, 181, 0.12);
-
-  /* Semantic Status */
-  --color-success: #2E6B34;
-  --color-success-subtle: #EDF4E8;
-  --color-warning: #DFA035;
-  --color-warning-subtle: #FCF6E8;
-  --color-danger: #D95D4E;
-  --color-danger-subtle: #FCEBE8;
-  --color-danger-text: #C04537;
-  --color-info: #3B82C4;
-  --color-info-subtle: #EBF3FA;
-  --color-neutral: #667766;
-  --color-neutral-subtle: rgba(102, 119, 102, 0.10);
-
-  /* Font Stacks */
-  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
-
-  /* Radii (aligned with mobile/src/theme/radius.js) */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-card: 22px;
-  --radius-full: 9999px;
-
-  /* Soft Ambient Diffusion Shadows (aligned with mobile/src/theme/shadows.js) */
-  --shadow-sm: 0 1px 3px rgba(26, 36, 26, 0.05);
-  --shadow-md: 0 3px 8px rgba(26, 36, 26, 0.07);
-  --shadow-lg: 0 6px 16px rgba(26, 36, 26, 0.10);
-  --shadow-primary-glow: 0 3px 8px rgba(46, 107, 52, 0.20);
-  --shadow-floating-bar: 0 6px 16px rgba(26, 36, 26, 0.08);
-
-  /* Motion Curves */
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* Layout */
-  --container-max: 560px;
-  --container-padding: 16px;
-}
+@import "../styles/tokens.css";
 
 * {
   margin: 0;
@@ -132,21 +25,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Subtle warm botanical ambient wash */
-body::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 360px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(46, 107, 52, 0.04) 0%, transparent 72%);
-  pointer-events: none;
-  z-index: 0;
-}
-
 .font-serif {
   font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Accessible Primary Button Standard */
@@ -176,8 +60,6 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background: var(--color-surface-overlay);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Legacy toast compatibility classes */
@@ -196,16 +78,14 @@ dialog::backdrop {
 }
 
 .toast {
-  padding: 0.75rem 1.25rem;
+  /* outer 20 - pad 10 = inner 10 */
+  padding: 10px 16px;
   border-radius: var(--radius-lg);
   font-size: 0.875rem;
   font-weight: 600;
-  background: var(--color-surface-glass);
+  background: var(--color-surface);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   pointer-events: auto;
 }
 
@@ -259,10 +139,6 @@ dialog::backdrop {
     overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
-  }
-
-  body::before {
-    display: none !important;
   }
 
   nav,

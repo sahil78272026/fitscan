@@ -1,0 +1,560 @@
+/* 1. Streak Banner (outer 20 - pad 8 = inner 12) */
+.streakBanner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-lg, 20px);
+  padding: 8px 12px;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.streakBanner:hover {
+  border-color: var(--color-border-hover, #D2C9BB);
+}
+
+.streakIconPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 20 - pad 8 = inner 12 */
+  border-radius: 12px;
+  padding: 5px 9px;
+  color: var(--color-primary, #2E6B34);
+  flex-shrink: 0;
+}
+
+.streakCountText {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.streakTitle {
+  flex: 1;
+  color: var(--color-text-primary, #1A241A);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.streakRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.streakPctBadge {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 20 - pad 8 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+
+.streakPctText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.streakArrow {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 2. Hero Card (outer 24 - pad 12 = inner 12) */
+.heroCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.heroHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 4px 0;
+  margin-bottom: 12px;
+}
+
+.heroHeaderText {
+  flex: 1;
+  min-width: 0;
+}
+
+.heroTitle {
+  font-family: var(--font-display);
+  color: var(--color-text-primary, #1A241A);
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.heroSubtitle {
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.heroStatusPill {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 5px 10px;
+  flex-shrink: 0;
+}
+
+.heroStatusText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ringWrap {
+  align-self: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 4px 0 16px;
+  cursor: pointer;
+}
+
+.ringBezel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 9999px;
+}
+
+.ringContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+}
+
+.ringCenter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ringValue {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ringUnit {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+.ringTapCue {
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+}
+
+.ringTapCueText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Macro Grid (outer 24 - pad 12 = inner 12; tile outer 12 - pad 8 = inner 4) */
+.macroGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.macroTile {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.macroTileTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.macroLabel {
+  color: var(--color-text-secondary, #667766);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.macroPct {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroVal {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroGoal {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.macroTrack {
+  height: 4px;
+  background: var(--color-raised2, #EAE3D9);
+  /* tile outer 12 - pad 8 = inner 4 */
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.macroFill {
+  height: 100%;
+  background: var(--color-primary, #2E6B34);
+  border-radius: 4px;
+}
+
+.heroFooter {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.heroFooter:hover {
+  border-color: var(--color-border-hover, #D2C9BB);
+}
+
+.heroFooterLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroFooterDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-primary, #2E6B34);
+  flex-shrink: 0;
+}
+
+.heroFooterText {
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.heroFooterArrow {
+  color: var(--color-primary, #2E6B34);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 3. Quick Log Card (outer 24 - pad 12 = inner 12) */
+.quickCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.quickHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+  margin-bottom: 10px;
+}
+
+.quickTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quickZapIcon {
+  color: var(--color-primary, #2E6B34);
+  display: inline-flex;
+  align-items: center;
+}
+
+.quickTitle {
+  font-family: var(--font-display);
+  color: var(--color-text-primary, #1A241A);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.quickActiveTag {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+
+.quickActiveTagText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.quickInputWrap {
+  display: flex;
+  align-items: center;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 0 12px;
+  height: 46px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.quickInputWrapFocused {
+  border-color: var(--color-primary, #2E6B34);
+}
+
+.quickSearchIcon {
+  color: var(--color-text-tertiary, #8E9E8E);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.quickInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+}
+
+.quickInput::placeholder {
+  color: var(--color-text-tertiary, #8E9E8E);
+}
+
+.quickClearBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--color-raised2, #EAE3D9);
+  border: none;
+  color: var(--color-text-secondary, #667766);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Segmented Strip: outer 16 - pad 4 = inner 12 */
+.pillTrack {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-md, 16px);
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.pillItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  /* outer 16 - pad 4 = inner 12 */
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.pillItemActive {
+  background: var(--color-primary, #2E6B34);
+}
+
+.pillText {
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pillTextActive {
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-weight: 700;
+}
+
+.quickActionRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.primaryBtn {
+  background: var(--color-primary, #2E6B34);
+  border: none;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 13px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover, #24582A);
+}
+
+.primaryBtnText {
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.secondaryBtn {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 13px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.secondaryBtn:hover:not(:disabled) {
+  border-color: var(--color-border-hover, #D2C9BB);
+}
+
+.secondaryBtnText {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.btnDisabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 4. Floating Log Button (outer 20 - pad 4 = inner 16) */
+.fabWrap {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 45;
+}
+
+.fabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-primary, #2E6B34);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-lg, 20px);
+  padding: 4px 14px 4px 4px;
+  cursor: pointer;
+}
+
+.fabBtn:hover {
+  background: var(--color-primary-hover, #24582A);
+}
+
+.fabIconPill {
+  width: 34px;
+  height: 34px;
+  /* outer 20 - pad 4 = inner 16 */
+  border-radius: 16px;
+  background: var(--color-surface, #FFFFFF);
+  color: var(--color-primary, #2E6B34);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fabText {
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}

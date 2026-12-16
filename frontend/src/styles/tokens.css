@@ -1,0 +1,129 @@
+/* Canonical Warm Botanical Linen Design Tokens — Motion-UI Single Source of Truth */
+
+:root {
+  /* Stepped Neutral / Warm Botanical Linen Surfaces */
+  --color-bg: #FAF7F2;
+  --color-background: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #F4EFEA;
+  --color-raised: #F4EFEA;
+  --color-surface-active: #EAE3D9;
+  --color-raised2: #EAE3D9;
+  --color-surface-hover: #F4EFEA;
+  --color-surface-glass: #FFFFFF;
+  --color-surface-soft: #EDF4E8;
+  --color-surface-modal: #FFFFFF;
+  --color-surface-overlay: rgba(24, 38, 25, 0.45);
+  --color-surface-dark: #1C3D24;
+  --color-surface-hero: #1C3D24;
+
+  /* Hairline Borders & Dividers */
+  --color-border: #E8E2D8;
+  --color-border-subtle: rgba(46, 60, 46, 0.07);
+  --color-border-muted: #EBE6DC;
+  --color-border-focus: #2E6B34;
+  --color-border-hover: #D2C9BB;
+
+  /* Single Primary Accent (#2E6B34 Forest Green) */
+  --color-primary: #2E6B34;
+  --color-accent: #2E6B34;
+  --color-primary-hover: #24582A;
+  --color-primary-dark: #17361A;
+  --color-primary-light: #EDF4E8;
+  --color-primary-subtle: rgba(46, 107, 52, 0.08);
+  --color-primary-border: rgba(46, 107, 52, 0.22);
+  --color-text-on-primary: #FFFFFF;
+  --color-accent-text: #FFFFFF;
+
+  /* Typography & Foreground (Deep Forest Charcoal Scale) */
+  --color-text: #1A241A;
+  --color-text-primary: #1A241A;
+  --color-text2: #667766;
+  --color-text-secondary: #667766;
+  --color-text3: #8E9E8E;
+  --color-text-tertiary: #8E9E8E;
+  --color-text-muted: #8E9E8E;
+  --color-text-inverse: #FAF7F2;
+  --color-brand-accent: #4A7C3D;
+
+  /* Domain & Surface Helpers (Neutral / Single-Accent Aligned) */
+  --color-gauge-track: #EAE5DB;
+  --color-tab-bar-bg: #FFFFFF;
+  --color-tab-active-pill: #EDF4E8;
+  --color-neutral: #667766;
+  --color-neutral-subtle: rgba(102, 119, 102, 0.10);
+
+  /* Semantic Status (Danger reserved strictly for errors/destructive/over-budget) */
+  --color-success: #2E6B34;
+  --color-success-subtle: #EDF4E8;
+  --color-warning: #DFA035;
+  --color-warning-subtle: #FCF6E8;
+  --color-danger: #D95D4E;
+  --color-danger-subtle: #FCEBE8;
+  --color-danger-text: #C04537;
+  --color-info: #3B82C4;
+  --color-info-subtle: #EBF3FA;
+
+  /* Legacy Macro Variable Names (retained for non-motion text/compatibility only) */
+  --color-protein: #D95D4E;
+  --color-protein-subtle: #FCEBE8;
+  --color-protein-text: #D95D4E;
+  --color-carbs: #3B82C4;
+  --color-carbs-subtle: #EBF3FA;
+  --color-carbs-text: #3B82C4;
+  --color-fat: #DFA035;
+  --color-fat-subtle: #FCF6E8;
+  --color-fat-text: #DFA035;
+  --color-hydration-sky: #3B82C4;
+  --color-streak-purple: #8E5AB5;
+  --color-accent-amber: #DFA035;
+  --color-accent-emerald: #2E6B34;
+  --color-accent-sky: #3B82C4;
+  --color-accent-purple: #8E5AB5;
+  --color-accent-purple-subtle: rgba(142, 90, 181, 0.12);
+
+  /* Font Stacks */
+  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+
+  /* Radii Scale — Allowed Outer: 12, 16, 20, 24, 28 (inner = outer - padding) */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-xxl: 28px;
+  --radius-card: 24px;
+  --radius-full: 9999px; /* true circles only */
+
+  /* Concentric Inner Radii Reference (computed: outer - padding) */
+  /* outer 24 - pad 12 = inner 12 */
+  --radius-inner-card-12: 12px;
+  /* outer 24 - pad 16 = inner 8 */
+  --radius-inner-card-16: 8px;
+  /* outer 20 - pad 8 = inner 12 */
+  --radius-inner-banner-8: 12px;
+  /* outer 20 - pad 4 = inner 16 */
+  --radius-inner-fab-4: 16px;
+  /* outer 16 - pad 4 = inner 12 */
+  --radius-inner-track-4: 12px;
+  /* outer 12 - pad 8 = inner 4 */
+  --radius-inner-tile-8: 4px;
+  /* outer 12 - pad 2 = inner 10 */
+  --radius-inner-badge-2: 10px;
+
+  /* Spacing Scale */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  /* Layout */
+  --container-max: 560px;
+  --container-padding: 16px;
+}
+
+.tabularNums {
+  font-variant-numeric: tabular-nums;
+}

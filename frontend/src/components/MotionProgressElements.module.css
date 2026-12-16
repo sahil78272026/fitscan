@@ -1,0 +1,271 @@
+/* Progress Motion Elements — outer 24 - pad 12 = inner 12 */
+.card {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.heroTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 0;
+  margin-bottom: 6px;
+}
+
+.heroLabel {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.goalPill {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+
+.goalPillText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.weightDisplayRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.weightVal {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.weightUnit {
+  color: var(--color-text-secondary, #667766);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.heroSubtext {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 4px 4px 14px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.statTile {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statLabel {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.statVal {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.statAccentVal {
+  color: var(--color-primary, #2E6B34);
+}
+
+.cardSectionTitle {
+  font-family: var(--font-display);
+  color: var(--color-text-primary, #1A241A);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 10px;
+  padding: 2px 4px 0;
+}
+
+.entryRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.entryInput {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 0 12px;
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.entryInput::placeholder {
+  color: var(--color-text-tertiary, #8E9E8E);
+}
+
+.entryInputFocused {
+  border-color: var(--color-primary, #2E6B34);
+}
+
+.saveBtn {
+  background: var(--color-primary, #2E6B34);
+  border: none;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  height: 46px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.saveBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover, #24582A);
+}
+
+.btnDisabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.saveBtnText {
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.errorText {
+  color: var(--color-danger-text, #C04537);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 8px 4px 0;
+}
+
+.historyHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.historyHeader .cardSectionTitle {
+  margin-bottom: 0;
+}
+
+.countBadge {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+.countBadgeText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.emptyText {
+  color: var(--color-text-tertiary, #8E9E8E);
+  font-size: 13px;
+  text-align: center;
+  margin: 0;
+  padding: 16px 4px;
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.historyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.historyDate {
+  color: var(--color-text-secondary, #667766);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.historyRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.historyVal {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.deleteBtn {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.deleteBtn:hover {
+  border-color: var(--color-danger, #D95D4E);
+}
+
+.deleteBtnText {
+  color: var(--color-danger-text, #C04537);
+  font-size: 12px;
+  font-weight: 600;
+}

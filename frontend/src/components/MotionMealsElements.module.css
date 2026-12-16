@@ -1,0 +1,502 @@
+.heroCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.heroTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.planTag {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+
+.planTagText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+}
+
+.activePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+
+.activeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-primary, #2E6B34);
+  flex-shrink: 0;
+}
+
+.activePillText {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.heroTitle {
+  font-family: var(--font-display);
+  color: var(--color-text-primary, #1A241A);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.metaChip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 3px 8px;
+}
+
+.metaChipText {
+  color: var(--color-text-secondary, #667766);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.macroTile {
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.macroLabel {
+  color: var(--color-text-secondary, #667766);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.macroVal {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroUnit {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroTrack {
+  width: 100%;
+  height: 4px;
+  background: var(--color-surface-active, #EAE3D9);
+  /* outer 12 - pad 8 = inner 4 */
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.macroFill {
+  height: 100%;
+  background: var(--color-primary, #2E6B34);
+  /* outer 12 - pad 8 = inner 4 */
+  border-radius: 4px;
+}
+
+.heroActionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle, rgba(46, 60, 46, 0.07));
+}
+
+.heroActionPrimary {
+  flex: 1;
+  min-width: 120px;
+  min-height: 44px;
+  padding: 8px 14px;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-surface-elevated, #F4EFEA);
+  color: var(--color-text-primary, #1A241A);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.heroActionPrimary:hover {
+  background: var(--color-surface-active, #EAE3D9);
+  border-color: var(--color-border-hover, #D2C9BB);
+}
+
+.heroActionOutline {
+  flex: 1;
+  min-width: 120px;
+  min-height: 44px;
+  padding: 8px 14px;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  background: var(--color-primary-subtle, rgba(46, 107, 52, 0.08));
+  color: var(--color-primary, #2E6B34);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.heroActionOutline:hover {
+  border-color: var(--color-primary, #2E6B34);
+}
+
+/* Planned Meal Item Card */
+.mealCardWrapper {
+  margin-bottom: 12px;
+}
+
+.mealCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: var(--radius-xl, 24px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.mealCard:hover {
+  border-color: var(--color-border-hover, #D2C9BB);
+}
+
+.mealMainHit {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+
+.mealMainHit:focus-visible {
+  outline: 2px solid var(--color-primary, #2E6B34);
+  outline-offset: 2px;
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+}
+
+.mealTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.slotPill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 3px 8px;
+}
+
+.slotPillText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+.mealTopRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loggedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+
+.loggedPillText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.calText {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dishTitle {
+  flex: 1;
+  color: var(--color-text-primary, #1A241A);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.costText {
+  flex-shrink: 0;
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.macroStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.macroStripText {
+  color: var(--color-text-secondary, #667766);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipeCue {
+  color: var(--color-primary, #2E6B34);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.substitutedStrip {
+  background: var(--color-primary-light, #EDF4E8);
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.substitutedStripText {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.actionRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.swapBtn {
+  flex: 1;
+  min-height: 40px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--color-text-secondary, #667766);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.swapBtn:hover:not(:disabled) {
+  background: var(--color-surface-active, #EAE3D9);
+  border-color: var(--color-border-hover, #D2C9BB);
+  color: var(--color-text-primary, #1A241A);
+}
+
+.swapBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.logBtn {
+  flex: 1;
+  min-height: 40px;
+  background: var(--color-primary, #2E6B34);
+  border: 1px solid var(--color-primary, #2E6B34);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.logBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover, #24582A);
+  border-color: var(--color-primary-hover, #24582A);
+}
+
+.logBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.completedPill {
+  flex: 1;
+  min-height: 40px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.completedPillText {
+  color: var(--color-primary, #2E6B34);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.btnMiniSpinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 9999px;
+  animation: mealsBtnSpin 0.65s linear infinite;
+}
+
+@keyframes mealsBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 440px) {
+  .macroGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .heroCard,
+  .mealCard {
+    border: 1px solid #D2C9BB !important;
+    break-inside: avoid;
+  }
+
+  .heroTitle,
+  .dishTitle {
+    color: #000000 !important;
+  }
+
+  .heroActionsRow,
+  .actionRow,
+  .recipeCue {
+    display: none !important;
+  }
+}

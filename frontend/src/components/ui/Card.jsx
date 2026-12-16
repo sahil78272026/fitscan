@@ -9,6 +9,7 @@ export function Card({
   onClick,
   onPress,
   className = "",
+  tabularNums = false,
   style,
   ariaLabel,
   ...props
@@ -21,6 +22,7 @@ export function Card({
     styles[`card_${variant}`] || styles.card_default,
     padClass,
     handleClick ? styles.cardInteractive : "",
+    tabularNums ? styles.tabularNums : "",
     className,
   ]
     .filter(Boolean)

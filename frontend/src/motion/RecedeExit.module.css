@@ -1,0 +1,8 @@
+.root {
+  transform-origin: center top;
+}
+
+.exiting {
+  overflow: hidden;
+  pointer-events: none;
+}

@@ -5,10 +5,18 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useSubscription } from "@/hooks/useSubscription";
-import { ScreenHeader, Card, Button } from "@/components/ui";
+import { ScreenHeader, Button } from "@/components/ui";
 import { CloseIcon } from "@/components/ui/Icons";
 import AdherenceWidget from "@/components/AdherenceWidget";
 import WeightChart from "@/components/WeightChart";
+import { MotionLoadingOverlay } from "@/components/MotionLoader";
+import {
+  useProgressMotionScene,
+  MotionProgressHeroCard,
+  MotionWeightEntryCard,
+  MotionWeightHistoryCard,
+} from "@/components/MotionProgressElements";
+import { EXIT_DURATION } from "@/motion/RecedeExit";
 import {
   getAdherenceStats,
   getSettings,
@@ -35,6 +43,7 @@ export default function ProgressPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const motionFrame = useProgressMotionScene(1.2);
 
   const deleteDialogRef = useRef(null);
   const deleteTitleId = useId();
@@ -176,10 +185,14 @@ export default function ProgressPage() {
 
   const confirmDeleteEntry = async () => {
     if (!deleteTarget || deletingId) return;
-    setDeletingId(deleteTarget.id);
+    const targetId = deleteTarget.id;
+    setDeletingId(targetId);
+    setDeleteTarget(null);
     try {
-      await deleteWeightLog(deleteTarget.id);
-      setDeleteTarget(null);
+      await Promise.all([
+        deleteWeightLog(targetId),
+        new Promise((resolve) => setTimeout(resolve, EXIT_DURATION * 1000)),
+      ]);
       showToast({
         type: "success",
         title: "Entry Deleted",
@@ -193,7 +206,6 @@ export default function ProgressPage() {
           "Your 7-day free trial has ended. Upgrade to delete weight entries."
         )
       ) {
-        setDeleteTarget(null);
         return;
       }
       showToast(err?.message || "Failed to delete weight entry", "error");
@@ -220,10 +232,7 @@ export default function ProgressPage() {
           subtitle="Weight Trend & Habit Analytics"
           maxWidth="720px"
         />
-        <div className={styles.loader}>
-          <div className={styles.loaderSpinner} />
-          <span>Loading Progress...</span>
-        </div>
+        <MotionLoadingOverlay visible />
       </main>
     );
   }
@@ -254,8 +263,6 @@ export default function ProgressPage() {
     startWeight !== null && currentWeight !== null
       ? Number((currentWeight - startWeight).toFixed(1))
       : history?.net_change_kg ?? null;
-
-  const goalDisplay = (userSettings?.goal_type || "fat_loss").replace(/_/g, " ");
 
   return (
     <main className={styles.main}>
@@ -295,51 +302,13 @@ export default function ProgressPage() {
         <h2 className={styles.sectionTitle}>Weight Trend &amp; Targets</h2>
 
         {/* Weight Hero & Change Stats Box */}
-        <Card variant="default" padding="lg" className={styles.heroCard}>
-          <span className={styles.heroLabel}>CURRENT WEIGHT</span>
-          <div className={styles.weightDisplayRow}>
-            <span className={styles.weightVal}>{currentWeight}</span>
-            <span className={styles.weightUnit}>kg</span>
-          </div>
-          <p className={styles.heroSubtext}>
-            Goal: {goalDisplay} • target ~0.4 kg / week
-          </p>
-
-          <div className={styles.statsRow}>
-            <div className={styles.statBox}>
-              <span className={styles.statLabel}>Start</span>
-              <span className={styles.statVal}>
-                {startWeight !== null && startWeight !== undefined
-                  ? `${startWeight} kg`
-                  : "--"}
-              </span>
-            </div>
-            <div className={styles.statBox}>
-              <span className={styles.statLabel}>Current</span>
-              <span className={styles.statVal}>
-                {currentWeight !== null && currentWeight !== undefined
-                  ? `${currentWeight} kg`
-                  : "--"}
-              </span>
-            </div>
-            <div className={styles.statBox}>
-              <span className={styles.statLabel}>Net Change</span>
-              <span
-                className={`${styles.statVal} ${
-                  netChange !== null && netChange < 0
-                    ? styles.lossText
-                    : netChange !== null && netChange > 0
-                      ? styles.gainText
-                      : ""
-                }`}
-              >
-                {netChange !== null && netChange !== undefined
-                  ? `${netChange > 0 ? "+" : ""}${netChange} kg`
-                  : "--"}
-              </span>
-            </div>
-          </div>
-        </Card>
+        <MotionProgressHeroCard
+          currentWeight={currentWeight}
+          startWeight={startWeight}
+          netChange={netChange}
+          goalType={userSettings?.goal_type || "fat_loss"}
+          frame={motionFrame}
+        />
 
         {/* Visual Weight Trend Curve Chart */}
         <WeightChart
@@ -350,80 +319,29 @@ export default function ProgressPage() {
         />
 
         {/* Quick Log Weight Form */}
-        <h2 className={styles.sectionTitle}>Log Weight Entry</h2>
-        <Card variant="default" padding="md">
-          <form onSubmit={handleSaveWeight} noValidate>
-            <div className={styles.weightRow}>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="25"
-                max="300"
-                className={styles.input}
-                placeholder="Enter weight in kg (e.g. 74.5)"
-                aria-label="Weight in kilograms"
-                value={weightInput}
-                onChange={(e) => {
-                  setWeightInput(e.target.value);
-                  if (weightError) setWeightError("");
-                }}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                loading={submitting}
-                className={styles.saveBtn}
-              >
-                Save
-              </Button>
-            </div>
-            {weightError ? (
-              <p className={styles.inputError} role="alert">
-                {weightError}
-              </p>
-            ) : null}
-          </form>
-        </Card>
+        <MotionWeightEntryCard
+          weightInput={weightInput}
+          onChangeWeight={(val) => {
+            setWeightInput(val);
+            if (weightError) setWeightError("");
+          }}
+          weightError={weightError}
+          submitting={submitting}
+          onSave={() => handleSaveWeight({ preventDefault: () => {} })}
+          frame={motionFrame}
+        />
 
         {/* Weight Log History List */}
-        <h2 className={styles.sectionTitle}>
-          History (Past {timeframe} Days)
-        </h2>
-        <Card variant="default" padding="md">
-          {logs.length === 0 ? (
-            <p className={styles.emptyText}>
-              No weight entries logged for this timeframe.
-            </p>
-          ) : (
-            <div className={styles.historyList}>
-              {logs
-                .slice()
-                .reverse()
-                .map((item) => (
-                  <div key={item.id} className={styles.historyRow}>
-                    <span className={styles.historyDate}>
-                      {item.logged_date}
-                    </span>
-                    <div className={styles.historyRight}>
-                      <span className={styles.historyVal}>
-                        {item.weight_kg} kg
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => requestDeleteEntry(item)}
-                        className={styles.deleteEntryBtn}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </Card>
+        <MotionWeightHistoryCard
+          logs={logs}
+          timeframe={timeframe}
+          deletingIds={deletingId ? [deletingId] : []}
+          onDelete={(id) => {
+            const item = logs.find((l) => l.id === id);
+            if (item) requestDeleteEntry(item);
+          }}
+          frame={motionFrame}
+        />
       </div>
 
       {/* Delete Weight Entry Confirmation Dialog */}

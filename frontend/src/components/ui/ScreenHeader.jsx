@@ -48,7 +48,7 @@ export function ScreenHeader({
 
         <div className={styles.headerCenter}>
           <h1 className={styles.headerTitle}>{title}</h1>
-          {subtitle ? <p className={styles.headerSubtitle}>{subtitle}</p> : null}
+          {subtitle ? <p className={`${styles.headerSubtitle} ${styles.tabularNums}`}>{subtitle}</p> : null}
         </div>
 
         <div className={styles.headerRight}>{rightAction}</div>

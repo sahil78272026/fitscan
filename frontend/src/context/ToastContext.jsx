@@ -15,6 +15,7 @@ import {
   InfoIcon,
   AlertTriangleIcon,
 } from "@/components/ui/Icons";
+import { spring, clamp01 } from "@/motion/spring";
 
 const ToastContext = createContext({
   showToast: () => {},
@@ -35,11 +36,20 @@ const DEFAULT_TITLES = {
 export function ToastProvider({ children }) {
   const [toastConfig, setToastConfig] = useState(null);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [animT, setAnimT] = useState(0);
   const timerRef = useRef(null);
   const leaveTimerRef = useRef(null);
+  const animIntervalRef = useRef(null);
   const remainingRef = useRef(3200);
   const startedAtRef = useRef(0);
   const isMountedRef = useRef(true);
+
+  const stopAnimInterval = useCallback(() => {
+    if (animIntervalRef.current) {
+      clearInterval(animIntervalRef.current);
+      animIntervalRef.current = null;
+    }
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (timerRef.current) {
@@ -50,7 +60,8 @@ export function ToastProvider({ children }) {
       clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     }
-  }, []);
+    stopAnimInterval();
+  }, [stopAnimInterval]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -60,17 +71,35 @@ export function ToastProvider({ children }) {
     };
   }, [clearTimers]);
 
+  const runSpringAnim = useCallback(
+    (duration, onDone) => {
+      stopAnimInterval();
+      let cur = 0;
+      setAnimT(0);
+      animIntervalRef.current = setInterval(() => {
+        cur = Math.min(duration, cur + 1 / 60);
+        if (isMountedRef.current) {
+          setAnimT(cur);
+        }
+        if (cur >= duration) {
+          stopAnimInterval();
+          onDone?.();
+        }
+      }, 1000 / 60);
+    },
+    [stopAnimInterval]
+  );
+
   const hideToast = useCallback(() => {
     clearTimers();
     setIsLeaving(true);
-    leaveTimerRef.current = setTimeout(() => {
-      leaveTimerRef.current = null;
+    runSpringAnim(0.22, () => {
       if (isMountedRef.current) {
         setToastConfig(null);
         setIsLeaving(false);
       }
-    }, 180);
-  }, [clearTimers]);
+    });
+  }, [clearTimers, runSpringAnim]);
 
   const startAutoHide = useCallback(
     (ms) => {
@@ -139,9 +168,10 @@ export function ToastProvider({ children }) {
       }
 
       setToastConfig(normalized);
+      runSpringAnim(0.32);
       startAutoHide(normalized.duration);
     },
-    [clearTimers, startAutoHide]
+    [clearTimers, runSpringAnim, startAutoHide]
   );
 
   const contextValue = useMemo(
@@ -157,6 +187,13 @@ export function ToastProvider({ children }) {
         : toastConfig?.type === "info"
           ? "rgba(59, 130, 196, 0.40)"
           : "var(--color-primary-border)";
+
+  const toastOpacity = isLeaving
+    ? clamp01(spring(animT, "soft", 1, 0))
+    : clamp01(spring(animT, "soft", 0, 1));
+  const toastTranslateY = isLeaving
+    ? spring(animT, "settle", 0, -10)
+    : spring(animT, "settle", -10, 0);
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -189,16 +226,13 @@ export function ToastProvider({ children }) {
               display: "flex",
               alignItems: "center",
               gap: "12px",
-              padding: "12px 14px",
-              borderRadius: "16px",
-              background: "var(--color-surface-glass)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
+              /* outer 20 - pad 10 = inner 10 */
+              padding: "10px 14px",
+              borderRadius: "20px",
+              background: "var(--color-surface)",
               border: `1px solid ${borderColor}`,
-              boxShadow: "var(--shadow-lg)",
-              transition: "opacity 0.18s ease, transform 0.22s var(--ease-out-expo)",
-              opacity: isLeaving ? 0 : 1,
-              transform: isLeaving ? "translateY(-10px)" : "translateY(0)",
+              opacity: toastOpacity,
+              transform: `translateY(${toastTranslateY}px)`,
             }}
           >
             <div style={{ flexShrink: 0, display: "flex", alignItems: "center" }}>
@@ -243,7 +277,8 @@ export function ToastProvider({ children }) {
                       color: "var(--color-primary)",
                       background: "var(--color-primary-light)",
                       border: "1px solid var(--color-primary-border)",
-                      borderRadius: "6px",
+                      /* outer 20 - pad 10 = inner 10 */
+                      borderRadius: "10px",
                       padding: "2px 7px",
                       textTransform: "uppercase",
                       flexShrink: 0,
@@ -268,19 +303,19 @@ export function ToastProvider({ children }) {
               ) : null}
 
               {toastConfig.macros ? (
-                <div style={{ display: "flex", gap: "10px", marginTop: "4px" }}>
+                <div style={{ display: "flex", gap: "10px", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
                   {toastConfig.macros.protein !== undefined ? (
-                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-protein)" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-text-secondary)" }}>
                       P: {toastConfig.macros.protein}g
                     </span>
                   ) : null}
                   {toastConfig.macros.carbs !== undefined ? (
-                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-carbs)" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-text-secondary)" }}>
                       C: {toastConfig.macros.carbs}g
                     </span>
                   ) : null}
                   {toastConfig.macros.fat !== undefined ? (
-                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-fat-text)" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-text-secondary)" }}>
                       F: {toastConfig.macros.fat}g
                     </span>
                   ) : null}
@@ -297,9 +332,11 @@ export function ToastProvider({ children }) {
                   justifyContent: "center",
                   background: "var(--color-primary-light)",
                   border: "1px solid var(--color-primary-border)",
+                  /* outer 20 - pad 10 = inner 10 */
                   borderRadius: "10px",
                   padding: "4px 8px",
                   flexShrink: 0,
+                  fontVariantNumeric: "tabular-nums",
                 }}
               >
                 <span style={{ fontSize: "13px", fontWeight: 800, color: "var(--color-primary)", lineHeight: 1.1 }}>

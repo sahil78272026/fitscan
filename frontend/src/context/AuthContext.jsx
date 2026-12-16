@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { setCacheScope, clearCache } from "@/lib/swrCache";
 
 const AuthContext = createContext(null);
 
@@ -17,10 +18,15 @@ export function AuthProvider({ children }) {
       if (savedToken && savedUser) {
         setToken(savedToken);
         try {
-          setUser(JSON.parse(savedUser));
+          const parsed = JSON.parse(savedUser);
+          setUser(parsed);
+          setCacheScope(parsed?.id ?? parsed?.email ?? null);
         } catch {
           // ignore malformed local storage
+          setCacheScope(null);
         }
+      } else {
+        setCacheScope(null);
       }
       setLoading(false);
     }, 0);
@@ -30,6 +36,7 @@ export function AuthProvider({ children }) {
   const login = useCallback((authResponse) => {
     setToken(authResponse.token);
     setUser(authResponse.user);
+    setCacheScope(authResponse?.user?.id ?? authResponse?.user?.email ?? null);
     localStorage.setItem("fitscan_token", authResponse.token);
     localStorage.setItem("fitscan_user", JSON.stringify(authResponse.user));
   }, []);
@@ -37,6 +44,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
+    clearCache();
     localStorage.removeItem("fitscan_token");
     localStorage.removeItem("fitscan_user");
   }, []);

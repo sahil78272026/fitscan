@@ -560,6 +560,7 @@ export function SubscriptionProvider({ children }) {
                 fontWeight: 600,
                 color: "var(--color-text-primary)",
                 lineHeight: 1.35,
+                fontVariantNumeric: "tabular-nums",
               }}
             >
               {daysRemaining <= 1

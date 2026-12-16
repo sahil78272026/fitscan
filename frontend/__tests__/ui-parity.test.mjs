@@ -42,6 +42,23 @@ function createCssProxy() {
   );
 }
 
+function resolveSrcFile(relWithoutExt) {
+  const candidates = [
+    relWithoutExt,
+    `${relWithoutExt}.jsx`,
+    `${relWithoutExt}.js`,
+    path.join(relWithoutExt, "index.jsx"),
+    path.join(relWithoutExt, "index.js"),
+  ];
+  for (const candidate of candidates) {
+    const abs = path.join(SRC_DIR, candidate);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 /**
  * Transpiles a JSX/JS React file via TypeScript and executes it in a sandboxed
  * CommonJS context with explicit module mocks for SSR markup verification.
@@ -76,9 +93,38 @@ function loadComponentModule(relPath, customMocks = {}) {
     if (specifier === "react/jsx-runtime") {
       return requireFromFrontend("react/jsx-runtime");
     }
+    if (
+      specifier === "@/components/MotionLoader" ||
+      specifier === "@/components/MotionLoader.jsx"
+    ) {
+      return loadComponentModule("components/MotionLoader.jsx", customMocks);
+    }
+    if (
+      specifier === "@/components/MotionProBadge" ||
+      specifier === "@/components/MotionProBadge.jsx"
+    ) {
+      return loadComponentModule("components/MotionProBadge.jsx", customMocks);
+    }
+    if (specifier.startsWith("@/motion/")) {
+      const resolved = resolveSrcFile(specifier.slice(2));
+      if (resolved) {
+        return loadComponentModule(resolved, customMocks);
+      }
+    }
     if (specifier.startsWith("@/lib/")) {
       const libRel = specifier.slice(2); // "lib/..."
-      return loadPlainEsmAsCjs(libRel.endsWith(".js") ? libRel : `${libRel}.js`);
+      const resolved = resolveSrcFile(libRel);
+      return loadPlainEsmAsCjs(resolved || (libRel.endsWith(".js") ? libRel : `${libRel}.js`), customMocks);
+    }
+    if (specifier.startsWith("./") || specifier.startsWith("../")) {
+      const absTarget = path.resolve(path.dirname(fullPath), specifier);
+      if (absTarget.startsWith(SRC_DIR)) {
+        const relTarget = path.relative(SRC_DIR, absTarget);
+        const resolved = resolveSrcFile(relTarget);
+        if (resolved) {
+          return loadComponentModule(resolved, customMocks);
+        }
+      }
     }
     return requireFromFrontend(specifier);
   };
@@ -90,8 +136,12 @@ function loadComponentModule(relPath, customMocks = {}) {
       process,
       URL,
       URLSearchParams,
+      Map,
+      Set,
       setTimeout,
       clearTimeout,
+      setInterval,
+      clearInterval,
     },
     { filename: fullPath }
   )(
@@ -105,7 +155,7 @@ function loadComponentModule(relPath, customMocks = {}) {
   return moduleObj.exports;
 }
 
-function loadPlainEsmAsCjs(relPath) {
+function loadPlainEsmAsCjs(relPath, customMocks = {}) {
   const fullPath = path.join(SRC_DIR, relPath);
   const source = fs.readFileSync(fullPath, "utf8");
   const { outputText } = ts.transpileModule(source, {
@@ -118,11 +168,23 @@ function loadPlainEsmAsCjs(relPath) {
     },
   });
   const moduleObj = { exports: {} };
+  const localRequire = (specifier) => {
+    if (Object.prototype.hasOwnProperty.call(customMocks, specifier)) {
+      return customMocks[specifier];
+    }
+    if (specifier.startsWith("@/lib/")) {
+      const resolved = resolveSrcFile(specifier.slice(2));
+      if (resolved) {
+        return loadPlainEsmAsCjs(resolved, customMocks);
+      }
+    }
+    return requireFromFrontend(specifier);
+  };
   vm.runInNewContext(
     `(function(exports, require, module) {\n${outputText}\n})`,
-    { console, Intl, Date, Math },
+    { console, Intl, Date, Math, Map, Set },
     { filename: fullPath }
-  )(moduleObj.exports, requireFromFrontend, moduleObj);
+  )(moduleObj.exports, localRequire, moduleObj);
   return moduleObj.exports;
 }
 

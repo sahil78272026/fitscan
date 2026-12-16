@@ -1,0 +1,75 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--color-bg, #FAF7F2);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-xl, 24px);
+  z-index: 50;
+}
+
+.card {
+  width: 100%;
+  max-width: 300px;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 24px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ringBox {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-md, 12px);
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+}
+
+.iconCore {
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eyebrowPill {
+  background: var(--color-surface-elevated, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  /* outer 24 - pad 16 = inner 8 */
+  border-radius: 8px;
+  padding: 3px 10px;
+  margin-bottom: var(--space-sm, 8px);
+}
+
+.eyebrowText {
+  display: block;
+  color: var(--color-primary, #2E6B34);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  line-height: 1.2;
+}
+
+.message {
+  color: var(--color-text-primary, #1A241A);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 21px;
+  margin: 0;
+}
