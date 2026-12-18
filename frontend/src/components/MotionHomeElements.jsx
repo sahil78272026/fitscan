@@ -53,6 +53,10 @@ export function computeHomeFrame(t) {
 
   const haloEnvelope = clamp01(spring(ringT, "soft", 0, 1));
   const ringHaloOpacity = haloEnvelope * (0.16 + 0.14 * Math.sin(safeT * Math.PI * 1.3));
+  const scanGlowEnvelope = clamp01(spring(quickLogT, "soft", 0, 1));
+  const scanGlowPulse = 0.5 + 0.5 * Math.sin(safeT * Math.PI * 1.8);
+  const scanGlowOpacity = scanGlowEnvelope * (0.22 + 0.38 * scanGlowPulse);
+  const scanGlowScale = 1 + scanGlowEnvelope * (0.015 * scanGlowPulse);
 
   return {
     t: safeT,
@@ -68,6 +72,8 @@ export function computeHomeFrame(t) {
     quickLogOpacity,
     quickLogTranslateY,
     ringHaloOpacity,
+    scanGlowOpacity,
+    scanGlowScale,
   };
 }
 
@@ -600,14 +606,24 @@ export function MotionQuickLogCard({
             </span>
           </button>
 
-          <button
-            type="button"
-            className={`${styles.secondaryBtn} ${submitting ? styles.btnDisabled : ""}`}
-            onClick={onScanPhoto}
-            disabled={submitting}
-          >
-            <span className={styles.secondaryBtnText}>Scan Photo</span>
-          </button>
+          <div className={styles.scanGlowWrap}>
+            <span
+              aria-hidden="true"
+              className={styles.scanGlowRing}
+              style={{
+                opacity: safeFrame.scanGlowOpacity,
+                transform: `scale(${safeFrame.scanGlowScale})`,
+              }}
+            />
+            <button
+              type="button"
+              className={`${styles.secondaryBtn} ${styles.scanPhotoBtn} ${submitting ? styles.btnDisabled : ""}`}
+              onClick={onScanPhoto}
+              disabled={submitting}
+            >
+              <span className={styles.scanPhotoBtnText}>Scan Photo</span>
+            </button>
+          </div>
         </div>
       </form>
     </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   SunriseIcon,
   SunIcon,
@@ -8,6 +8,7 @@ import {
   CloseIcon,
   ChevronRightIcon,
 } from "@/components/ui/Icons";
+import { spring, clamp01 } from "@/motion/spring";
 import styles from "./MissedMealBanner.module.css";
 
 const MEAL_CONFIG = {
@@ -100,6 +101,49 @@ export default function MissedMealBanner({
   const currentTime = useClientTime();
   const [selectedMealType, setSelectedMealType] = useState(null);
   const [dismissedMeals, setDismissedMeals] = useState(getStoredDismissals);
+  const [shakeT, setShakeT] = useState(0.65);
+  const lastScrollYRef = useRef(0);
+  const shakeTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    lastScrollYRef.current = window.scrollY || 0;
+
+    const triggerShake = () => {
+      if (shakeTimerRef.current) clearInterval(shakeTimerRef.current);
+      let current = 0;
+      const dt = 1 / 60;
+      setShakeT(0);
+      shakeTimerRef.current = setInterval(() => {
+        current = Math.min(0.65, current + dt);
+        setShakeT(current);
+        if (current >= 0.65) {
+          clearInterval(shakeTimerRef.current);
+          shakeTimerRef.current = null;
+        }
+      }, 1000 / 60);
+    };
+
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      if (Math.abs(y - lastScrollYRef.current) > 90) {
+        lastScrollYRef.current = y;
+        triggerShake();
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (shakeTimerRef.current) clearInterval(shakeTimerRef.current);
+    };
+  }, []);
+
+  const shakeEnvelope = 1 - clamp01(spring(shakeT, "settle", 0, 1));
+  const shakeX =
+    shakeT > 0 && shakeT < 0.65
+      ? Math.sin(shakeT * Math.PI * 10) * 6 * shakeEnvelope
+      : 0;
 
   const activePlan = (() => {
     const raw = userSettings?.selected_meal_plan;
@@ -220,7 +264,11 @@ export default function MissedMealBanner({
   };
 
   return (
-    <div className={styles.bannerContainer} role="alert">
+    <div
+      className={styles.bannerContainer}
+      role="alert"
+      style={shakeX !== 0 ? { transform: `translateX(${shakeX}px)` } : undefined}
+    >
       <div className={styles.bannerHeaderRow}>
         <div className={styles.badgeRow}>
           <span className={styles.pulseDot} aria-hidden="true" />

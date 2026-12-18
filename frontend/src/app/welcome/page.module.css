@@ -101,18 +101,380 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  animation: stepEnter 0.22s var(--ease-out-expo);
 }
 
-@keyframes stepEnter {
-  from {
-    opacity: 0.72;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Motion-UI Live Snapshot Preview Card (outer 24 - pad 12 = inner 12) */
+.previewCard {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 24px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.previewTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.previewKicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: var(--color-text3, #8E9E8E);
+}
+
+.previewCals {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text, #1A241A);
+  font-variant-numeric: tabular-nums;
+}
+
+.previewCalsUnit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.previewScorePill {
+  background: var(--color-primary-light, #EDF4E8);
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  border-radius: 12px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.previewScoreNum {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-accent, #2E6B34);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.previewScoreLabel {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--color-accent, #2E6B34);
+}
+
+.previewTrack {
+  height: 8px;
+  border-radius: 12px;
+  padding: 2px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  overflow: hidden;
+}
+
+.previewTrackFill {
+  height: 100%;
+  border-radius: 10px;
+  background: var(--color-accent, #2E6B34);
+}
+
+.previewStatsRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.previewStatTile {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.previewStatLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.previewStatVal {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
+  font-variant-numeric: tabular-nums;
+}
+
+.showcaseSplit {
+  display: grid;
+  grid-template-columns: 146px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.showcaseRingBox {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.showcaseRingHalo {
+  position: absolute;
+  width: 136px;
+  height: 136px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-accent, #2E6B34);
+  background: var(--color-primary-subtle, rgba(46, 107, 52, 0.08));
+  pointer-events: none;
+}
+
+.showcaseRingCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.showcaseRingNum {
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--color-text, #1A241A);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.showcaseRingUnit {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.heroRingTop {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.heroRightCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heroScoreBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-primary-light, #EDF4E8);
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  border-radius: 12px;
+  padding: 4px 10px;
+}
+
+.heroScoreNum {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-accent, #2E6B34);
+  font-variant-numeric: tabular-nums;
+}
+
+.heroScoreLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--color-accent, #2E6B34);
+}
+
+.macroBarsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.macroBarRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.macroBarLabelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.macroBarName {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.macroBarVal {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
+  font-variant-numeric: tabular-nums;
+}
+
+.macroBarTrack {
+  height: 7px;
+  border-radius: 12px;
+  padding: 1.5px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  overflow: hidden;
+}
+
+.macroBarFill {
+  height: 100%;
+  border-radius: 10px;
+}
+
+.scanStripCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 20px;
+  padding: 10px;
+}
+
+.scanPlateMini {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px dashed var(--color-primary-border, rgba(46, 107, 52, 0.28));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.scanStripInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scanStripVal {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-text, #1A241A);
+  font-variant-numeric: tabular-nums;
+}
+
+.showcaseScanBox {
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scanFrameHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.scanFrameTag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--color-accent, #2E6B34);
+}
+
+.scanFrameScore {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-accent, #2E6B34);
+  font-variant-numeric: tabular-nums;
+}
+
+.scanPlateStage {
+  position: relative;
+  height: 54px;
+  border-radius: 8px;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px dashed var(--color-primary-border, rgba(46, 107, 52, 0.28));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.scanLaserLine {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  background: var(--color-accent, #2E6B34);
+  border-radius: 2px;
+}
+
+.scanMacroRow {
+  display: flex;
+  gap: 6px;
+}
+
+.scanMacroChip {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 8px;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.compactHighlights {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pillGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.compactPill {
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #E8E2D8);
+  border-radius: 12px;
+  padding: 10px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
 }
 
 /* === Step 0: Welcome Hero === */

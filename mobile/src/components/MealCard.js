@@ -55,17 +55,21 @@ export function getMealPriority(meal) {
   return { label: 'Balanced', variant: 'protein' };
 }
 
+const MEAL_TYPES = ['breakfast', 'lunch', 'snack', 'dinner'];
+
 function MealCard({
   meal,
   isToday = true,
   onDelete,
   onPreviewImage,
   onUpdateItemPortion,
+  onUpdateMealType,
   defaultExpanded = false,
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [localUri, setLocalUri] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
+  const [updatingType, setUpdatingType] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -221,6 +225,41 @@ function MealCard({
       {/* Accordion Expanded Body */}
       {expanded && (
         <View style={styles.expandedBody}>
+          {/* Update Meal Type Strip — outer 16 - pad 4 = inner 12 */}
+          {onUpdateMealType && (
+            <View style={styles.mealTypeEditRow}>
+              <Text style={styles.mealTypeEditLabel}>MEAL TYPE</Text>
+              <View style={styles.mealTypeTrack}>
+                {MEAL_TYPES.map((t) => {
+                  const isActive = mealTypeKey === t;
+                  return (
+                    <TouchableOpacity
+                      key={t}
+                      style={[styles.mealTypePill, isActive && styles.mealTypePillActive]}
+                      disabled={updatingType || isActive}
+                      onPress={async () => {
+                        setUpdatingType(true);
+                        try {
+                          await onUpdateMealType(meal.id, t);
+                        } finally {
+                          setUpdatingType(false);
+                        }
+                      }}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      accessibilityLabel={`Change meal type to ${t}`}
+                    >
+                      <Text style={[styles.mealTypePillText, isActive && styles.mealTypePillTextActive]}>
+                        {t.charAt(0).toUpperCase() + t.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
           {/* Prominent Image Banner */}
           {activeImageUrl ? (
             <TouchableOpacity
@@ -549,6 +588,44 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.textPrimary,
+  },
+  mealTypeEditRow: {
+    marginBottom: 10,
+  },
+  mealTypeEditLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: colors.textSecondary,
+    marginBottom: 6,
+  },
+  mealTypeTrack: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: 16,
+    padding: 4, // outer 16 - pad 4 = inner 12
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 4,
+  },
+  mealTypePill: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mealTypePillActive: {
+    backgroundColor: colors.primary,
+  },
+  mealTypePillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  mealTypePillTextActive: {
+    color: colors.textOnPrimary,
+    fontWeight: '700',
   },
 });
 

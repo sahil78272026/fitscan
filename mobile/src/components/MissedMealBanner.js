@@ -9,6 +9,7 @@ import {
 import Svg, { Path, Circle } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, radius, shadows } from '../theme';
+import { spring, clamp01 } from '../motion/spring';
 
 function SunriseIcon({ size = 13, color = colors.fat || '#DFA035' }) {
   return (
@@ -105,9 +106,31 @@ export default function MissedMealBanner({
   summary,
   isToday,
   onLogMeal,
+  scrollSignal = 0,
 }) {
   const [selectedMealType, setSelectedMealType] = useState(null);
   const [dismissedMeals, setDismissedMeals] = useState({});
+  const [shakeT, setShakeT] = useState(0.65);
+
+  useEffect(() => {
+    if (!scrollSignal) return;
+    let current = 0;
+    const dt = 1 / 60;
+    setShakeT(0);
+    const id = setInterval(() => {
+      current = Math.min(0.65, current + dt);
+      setShakeT(current);
+      if (current >= 0.65) {
+        clearInterval(id);
+      }
+    }, 1000 / 60);
+    return () => clearInterval(id);
+  }, [scrollSignal]);
+
+  const shakeEnvelope = 1 - clamp01(spring(shakeT, 'settle', 0, 1));
+  const shakeX = shakeT > 0 && shakeT < 0.65
+    ? Math.sin(shakeT * Math.PI * 10) * 6 * shakeEnvelope
+    : 0;
 
   useEffect(() => {
     async function loadDismissals() {
@@ -245,7 +268,7 @@ export default function MissedMealBanner({
   };
 
   return (
-    <View style={styles.bannerContainer}>
+    <View style={[styles.bannerContainer, { transform: [{ translateX: shakeX }] }]}>
       <View style={styles.bannerHeaderRow}>
         <View style={styles.badgeRow}>
           <View style={styles.pulseDot} />

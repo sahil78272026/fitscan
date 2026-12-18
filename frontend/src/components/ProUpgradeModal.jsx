@@ -277,7 +277,7 @@ export default function ProUpgradeModal({
       return;
     }
     logout();
-    router.replace("/welcome");
+    router.replace("/login");
   }, [onSignOut, logout, router]);
 
   const handleConfirmDeleteAccount = async ({ confirmation, email }) => {
@@ -403,22 +403,21 @@ export default function ProUpgradeModal({
               {isPro
                 ? "CoreControl Pro Active"
                 : hardWall
-                  ? "Continue on the FitScan App"
-                  : "Get the FitScan Android App"}
+                  ? "Continue on the CoreControl App"
+                  : "Get the CoreControl Android App"}
             </h1>
-            <p className={styles.subtitle}>{trialSubtitle}</p>
-            {effectiveEmail ? (
-              <div className={styles.accountEmailPill}>
-                <span>Signed in as {effectiveEmail}</span>
-              </div>
-            ) : null}
+            <p className={styles.subtitle}>
+              {hardWall && !isPro && !effectiveSuspended
+                ? "Protect your streak, Health Points, and meal history—continue on the CoreControl Android app."
+                : trialSubtitle}
+            </p>
           </div>
 
           {effectiveSuspended ? (
             <div className={styles.suspendedBanner} role="alert">
               <strong>Subscription On Hold — Payment Issue</strong>
               <p>
-                Your subscription is currently paused due to a billing issue. Open the FitScan
+                Your subscription is currently paused due to a billing issue. Open the CoreControl
                 Android app on Google Play to update your payment method and restore access.
               </p>
             </div>
@@ -438,50 +437,39 @@ export default function ProUpgradeModal({
             </div>
           ) : null}
 
-          <div className={styles.featuresList}>
-            <div className={styles.featureItem}>
-              <div className={styles.featureIconBox}>
-                <SparkleIcon size={16} color="var(--color-primary)" />
-              </div>
-              <div className={styles.featureText}>
-                <strong>Snap &amp; Log in 3 Seconds</strong>
-                <p>Photo or text to instant calories &amp; macros.</p>
-              </div>
-            </div>
-
-            <div className={styles.featureItem}>
-              <div className={styles.featureIconBox}>
-                <TargetIcon size={18} color="var(--color-primary)" />
-              </div>
-              <div className={styles.featureText}>
-                <strong>Hit Your Protein &amp; Calorie Goals</strong>
-                <p>Smart portion tracking built for real results.</p>
-              </div>
-            </div>
-
-            <div className={styles.featureItem}>
-              <div className={styles.featureIconBox}>
-                <RefreshIcon size={18} color="var(--color-primary)" />
-              </div>
-              <div className={styles.featureText}>
-                <strong>Meals Tailored to Your Budget</strong>
-                <p>Indian &amp; global plans that adapt as you progress.</p>
-              </div>
-            </div>
-
-            <div className={styles.featureItem}>
-              <div className={styles.featureIconBox}>
-                <ShieldIcon size={18} color="var(--color-primary)" />
-              </div>
-              <div className={styles.featureText}>
-                <strong>Never Lose Your Streak</strong>
-                <p>Full meal history, reminders, and Health Connect sync.</p>
-              </div>
-            </div>
-          </div>
-
           {!isPro ? (
             <>
+              <div className={styles.actionSection}>
+                {isHundredPercent ? (
+                  <button
+                    type="button"
+                    className={styles.upgradeBtn}
+                    onClick={handleRedeemFreeAccess}
+                    disabled={loading}
+                  >
+                    {loading ? "Activating Pro..." : "Activate Promo Access (Free)"}
+                  </button>
+                ) : (
+                  <a
+                    href={PLAY_STORE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.upgradeBtn}
+                  >
+                    Download on Google Play
+                  </a>
+                )}
+
+                <p className={styles.guaranteeNote}>
+                  <LockIcon size={13} color="var(--color-text-tertiary)" />
+                  <span>
+                    {appliedCoupon && !isHundredPercent
+                      ? `Apply ${appliedCoupon.code} (${discountPercent}% OFF) when upgrading in the Android app.`
+                      : "Sign in with the same account in the Android app to upgrade—Pro unlocks web & mobile."}
+                  </span>
+                </p>
+              </div>
+
               <div className={styles.promoWrapper}>
                 <button
                   type="button"
@@ -554,35 +542,46 @@ export default function ProUpgradeModal({
                 ) : null}
               </div>
 
-              <div className={styles.actionSection}>
-                {isHundredPercent ? (
-                  <button
-                    type="button"
-                    className={styles.upgradeBtn}
-                    onClick={handleRedeemFreeAccess}
-                    disabled={loading}
-                  >
-                    {loading ? "Activating Pro..." : "Activate Promo Access (Free)"}
-                  </button>
-                ) : (
-                  <a
-                    href={PLAY_STORE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.upgradeBtn}
-                  >
-                    Download on Google Play
-                  </a>
-                )}
+              <div className={styles.featuresList}>
+                <div className={styles.featureItem}>
+                  <div className={styles.featureIconBox}>
+                    <SparkleIcon size={16} color="var(--color-primary)" />
+                  </div>
+                  <div className={styles.featureText}>
+                    <strong>Snap &amp; Log in 3 Seconds</strong>
+                    <p>Photo or text to instant calories &amp; macros.</p>
+                  </div>
+                </div>
 
-                <p className={styles.guaranteeNote}>
-                  <LockIcon size={13} color="var(--color-text-tertiary)" />
-                  <span>
-                    {appliedCoupon && !isHundredPercent
-                      ? `Apply ${appliedCoupon.code} (${discountPercent}% OFF) when upgrading in the Android app.`
-                      : "Sign in with the same account in the Android app to continue or upgrade."}
-                  </span>
-                </p>
+                <div className={styles.featureItem}>
+                  <div className={styles.featureIconBox}>
+                    <TargetIcon size={18} color="var(--color-primary)" />
+                  </div>
+                  <div className={styles.featureText}>
+                    <strong>Hit Your Protein &amp; Calorie Goals</strong>
+                    <p>Smart portion tracking built for real results.</p>
+                  </div>
+                </div>
+
+                <div className={styles.featureItem}>
+                  <div className={styles.featureIconBox}>
+                    <RefreshIcon size={18} color="var(--color-primary)" />
+                  </div>
+                  <div className={styles.featureText}>
+                    <strong>Meals Tailored to Your Budget</strong>
+                    <p>Indian &amp; global plans that adapt as you progress.</p>
+                  </div>
+                </div>
+
+                <div className={styles.featureItem}>
+                  <div className={styles.featureIconBox}>
+                    <ShieldIcon size={18} color="var(--color-primary)" />
+                  </div>
+                  <div className={styles.featureText}>
+                    <strong>Never Lose Your Streak</strong>
+                    <p>Full meal history, reminders, and Health Connect sync.</p>
+                  </div>
+                </div>
               </div>
             </>
           ) : (
@@ -601,6 +600,11 @@ export default function ProUpgradeModal({
 
           {hardWall || typeof onSignOut === "function" || typeof onDeleteAccount === "function" ? (
             <div className={styles.accountComplianceSection}>
+              {effectiveEmail ? (
+                <div className={styles.accountEmailPill}>
+                  <span>Signed in as {effectiveEmail}</span>
+                </div>
+              ) : null}
               <button
                 type="button"
                 className={styles.signOutBtn}

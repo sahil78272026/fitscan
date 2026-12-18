@@ -25,7 +25,39 @@ import {
   SparkleIcon,
   TargetIcon,
 } from "@/components/ui/Icons";
+import { spring, clamp01, useMotionScene } from "@/motion/spring";
 import styles from "./page.module.css";
+
+function computeWelcomeFrame(t) {
+  const safeT = Math.max(0, Number(t) || 0);
+  const heroOpacity = clamp01(spring(safeT, "soft", 0, 1));
+  const heroTranslateY = spring(safeT, "settle", 14, 0);
+
+  const previewT = Math.max(0, safeT - 0.14);
+  const previewOpacity = clamp01(spring(previewT, "soft", 0, 1));
+  const previewTranslateY = spring(previewT, "settle", 16, 0);
+  const previewProgress = clamp01(spring(previewT * 0.55, "soft", 0, 1));
+
+  const scanEnvelope = clamp01(spring(previewT, "soft", 0, 1));
+  const ringPulse = scanEnvelope * (0.14 + 0.16 * Math.sin(safeT * Math.PI * 0.9));
+  const scanSweep = scanEnvelope * (0.5 + 0.5 * Math.sin(safeT * Math.PI * 1.1));
+
+  const featuresT = Math.max(0, safeT - 0.24);
+  const featuresOpacity = clamp01(spring(featuresT, "soft", 0, 1));
+  const featuresTranslateY = spring(featuresT, "settle", 14, 0);
+
+  return {
+    heroOpacity,
+    heroTranslateY,
+    previewOpacity,
+    previewTranslateY,
+    previewProgress,
+    ringPulse,
+    scanSweep,
+    featuresOpacity,
+    featuresTranslateY,
+  };
+}
 
 const PENDING_ONBOARDING_KEY = "pending_onboarding_goals";
 const PENDING_PLAN_SUMMARY_KEY = "pending_plan_summary";
@@ -53,6 +85,7 @@ function GooglePlayTriangleIcon({ size = 18 }) {
 function WelcomeOnboardingContent() {
   const router = useRouter();
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const welcomeFrame = useMotionScene(computeWelcomeFrame, 3.2);
 
   const [step, setStep] = useState(0);
   const [goalType, setGoalType] = useState("fat_loss");
@@ -368,7 +401,13 @@ function WelcomeOnboardingContent() {
             {/* STEP 0: WELCOME HERO */}
             {step === 0 ? (
               <div className={styles.welcomeContainer}>
-                <div className={styles.welcomeHero}>
+                <div
+                  className={styles.welcomeHero}
+                  style={{
+                    opacity: welcomeFrame.heroOpacity,
+                    transform: `translateY(${welcomeFrame.heroTranslateY}px)`,
+                  }}
+                >
                   <div className={styles.logoFrame}>
                     <Image
                       unoptimized
@@ -384,55 +423,125 @@ function WelcomeOnboardingContent() {
                     <SparkleIcon size={13} color="var(--color-primary)" />
                     <span className={styles.eyebrowText}>KINETIC NUTRITION</span>
                   </div>
-                  <h1 className={styles.welcomeTitle}>CoreControl</h1>
-                  <p className={styles.welcomeSubtitle}>
-                    Personalized nutrition, budget-smart meal plans, and daily
-                    macro &amp; streak insights.
-                  </p>
+                  <h1 className={styles.welcomeTitle}>Snap. Track. Thrive.</h1>
                 </div>
 
-                <div className={styles.featureList}>
-                  <div className={styles.featureRow}>
-                    <div className={styles.featureIconBox}>
-                      <TargetIcon size={18} color="var(--color-primary)" />
+                {/* Immersive Motion-UI Hero Ring + Macro Bars + Scan Strip */}
+                <div
+                  className={styles.previewCard}
+                  style={{
+                    opacity: welcomeFrame.previewOpacity,
+                    transform: `translateY(${welcomeFrame.previewTranslateY}px)`,
+                  }}
+                >
+                  <div className={styles.heroRingTop}>
+                    <div className={styles.showcaseRingBox}>
+                      <span
+                        aria-hidden="true"
+                        className={styles.showcaseRingHalo}
+                        style={{ opacity: welcomeFrame.ringPulse }}
+                      />
+                      <svg width="124" height="124" viewBox="0 0 124 124" aria-hidden="true">
+                        <circle
+                          cx="62"
+                          cy="62"
+                          r="50"
+                          fill="none"
+                          stroke="var(--color-raised, #F4EFEA)"
+                          strokeWidth="10"
+                        />
+                        <circle
+                          cx="62"
+                          cy="62"
+                          r="50"
+                          fill="none"
+                          stroke="var(--color-accent, #2E6B34)"
+                          strokeWidth="10"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 50}
+                          strokeDashoffset={
+                            2 * Math.PI * 50 * (1 - 0.84 * welcomeFrame.previewProgress)
+                          }
+                          transform="rotate(-90 62 62)"
+                        />
+                      </svg>
+                      <div className={styles.showcaseRingCenter}>
+                        <span className={`${styles.showcaseRingNum} tabularNums`}>
+                          {Math.round(1840 * welcomeFrame.previewProgress).toLocaleString()}
+                        </span>
+                        <span className={styles.showcaseRingUnit}>kcal</span>
+                      </div>
                     </div>
-                    <div className={styles.featureTextCol}>
-                      <h2 className={styles.featureTitle}>Smart Macro &amp; Streak Insights</h2>
-                      <p className={styles.featureDesc}>
-                        Track daily calories, macro balance, streaks, and weight
-                        trends in one place.
-                      </p>
+                    <div className={styles.heroRightCol}>
+                      <div className={styles.heroScoreBadge}>
+                        <span className={`${styles.heroScoreNum} tabularNums`}>
+                          {Math.round(88 * welcomeFrame.previewProgress)}
+                        </span>
+                        <span className={styles.heroScoreLabel}>HEALTH PTS</span>
+                      </div>
+                      <div className={styles.macroBarsStack}>
+                        {[
+                          { label: "Protein", val: 138, pct: 92, color: "var(--color-protein)" },
+                          { label: "Carbs", val: 192, pct: 80, color: "var(--color-carbs)" },
+                          { label: "Fat", val: 54, pct: 74, color: "var(--color-fat)" },
+                        ].map((m) => (
+                          <div key={m.label} className={styles.macroBarRow}>
+                            <div className={styles.macroBarLabelRow}>
+                              <span className={styles.macroBarName}>{m.label}</span>
+                              <span className={`${styles.macroBarVal} tabularNums`}>
+                                {Math.round(m.val * welcomeFrame.previewProgress)}g
+                              </span>
+                            </div>
+                            <div className={styles.macroBarTrack} aria-hidden="true">
+                              <div
+                                className={styles.macroBarFill}
+                                style={{
+                                  width: `${Math.round(m.pct * welcomeFrame.previewProgress)}%`,
+                                  backgroundColor: m.color,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
+                </div>
 
-                  <div className={styles.featureRow}>
-                    <div className={styles.featureIconBox}>
-                      <MealsTabIcon size={18} color="var(--color-primary)" />
-                    </div>
-                    <div className={styles.featureTextCol}>
-                      <h2 className={styles.featureTitle}>Tailored Meal Plans</h2>
-                      <p className={styles.featureDesc}>
-                        Indian &amp; global recipes calibrated to your budget and
-                        protein goals.
-                      </p>
-                    </div>
+                {/* Compact Animated Scan Strip */}
+                <div
+                  className={styles.scanStripCard}
+                  style={{
+                    opacity: welcomeFrame.featuresOpacity,
+                    transform: `translateY(${welcomeFrame.featuresTranslateY}px)`,
+                  }}
+                >
+                  <div className={styles.scanPlateMini} aria-hidden="true">
+                    <svg width="36" height="36" viewBox="0 0 48 48" fill="none">
+                      <circle cx="24" cy="24" r="18" stroke="var(--color-border-hover, #D2C9BB)" strokeWidth="2" />
+                      <circle cx="24" cy="24" r="11" fill="var(--color-primary-light, #EDF4E8)" stroke="var(--color-accent, #2E6B34)" strokeWidth="1.5" />
+                    </svg>
+                    <div
+                      className={styles.scanLaserLine}
+                      style={{ top: `${14 + welcomeFrame.scanSweep * 64}%` }}
+                    />
                   </div>
-
-                  <div className={styles.featureRow}>
-                    <div className={styles.featureIconBox}>
-                      <CameraIcon size={18} color="var(--color-primary)" />
-                    </div>
-                    <div className={styles.featureTextCol}>
-                      <h2 className={styles.featureTitle}>
-                        Instant Meal Scanning
-                      </h2>
-                      <p className={styles.featureDesc}>
-                        Snap a photo or type what you ate for accurate calorie
-                        &amp; macro tracking.
-                      </p>
-                    </div>
+                  <div className={styles.scanStripInfo}>
+                    <span className={styles.scanFrameTag}>AI MEAL SCAN</span>
+                    <span className={`${styles.scanStripVal} tabularNums`}>
+                      {Math.round(520 * welcomeFrame.previewProgress)} kcal ·{" "}
+                      {Math.round(42 * welcomeFrame.previewProgress)}g P
+                    </span>
                   </div>
+                </div>
 
+                <div
+                  className={styles.compactHighlights}
+                  style={{
+                    opacity: welcomeFrame.featuresOpacity,
+                    transform: `translateY(${welcomeFrame.featuresTranslateY}px)`,
+                  }}
+                >
                   <a
                     href={PLAY_STORE_URL}
                     target="_blank"
@@ -440,20 +549,12 @@ function WelcomeOnboardingContent() {
                     className={styles.playStoreCard}
                   >
                     <div className={styles.playStoreIconBox}>
-                      <GooglePlayTriangleIcon size={18} />
+                      <GooglePlayTriangleIcon size={16} />
                     </div>
                     <div className={styles.playStoreTextCol}>
-                      <div className={styles.playStoreTitle}>
-                        Get the Android App
-                      </div>
-                      <div className={styles.playStoreSub}>
-                        Download on Google Play for a more personalized experience
-                      </div>
+                      <div className={styles.playStoreTitle}>Get the Android App</div>
                     </div>
-                    <ChevronRightIcon
-                      size={18}
-                      color="var(--color-primary)"
-                    />
+                    <ChevronRightIcon size={16} color="var(--color-primary)" />
                   </a>
                 </div>
 

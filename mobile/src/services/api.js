@@ -369,6 +369,13 @@ export async function deleteMeal(mealId) {
   return request(`/meals/${mealId}`, { method: 'DELETE' });
 }
 
+export async function updateMeal(mealId, payload) {
+  return request(`/meals/${mealId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function updateFoodItemPortion(mealId, itemId, quantity) {
   return request(`/meals/${mealId}/items/${itemId}`, {
     method: 'PATCH',

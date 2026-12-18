@@ -54,6 +54,8 @@ function getLocalCachedMealImage(mealId) {
   }
 }
 
+const MEAL_TYPES = ["breakfast", "lunch", "snack", "dinner"];
+
 export default function MealCard({
   meal,
   isToday = true,
@@ -61,12 +63,14 @@ export default function MealCard({
   onPreviewImage,
   onUpdateItemPortion,
   onUpdateMeal,
+  onUpdateMealType,
   defaultExpanded = false,
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [deleting, setDeleting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [updatingType, setUpdatingType] = useState(false);
 
   const localUri = useSyncExternalStore(
     subscribeStorage,
@@ -247,6 +251,36 @@ export default function MealCard({
 
       {expanded ? (
         <div className={styles.expandedBody}>
+          {onUpdateMealType ? (
+            <div className={styles.mealTypeEditRow}>
+              <span className={styles.mealTypeEditLabel}>MEAL TYPE</span>
+              <div className={styles.mealTypeTrack} role="tablist" aria-label="Update meal type">
+                {MEAL_TYPES.map((t) => {
+                  const isActive = mealTypeKey === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      disabled={updatingType || isActive}
+                      className={`${styles.mealTypePill} ${isActive ? styles.mealTypePillActive : ""}`}
+                      onClick={async () => {
+                        setUpdatingType(true);
+                        try {
+                          await onUpdateMealType(meal.id, t);
+                        } finally {
+                          setUpdatingType(false);
+                        }
+                      }}
+                    >
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           {activeImageUrl ? (
             <button
               type="button"

@@ -22,6 +22,7 @@ import { logMeal, scanMealImage, scanMealImageBase64, getSettings, getDailySumma
 import { uploadMealImageToFirebase, auth } from '../services/firebase';
 import { ScreenHeader, Button } from '../components/ui';
 import { colors, spacing, typography, radius } from '../theme';
+import { spring, clamp01 } from '../motion/spring';
 import OnboardingModal from '../components/OnboardingModal';
 import RecentMealsChips from '../components/RecentMealsChips';
 import useSubscription from '../hooks/useSubscription';
@@ -45,8 +46,23 @@ export default function ScanMealScreen({ navigation, route }) {
   const [recentItems, setRecentItems] = useState([]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [glowT, setGlowT] = useState(0);
   const cameraRef = useRef(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+
+  useEffect(() => {
+    const dt = 1 / 30;
+    let current = 0;
+    const id = setInterval(() => {
+      current = (current + dt) % 2.4;
+      setGlowT(current);
+    }, 1000 / 30);
+    return () => clearInterval(id);
+  }, []);
+
+  const glowEnvelope = clamp01(spring(glowT, 'soft', 0, 1));
+  const glowPulse = 0.5 + 0.5 * Math.sin(glowT * Math.PI * 1.6);
+  const scanBoxGlowOpacity = glowEnvelope * (0.28 + 0.42 * glowPulse);
 
   const mealDate = route?.params?.mealDate || null;
 
@@ -357,15 +373,24 @@ export default function ScanMealScreen({ navigation, route }) {
           )}
 
           {/* Image Preview Box */}
-          <TouchableOpacity style={styles.imageBox} onPress={pickImage} activeOpacity={0.8}>
-            {imageUri ? (
-              <Image source={{ uri: imageUri }} style={styles.previewImage} />
-            ) : (
-              <View style={styles.placeholder}>
-                <Text style={styles.placeholderText}>Tap to select or take meal photo</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.imageBoxGlowWrap}>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.imageBoxGlowRing,
+                { opacity: scanBoxGlowOpacity },
+              ]}
+            />
+            <TouchableOpacity style={styles.imageBox} onPress={pickImage} activeOpacity={0.8}>
+              {imageUri ? (
+                <Image source={{ uri: imageUri }} style={styles.previewImage} />
+              ) : (
+                <View style={styles.placeholder}>
+                  <Text style={styles.placeholderText}>Tap to select or take meal photo</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
 
           {/* Action Buttons for Camera / Gallery */}
           <View style={styles.mediaRow}>
@@ -592,15 +617,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  imageBoxGlowWrap: {
+    position: 'relative',
+    marginBottom: 16,
+  },
+  imageBoxGlowRing: {
+    position: 'absolute',
+    top: -4,
+    left: -4,
+    right: -4,
+    bottom: -4,
+    borderRadius: 20, // outer 20 - pad 4 = inner 16
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(46, 107, 52, 0.06)',
+  },
   imageBox: {
     height: 190,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg || 16,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: colors.primary,
     borderStyle: 'dashed',
     overflow: 'hidden',
-    marginBottom: 16,
   },
   previewImage: {
     width: '100%',

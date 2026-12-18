@@ -1,0 +1,118 @@
+.card {
+  background: var(--color-surface, #FFFFFF);
+  /* outer 24 - pad 12 = inner 12 */
+  border-radius: 24px;
+  padding: 12px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  margin-bottom: 14px;
+}
+
+.headerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: var(--color-text3, #8E9E8E);
+}
+
+.title {
+  margin: 1px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
+}
+
+.scoreWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.scoreValue {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-accent, #2E6B34);
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreMax {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.tierPill {
+  background: var(--color-primary-light, #EDF4E8);
+  border-radius: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-accent, #2E6B34);
+}
+
+.trackOuter {
+  height: 10px;
+  /* outer 12 - pad 2 = inner 10 */
+  border-radius: 12px;
+  padding: 2px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border, #E8E2D8);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.trackFill {
+  height: 100%;
+  border-radius: 10px;
+  background: var(--color-accent, #2E6B34);
+}
+
+.pillarsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.pillarTile {
+  background: var(--color-raised, #F4EFEA);
+  border-radius: 12px;
+  padding: 8px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pillarLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text2, #667766);
+}
+
+.pillarPts {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text, #1A241A);
+  font-variant-numeric: tabular-nums;
+}
+
+.pillarMax {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--color-text3, #8E9E8E);
+}
+
+@media (max-width: 460px) {
+  .pillarsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

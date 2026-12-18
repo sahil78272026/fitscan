@@ -490,7 +490,23 @@
   font-weight: 700;
 }
 
+.scanGlowWrap {
+  position: relative;
+  display: flex;
+}
+
+.scanGlowRing {
+  position: absolute;
+  inset: -3px;
+  /* outer 15 - pad 3 = inner 12 */
+  border-radius: 15px;
+  border: 1.5px solid var(--color-accent, #2E6B34);
+  background: var(--color-primary-subtle, rgba(46, 107, 52, 0.08));
+  pointer-events: none;
+}
+
 .secondaryBtn {
+  width: 100%;
   background: var(--color-raised, #F4EFEA);
   border: 1px solid var(--color-border, #E8E2D8);
   /* outer 24 - pad 12 = inner 12 */
@@ -500,6 +516,18 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.scanPhotoBtn {
+  position: relative;
+  background: var(--color-surface, #FFFFFF);
+  border-color: var(--color-accent, #2E6B34);
+}
+
+.scanPhotoBtnText {
+  color: var(--color-accent, #2E6B34);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .secondaryBtn:hover:not(:disabled) {

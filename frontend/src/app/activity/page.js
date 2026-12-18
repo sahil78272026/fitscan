@@ -617,13 +617,23 @@ function ActivityContent() {
     const fCals = Math.round(f * 9);
     const macroCalsTotal = pCals + cCals + fCals;
 
-    const pPct = Math.min(100, Math.round((p / pGoal) * 100));
-    const cPct = Math.min(100, Math.round((c / cGoal) * 100));
-    const fPct = Math.min(100, Math.round((f / fGoal) * 100));
+    const pPct = pGoal > 0 ? Math.round((p / pGoal) * 100) : 0;
+    const cPct = cGoal > 0 ? Math.round((c / cGoal) * 100) : 0;
+    const fPct = fGoal > 0 ? Math.round((f / fGoal) * 100) : 0;
 
     const pRatio = macroCalsTotal > 0 ? (pCals / macroCalsTotal) * 100 : 33.3;
     const cRatio = macroCalsTotal > 0 ? (cCals / macroCalsTotal) * 100 : 33.3;
     const fRatio = macroCalsTotal > 0 ? (fCals / macroCalsTotal) * 100 : 33.4;
+    const rawRatios = [pRatio, cRatio, fRatio];
+    const floored = rawRatios.map(Math.floor);
+    const rem = 100 - floored.reduce((a, b) => a + b, 0);
+    const order = rawRatios
+      .map((val, idx) => ({ idx, frac: val - floored[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < rem; i++) {
+      floored[order[i % 3].idx] += 1;
+    }
+    const [pRatioPct, cRatioPct, fRatioPct] = floored;
 
     return (
       <section
@@ -641,7 +651,7 @@ function ActivityContent() {
           </div>
           <span className={styles.macroRatioBadge}>
             {macroCalsTotal > 0
-              ? `${Math.round(pRatio)}% P • ${Math.round(cRatio)}% C • ${Math.round(fRatio)}% F`
+              ? `${pRatioPct}% P • ${cRatioPct}% C • ${fRatioPct}% F`
               : "P · C · F"}
           </span>
         </div>
@@ -700,7 +710,7 @@ function ActivityContent() {
               <div
                 className={styles.macroBarFill}
                 style={{
-                  width: `${pPct}%`,
+                  width: `${Math.min(100, pPct)}%`,
                   backgroundColor: "var(--color-protein)",
                 }}
               />
@@ -734,7 +744,7 @@ function ActivityContent() {
               <div
                 className={styles.macroBarFill}
                 style={{
-                  width: `${cPct}%`,
+                  width: `${Math.min(100, cPct)}%`,
                   backgroundColor: "var(--color-carbs)",
                 }}
               />
@@ -768,7 +778,7 @@ function ActivityContent() {
               <div
                 className={styles.macroBarFill}
                 style={{
-                  width: `${fPct}%`,
+                  width: `${Math.min(100, fPct)}%`,
                   backgroundColor: "var(--color-fat)",
                 }}
               />
@@ -1103,7 +1113,7 @@ function ActivityContent() {
             </p>
             <p className={styles.activityMeta}>
               Goal: {w.goal.toLocaleString()} kcal{" "}
-              {w.cals > 0 ? `• ${Math.round((w.cals / w.goal) * 100)}%` : ""}
+              {w.cals > 0 && w.goal > 0 ? `• ${Math.round((w.cals / w.goal) * 100)}%` : ""}
             </p>
           </div>
         </div>

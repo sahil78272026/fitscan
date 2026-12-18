@@ -34,6 +34,7 @@ import {
   getMorningBriefing,
   logMeal,
   deleteMeal,
+  updateMeal,
   updateFoodItemPortion,
   getSettings,
   logWeight,
@@ -54,6 +55,7 @@ import {
   MotionFloatingLogButton,
 } from '../components/MotionHomeElements';
 import MotionProBadge from '../components/MotionProBadge';
+import HealthPointsCard from '../components/HealthPointsCard';
 import { RecedeExit } from '../motion/RecedeExit';
 import useSubscription from '../hooks/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -262,6 +264,8 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
   const [userSettings, setUserSettings] = useState(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [missedScrollSignal, setMissedScrollSignal] = useState(0);
+  const lastScrollShakeYRef = useRef(0);
   const [deletingMealIds, setDeletingMealIds] = useState([]);
   const hasCheckedOnboarding = React.useRef(false);
   const isInitialMountDate = React.useRef(true);
@@ -314,6 +318,10 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     const scrolled = offsetY > 25;
     if (scrolled !== isScrolled) {
       setIsScrolled(scrolled);
+    }
+    if (Math.abs(offsetY - lastScrollShakeYRef.current) > 90) {
+      lastScrollShakeYRef.current = offsetY;
+      setMissedScrollSignal((n) => n + 1);
     }
   };
 
@@ -689,6 +697,27 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     ]);
   };
 
+  const handleUpdateMealType = async (mealId, newMealType) => {
+    if (!requireAccess('Upgrade to CoreControl Pro to update meal type.')) {
+      return;
+    }
+    try {
+      const updatedMeal = await updateMeal(mealId, { meal_type: newMealType });
+      setSummary((prev) => applyUpdatedMealToSummary(prev, updatedMeal));
+      showToast({
+        type: 'success',
+        title: 'Meal Updated',
+        message: `Moved to ${newMealType}.`,
+      });
+    } catch (err) {
+      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to update meals.')) {
+        return;
+      }
+      Alert.alert('Update Failed', err.message || 'Could not update meal type.');
+      throw err;
+    }
+  };
+
   const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
     if (!requireAccess('Upgrade to CoreControl Pro to adjust meal portions.')) {
       return;
@@ -885,6 +914,19 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           }
         />
 
+        <HealthPointsCard
+          t={motionFrame.t}
+          eatenCals={consumedCals}
+          goalCals={goalCals}
+          protein={summary?.total_protein || 0}
+          proteinGoal={summary?.protein_goal || 150}
+          mealCount={summary?.meal_count || 0}
+          waterMl={summary?.water_ml || 0}
+          waterGoal={userSettings?.water_goal_ml || 2500}
+          steps={summary?.steps || 0}
+          stepsGoal={userSettings?.steps_goal || 8000}
+        />
+
         {/* Today's Planned Meals Quick-Access Widget */}
         {isToday && activePlan?.meals?.length > 0 && (
           <View style={styles.plannedMealsContainer}>
@@ -1074,6 +1116,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             summary={summary}
             isToday={isToday}
             onLogMeal={handleTriggerMealLog}
+            scrollSignal={missedScrollSignal}
           />
         )}
 
@@ -1188,6 +1231,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                   onDelete={handleDeleteMeal}
                   onPreviewImage={setPreviewImage}
                   onUpdateItemPortion={handleUpdateItemPortion}
+                  onUpdateMealType={handleUpdateMealType}
                 />
               </RecedeExit>
             ))

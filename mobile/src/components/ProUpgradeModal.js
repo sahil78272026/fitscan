@@ -918,17 +918,14 @@ export default function ProUpgradeModal({
                     {isPro
                       ? 'CoreControl Pro Active'
                       : hardWall
-                        ? 'Continue with CoreControl Pro'
+                        ? 'Keep Your Momentum'
                         : 'Unlock CoreControl Pro'}
                   </Text>
-                  <Text style={styles.subtitle}>{trialSubtitle}</Text>
-                  {effectiveEmail ? (
-                    <View style={styles.accountEmailPill}>
-                      <Text style={styles.accountEmailText}>
-                        Signed in as {effectiveEmail}
-                      </Text>
-                    </View>
-                  ) : null}
+                  <Text style={styles.subtitle}>
+                    {hardWall && !isPro && !isSuspended
+                      ? 'Protect your streak, Health Points, and logged meal history.'
+                      : trialSubtitle}
+                  </Text>
                 </View>
 
                 {/* Suspended / Billing Issue Banner */}
@@ -950,58 +947,7 @@ export default function ProUpgradeModal({
                   </View>
                 )}
 
-                {/* Feature Highlights Grid */}
-                <View style={styles.featuresList}>
-                  <View style={styles.featureItem}>
-                    <View style={styles.featureIconBox}>
-                      <SparkleIcon size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Snap & Log in 3 Seconds</Text>
-                      <Text style={styles.featureDesc}>
-                        Photo or text to instant calories & macros.
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.featureItem}>
-                    <View style={styles.featureIconBox}>
-                      <TargetIcon size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Hit Your Protein & Calorie Goals</Text>
-                      <Text style={styles.featureDesc}>
-                        Smart portion tracking built for real results.
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.featureItem}>
-                    <View style={styles.featureIconBox}>
-                      <RefreshIcon size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Meals Tailored to Your Budget</Text>
-                      <Text style={styles.featureDesc}>
-                        Indian & global plans that adapt as you progress.
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.featureItem}>
-                    <View style={styles.featureIconBox}>
-                      <ShieldIcon size={18} color={colors.primary} />
-                    </View>
-                    <View style={styles.featureTextWrapper}>
-                      <Text style={styles.featureTitle}>Never Lose Your Streak</Text>
-                      <Text style={styles.featureDesc}>
-                        Full meal history, reminders, and progress insights.
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Subscription Plan Selector Cards */}
+                {/* Subscription Plan Selector Cards (Above the Fold) */}
                 {!isPro && (
                   <View style={styles.plansSection}>
                     <Text style={styles.plansSectionLabel}>Choose Your Plan</Text>
@@ -1303,6 +1249,65 @@ export default function ProUpgradeModal({
                       </TouchableOpacity>
                     </>
                   )}
+
+                  {/* Feature Highlights Grid (Below CTA) */}
+                  <View style={[styles.featuresList, { marginTop: 18, marginBottom: 4 }]}>
+                    <View style={styles.featureItem}>
+                      <View style={styles.featureIconBox}>
+                        <SparkleIcon size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.featureTextWrapper}>
+                        <Text style={styles.featureTitle}>Snap & Log in 3 Seconds</Text>
+                        <Text style={styles.featureDesc}>
+                          Photo or text to instant calories & macros.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.featureItem}>
+                      <View style={styles.featureIconBox}>
+                        <TargetIcon size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.featureTextWrapper}>
+                        <Text style={styles.featureTitle}>Hit Your Protein & Calorie Goals</Text>
+                        <Text style={styles.featureDesc}>
+                          Smart portion tracking built for real results.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.featureItem}>
+                      <View style={styles.featureIconBox}>
+                        <RefreshIcon size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.featureTextWrapper}>
+                        <Text style={styles.featureTitle}>Meals Tailored to Your Budget</Text>
+                        <Text style={styles.featureDesc}>
+                          Indian & global plans that adapt as you progress.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.featureItem}>
+                      <View style={styles.featureIconBox}>
+                        <ShieldIcon size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.featureTextWrapper}>
+                        <Text style={styles.featureTitle}>Never Lose Your Streak</Text>
+                        <Text style={styles.featureDesc}>
+                          Full meal history, reminders, and progress insights.
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {effectiveEmail ? (
+                    <View style={[styles.accountEmailPill, { alignSelf: 'center', marginTop: 12 }]}>
+                      <Text style={styles.accountEmailText}>
+                        Signed in as {effectiveEmail}
+                      </Text>
+                    </View>
+                  ) : null}
 
                   {/* Account Compliance Actions (Sign Out & Delete Account) */}
                   {(hardWall || typeof onSignOut === 'function' || typeof onDeleteAccount === 'function') && (

@@ -17,7 +17,64 @@ import {
   updateUserGoals,
 } from "@/lib/api";
 import { uploadMealImageToFirebase } from "@/lib/firebase";
+import { spring, clamp01, useMotionScene } from "@/motion/spring";
 import styles from "./page.module.css";
+
+function computeScanFrame(t) {
+  const safeT = Math.max(0, Number(t) || 0);
+  const envelope = clamp01(spring(safeT, "soft", 0, 1));
+  const pulse = 0.5 + 0.5 * Math.sin(safeT * Math.PI * 1.6);
+  return {
+    glowOpacity: envelope * (0.28 + 0.42 * pulse),
+    glowScale: 1 + envelope * (0.012 * pulse),
+  };
+}
+
+function ScanPhotoGlowWrap({ previewUrl, onPickGallery, onClearPhoto }) {
+  const frame = useMotionScene(computeScanFrame, 2.4);
+
+  return (
+    <div className={styles.imageBoxWrap}>
+      <span
+        aria-hidden="true"
+        className={styles.imageBoxGlowRing}
+        style={{
+          opacity: frame.glowOpacity,
+          transform: `scale(${frame.glowScale})`,
+        }}
+      />
+      <button
+        type="button"
+        className={styles.imageBox}
+        onClick={onPickGallery}
+        aria-label={previewUrl ? "Change meal photo" : "Select meal photo"}
+      >
+        {previewUrl ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={previewUrl} alt="Selected meal" className={styles.previewImage} />
+        ) : (
+          <div className={styles.placeholder}>
+            <CameraIcon size={32} color="var(--color-primary)" />
+            <span className={styles.placeholderText}>
+              Tap to select or take meal photo
+            </span>
+          </div>
+        )}
+      </button>
+
+      {previewUrl ? (
+        <button
+          type="button"
+          className={styles.removePhotoBtn}
+          onClick={onClearPhoto}
+          aria-label="Remove selected photo"
+        >
+          <CloseIcon size={14} color="var(--color-text-primary)" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 function getInitialMealType() {
   if (typeof window === "undefined") return "lunch";
@@ -484,37 +541,11 @@ function ScanMealContent() {
         ) : null}
 
         {/* Image Preview Box */}
-        <div className={styles.imageBoxWrap}>
-          <button
-            type="button"
-            className={styles.imageBox}
-            onClick={handlePickGallery}
-            aria-label={previewUrl ? "Change meal photo" : "Select meal photo"}
-          >
-            {previewUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={previewUrl} alt="Selected meal" className={styles.previewImage} />
-            ) : (
-              <div className={styles.placeholder}>
-                <CameraIcon size={32} color="var(--color-primary)" />
-                <span className={styles.placeholderText}>
-                  Tap to select or take meal photo
-                </span>
-              </div>
-            )}
-          </button>
-
-          {previewUrl ? (
-            <button
-              type="button"
-              className={styles.removePhotoBtn}
-              onClick={clearPhoto}
-              aria-label="Remove selected photo"
-            >
-              <CloseIcon size={14} color="var(--color-text-primary)" />
-            </button>
-          ) : null}
-        </div>
+        <ScanPhotoGlowWrap
+          previewUrl={previewUrl}
+          onPickGallery={handlePickGallery}
+          onClearPhoto={clearPhoto}
+        />
 
         {/* Camera / Gallery Inputs */}
         <input

@@ -190,6 +190,11 @@ export default function AppNavigator({ user }) {
     refreshSubscription,
   } = useSubscription();
 
+  const wasAuthenticatedRef = React.useRef(Boolean(user));
+  if (user) {
+    wasAuthenticatedRef.current = true;
+  }
+
   React.useEffect(() => {
     if (
       justUpgradedCelebration &&
@@ -265,6 +270,7 @@ export default function AppNavigator({ user }) {
       <NavigationContainer ref={navigationRef}>
         <StatusBar style="dark" />
         <Stack.Navigator
+          initialRouteName={!user && wasAuthenticatedRef.current ? 'Login' : 'WelcomeOnboarding'}
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.background },

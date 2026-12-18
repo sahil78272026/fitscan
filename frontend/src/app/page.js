@@ -36,6 +36,7 @@ import MealDetailModal from "@/components/MealDetailModal";
 import OnboardingWizard from "@/components/OnboardingWizard";
 import MealPlanSelector from "@/components/MealPlanSelector";
 import MotionProBadge from "@/components/MotionProBadge";
+import HealthPointsCard from "@/components/HealthPointsCard";
 import { MotionLoadingOverlay } from "@/components/MotionLoader";
 import {
   useHomeMotionScene,
@@ -56,6 +57,7 @@ import {
   getMorningBriefing,
   logMeal,
   deleteMeal,
+  updateMeal,
   updateFoodItemPortion,
   updateUserGoals,
   getSuggestedMealPlans,
@@ -649,6 +651,28 @@ function HomePageContent() {
     }
   };
 
+  const handleUpdateMealType = async (mealId, newMealType) => {
+    if (!requireAccess("Upgrade to CoreControl Pro to update meal type.")) {
+      return;
+    }
+    try {
+      const updatedMeal = await updateMeal(mealId, { meal_type: newMealType });
+      setSummary((prev) => applyUpdatedMealToSummary(prev, updatedMeal));
+      showToast(`Moved meal to ${newMealType}.`);
+    } catch (err) {
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to update meals."
+        )
+      ) {
+        return;
+      }
+      showToast(err?.message || "Could not update meal type.", "error");
+      throw err;
+    }
+  };
+
   const handleUpdateItemPortion = async (mealId, itemId, newQuantity) => {
     if (!requireAccess("Upgrade to CoreControl Pro to adjust meal portions.")) {
       return;
@@ -837,6 +861,19 @@ function HomePageContent() {
           frame={motionFrame}
           onPressRing={() => router.push(activityHref)}
           onPressFooter={() => router.push(activityHref)}
+        />
+
+        <HealthPointsCard
+          t={motionFrame.t}
+          eatenCals={consumedCals}
+          goalCals={goalCals}
+          protein={summary?.total_protein || 0}
+          proteinGoal={summary?.protein_goal || 150}
+          mealCount={summary?.meal_count || 0}
+          waterMl={summary?.water_ml || 0}
+          waterGoal={userSettings?.water_goal_ml || 2500}
+          steps={summary?.steps || 0}
+          stepsGoal={userSettings?.steps_goal || 8000}
         />
 
         {/* Today's Planned Meals Horizontal Carousel */}
@@ -1122,6 +1159,7 @@ function HomePageContent() {
                   onDelete={handleDeleteMeal}
                   onPreviewImage={setPreviewImage}
                   onUpdateItemPortion={handleUpdateItemPortion}
+                  onUpdateMealType={handleUpdateMealType}
                 />
               </RecedeExit>
             ))

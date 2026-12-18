@@ -319,6 +319,47 @@
   border-radius: 6px;
 }
 
+.mealTypeEditRow {
+  margin-bottom: 10px;
+}
+
+.mealTypeEditLabel {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
+}
+
+.mealTypeTrack {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  /* outer 16 - pad 4 = inner 12 */
+  border-radius: 16px;
+  background: var(--color-raised, #F4EFEA);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.mealTypePill {
+  border: none;
+  background: transparent;
+  border-radius: 12px;
+  padding: 7px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.mealTypePillActive {
+  background: var(--color-accent, #2E6B34);
+  color: var(--color-accent-text, #FFFFFF);
+  font-weight: 700;
+}
+
 .foodItemPortionEditable {
   border: 1px solid var(--color-primary-border);
   background: var(--color-primary-light);

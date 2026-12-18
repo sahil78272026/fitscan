@@ -475,7 +475,7 @@ export default function ProfilePage() {
         message: "Your account and personal data have been permanently removed.",
       });
       logout();
-      router.replace("/welcome");
+      router.replace("/login");
     } finally {
       setDeleting(false);
     }
@@ -1018,7 +1018,7 @@ export default function ProfilePage() {
             fullWidth
             onClick={() => {
               logout();
-              router.replace("/welcome");
+              router.replace("/login");
             }}
           >
             Logout of Account

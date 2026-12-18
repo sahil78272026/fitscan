@@ -400,7 +400,7 @@ export function SubscriptionProvider({ children }) {
   const handleSignOut = useCallback(() => {
     setShowUpgradeModal(false);
     logout();
-    router.replace("/welcome");
+    router.replace("/login");
   }, [logout, router]);
 
   const contextValue = useMemo(

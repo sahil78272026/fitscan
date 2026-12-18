@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, shadows, typography } from '../theme';
+import { font } from '../theme/tokens';
+import { spring, clamp01 } from '../motion/spring';
 import CalorieRing from '../components/CalorieRing';
 import {
   clampWeight,
@@ -232,6 +234,23 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   const calcTimer = useRef(null);
   const scrollViewRef = useRef(null);
   const isTransitioning = useRef(false);
+  const [welcomeT, setWelcomeT] = useState(0);
+
+  useEffect(() => {
+    if (step !== 0) return undefined;
+    let current = 0;
+    const dt = 1 / 60;
+    const id = setInterval(() => {
+      current = (current + dt * 0.55) % 3.6;
+      setWelcomeT(current);
+    }, 1000 / 60);
+    return () => clearInterval(id);
+  }, [step]);
+
+  const welcomeProgress = clamp01(spring(Math.max(0, welcomeT - 0.15), 'soft', 0, 1));
+  const scanEnvelope = clamp01(spring(Math.max(0, welcomeT - 0.15), 'soft', 0, 1));
+  const ringPulse = scanEnvelope * (0.14 + 0.16 * Math.sin(welcomeT * Math.PI * 0.9));
+  const scanSweep = scanEnvelope * (0.5 + 0.5 * Math.sin(welcomeT * Math.PI * 1.1));
 
   useEffect(() => {
     return () => {
@@ -530,47 +549,108 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                     <SparkIcon size={13} color={colors.primary} />
                     <Text style={styles.eyebrowText}>KINETIC NUTRITION</Text>
                   </View>
-                  <Text style={styles.welcomeTitle}>CoreControl</Text>
-                  <Text style={styles.welcomeSubtitle}>
-                    Personalized nutrition, budget-smart meal plans, and an account-aware AI Health Coach.
-                  </Text>
+                  <Text style={styles.welcomeTitle}>Snap. Track. Thrive.</Text>
                 </View>
 
-                <View style={styles.featureList}>
-                  <View style={styles.featureRow}>
-                    <View style={styles.featureIconBox}>
-                      <FeatureIcon type="coach" />
+                {/* Immersive Motion-UI Hero Ring + Macro Bars + Scan Strip */}
+                <View style={styles.showcaseCard}>
+                  <View style={styles.heroRingTop}>
+                    <View style={styles.showcaseRingBox}>
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.showcaseRingHalo,
+                          { opacity: ringPulse },
+                        ]}
+                      />
+                      <Svg width={124} height={124} viewBox="0 0 124 124">
+                        <Circle
+                          cx="62"
+                          cy="62"
+                          r="50"
+                          fill="none"
+                          stroke={colors.surfaceElevated}
+                          strokeWidth="10"
+                        />
+                        <Circle
+                          cx="62"
+                          cy="62"
+                          r="50"
+                          fill="none"
+                          stroke={colors.primary}
+                          strokeWidth="10"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 50}
+                          strokeDashoffset={
+                            2 * Math.PI * 50 * (1 - 0.84 * welcomeProgress)
+                          }
+                          transform="rotate(-90 62 62)"
+                        />
+                      </Svg>
+                      <View style={styles.showcaseRingCenter}>
+                        <Text style={[styles.showcaseRingNum, font.tabular]}>
+                          {Math.round(1840 * welcomeProgress).toLocaleString()}
+                        </Text>
+                        <Text style={styles.showcaseRingUnit}>kcal</Text>
+                      </View>
                     </View>
-                    <View style={styles.featureTextCol}>
-                      <Text style={styles.featureTitle}>AI Health Coach</Text>
-                      <Text style={styles.featureDesc}>
-                        Ask questions about your macros, trends, or log meals in one tap.
-                      </Text>
+                    <View style={styles.heroRightCol}>
+                      <View style={styles.heroScoreBadge}>
+                        <Text style={[styles.heroScoreNum, font.tabular]}>
+                          {Math.round(88 * welcomeProgress)}
+                        </Text>
+                        <Text style={styles.heroScoreLabel}>HEALTH PTS</Text>
+                      </View>
+                      <View style={styles.macroBarsStack}>
+                        {[
+                          { label: 'Protein', val: 138, pct: 92, color: colors.protein },
+                          { label: 'Carbs', val: 192, pct: 80, color: colors.carbs },
+                          { label: 'Fat', val: 54, pct: 74, color: colors.fat },
+                        ].map((m) => (
+                          <View key={m.label} style={styles.macroBarRow}>
+                            <View style={styles.macroBarLabelRow}>
+                              <Text style={styles.macroBarName}>{m.label}</Text>
+                              <Text style={[styles.macroBarVal, font.tabular]}>
+                                {Math.round(m.val * welcomeProgress)}g
+                              </Text>
+                            </View>
+                            <View style={styles.macroBarTrack}>
+                              <View
+                                style={[
+                                  styles.macroBarFill,
+                                  {
+                                    width: `${Math.round(m.pct * welcomeProgress)}%`,
+                                    backgroundColor: m.color,
+                                  },
+                                ]}
+                              />
+                            </View>
+                          </View>
+                        ))}
+                      </View>
                     </View>
                   </View>
+                </View>
 
-                  <View style={styles.featureRow}>
-                    <View style={styles.featureIconBox}>
-                      <FeatureIcon type="meal" />
-                    </View>
-                    <View style={styles.featureTextCol}>
-                      <Text style={styles.featureTitle}>Tailored Meal Plans</Text>
-                      <Text style={styles.featureDesc}>
-                        Indian & global recipes calibrated to your budget and protein goals.
-                      </Text>
-                    </View>
+                {/* Compact Animated Scan Strip */}
+                <View style={styles.scanStripCard}>
+                  <View style={styles.scanPlateMini}>
+                    <Svg width={36} height={36} viewBox="0 0 48 48" fill="none">
+                      <Circle cx="24" cy="24" r="18" stroke={colors.borderHover || colors.border} strokeWidth="2" />
+                      <Circle cx="24" cy="24" r="11" fill={colors.primaryLight} stroke={colors.primary} strokeWidth="1.5" />
+                    </Svg>
+                    <View
+                      style={[
+                        styles.scanLaserLine,
+                        { top: `${14 + scanSweep * 64}%` },
+                      ]}
+                    />
                   </View>
-
-                  <View style={styles.featureRow}>
-                    <View style={styles.featureIconBox}>
-                      <FeatureIcon type="scan" />
-                    </View>
-                    <View style={styles.featureTextCol}>
-                      <Text style={styles.featureTitle}>Instant Meal Scanning</Text>
-                      <Text style={styles.featureDesc}>
-                        Snap a photo or type what you ate for accurate calorie & macro tracking.
-                      </Text>
-                    </View>
+                  <View style={styles.scanStripInfo}>
+                    <Text style={styles.scanFrameTag}>AI MEAL SCAN</Text>
+                    <Text style={[styles.scanStripVal, font.tabular]}>
+                      {Math.round(520 * welcomeProgress)} kcal · {Math.round(42 * welcomeProgress)}g P
+                    </Text>
                   </View>
                 </View>
 
@@ -1118,6 +1198,228 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  showcaseCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  showcaseSplit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  showcaseRingBox: {
+    width: 124,
+    height: 124,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  showcaseRingHalo: {
+    position: 'absolute',
+    width: 136,
+    height: 136,
+    borderRadius: 68,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(46, 107, 52, 0.06)',
+  },
+  showcaseRingCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  showcaseRingNum: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  showcaseRingUnit: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  heroRingTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  heroRightCol: {
+    flex: 1,
+    gap: 8,
+  },
+  heroScoreBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  heroScoreNum: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  heroScoreLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    color: colors.primary,
+  },
+  macroBarsStack: {
+    gap: 8,
+  },
+  macroBarRow: {
+    gap: 4,
+  },
+  macroBarLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  macroBarName: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  macroBarVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  macroBarTrack: {
+    height: 7,
+    borderRadius: 12,
+    padding: 1.5,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  macroBarFill: {
+    height: '100%',
+    borderRadius: 10,
+  },
+  scanStripCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  scanPlateMini: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  scanStripInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  scanStripVal: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  showcaseScanBox: {
+    flex: 1,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  scanFrameHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  scanFrameTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: colors.primary,
+  },
+  scanFrameScore: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  scanPlateStage: {
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  scanLaserLine: {
+    position: 'absolute',
+    left: 6,
+    right: 6,
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
+  },
+  scanMacroRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  scanMacroChip: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+    alignItems: 'center',
+  },
+  scanMacroChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  pillGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  compactPill: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   flex: {
     flex: 1,

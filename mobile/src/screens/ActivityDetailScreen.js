@@ -600,14 +600,24 @@ export default function ActivityDetailScreen({ navigation, route }) {
     const fCals = Math.round(f * 9);
     const macroCalsTotal = pCals + cCals + fCals;
 
-    const pPct = Math.min(100, Math.round((p / pGoal) * 100));
-    const cPct = Math.min(100, Math.round((c / cGoal) * 100));
-    const fPct = Math.min(100, Math.round((f / fGoal) * 100));
+    const pPct = pGoal > 0 ? Math.round((p / pGoal) * 100) : 0;
+    const cPct = cGoal > 0 ? Math.round((c / cGoal) * 100) : 0;
+    const fPct = fGoal > 0 ? Math.round((f / fGoal) * 100) : 0;
 
-    // Ratio for the segmented stacked bar
+    // Ratio for the segmented stacked bar (largest-remainder so integer % always sums to 100)
     const pRatio = macroCalsTotal > 0 ? (pCals / macroCalsTotal) * 100 : 33.3;
     const cRatio = macroCalsTotal > 0 ? (cCals / macroCalsTotal) * 100 : 33.3;
     const fRatio = macroCalsTotal > 0 ? (fCals / macroCalsTotal) * 100 : 33.4;
+    const rawRatios = [pRatio, cRatio, fRatio];
+    const floored = rawRatios.map(Math.floor);
+    let rem = 100 - floored.reduce((a, b) => a + b, 0);
+    const order = rawRatios
+      .map((val, idx) => ({ idx, frac: val - floored[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < rem; i++) {
+      floored[order[i % 3].idx] += 1;
+    }
+    const [pRatioPct, cRatioPct, fRatioPct] = floored;
 
     return (
       <View style={styles.macroBreakdownCard}>
@@ -623,7 +633,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
           <View style={styles.macroRatioBadge}>
             <Text style={styles.macroRatioBadgeText}>
               {macroCalsTotal > 0
-                ? `${Math.round(pRatio)}% P • ${Math.round(cRatio)}% C • ${Math.round(fRatio)}% F`
+                ? `${pRatioPct}% P • ${cRatioPct}% C • ${fRatioPct}% F`
                 : 'P · C · F'}
             </Text>
           </View>
@@ -654,7 +664,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${pPct}%`, backgroundColor: colors.protein }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, pPct)}%`, backgroundColor: colors.protein }]} />
             </View>
           </View>
 
@@ -672,7 +682,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${cPct}%`, backgroundColor: colors.carbs }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, cPct)}%`, backgroundColor: colors.carbs }]} />
             </View>
           </View>
 
@@ -690,7 +700,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${fPct}%`, backgroundColor: colors.fat }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, fPct)}%`, backgroundColor: colors.fat }]} />
             </View>
           </View>
         </View>
@@ -932,7 +942,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
               {w.cals > 0 ? `${w.cals.toLocaleString()} kcal eaten` : 'No meals logged'}
             </Text>
             <Text style={styles.activityMeta}>
-              Goal: {w.goal.toLocaleString()} kcal {w.cals > 0 ? `• ${Math.round((w.cals / w.goal) * 100)}%` : ''}
+              Goal: {w.goal.toLocaleString()} kcal {w.cals > 0 && w.goal > 0 ? `• ${Math.round((w.cals / w.goal) * 100)}%` : ''}
             </Text>
           </View>
         </View>

@@ -52,6 +52,8 @@ export interface HomeMotionFrame {
   quickLogOpacity: number;
   quickLogTranslateY: number;
   ringHaloOpacity: number;
+  scanGlowOpacity: number;
+  scanGlowScale: number;
 }
 
 export function computeHomeFrame(t: number): HomeMotionFrame {
@@ -79,6 +81,10 @@ export function computeHomeFrame(t: number): HomeMotionFrame {
 
   const haloEnvelope = clamp01(spring(ringT, 'soft', 0, 1));
   const ringHaloOpacity = haloEnvelope * (0.16 + 0.14 * Math.sin(safeT * Math.PI * 1.3));
+  const scanGlowEnvelope = clamp01(spring(quickLogT, 'soft', 0, 1));
+  const scanGlowPulse = 0.5 + 0.5 * Math.sin(safeT * Math.PI * 1.8);
+  const scanGlowOpacity = scanGlowEnvelope * (0.22 + 0.38 * scanGlowPulse);
+  const scanGlowScale = 1 + scanGlowEnvelope * (0.015 * scanGlowPulse);
 
   return {
     t: safeT,
@@ -94,6 +100,8 @@ export function computeHomeFrame(t: number): HomeMotionFrame {
     quickLogOpacity,
     quickLogTranslateY,
     ringHaloOpacity,
+    scanGlowOpacity,
+    scanGlowScale,
   };
 }
 
@@ -727,16 +735,28 @@ export function MotionQuickLogCard({
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.secondaryBtn, submitting && styles.btnDisabled]}
-          onPress={onScanPhoto}
-          disabled={submitting}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Scan Photo"
-        >
-          <Text style={styles.secondaryBtnText}>Scan Photo</Text>
-        </TouchableOpacity>
+        <View style={styles.scanGlowWrap}>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.scanGlowRing,
+              {
+                opacity: frame.scanGlowOpacity,
+                transform: [{ scale: frame.scanGlowScale }],
+              },
+            ]}
+          />
+          <TouchableOpacity
+            style={[styles.secondaryBtn, styles.scanPhotoBtn, submitting && styles.btnDisabled]}
+            onPress={onScanPhoto}
+            disabled={submitting}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Scan Photo"
+          >
+            <Text style={styles.scanPhotoBtnText}>Scan Photo</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -1181,6 +1201,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
+  scanGlowWrap: {
+    flex: 1,
+    position: 'relative',
+  },
+  scanGlowRing: {
+    position: 'absolute',
+    top: -3,
+    left: -3,
+    right: -3,
+    bottom: -3,
+    borderRadius: CARD_INNER_R + 3, // outer 15 = inner 12 + pad 3
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    backgroundColor: 'rgba(46, 107, 52, 0.08)',
+  },
   secondaryBtn: {
     flex: 1,
     backgroundColor: colors.raised,
@@ -1190,6 +1225,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  scanPhotoBtn: {
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+  },
+  scanPhotoBtnText: {
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: '700',
   },
   secondaryBtnText: {
     color: colors.text,
