@@ -194,6 +194,7 @@ export function MotionCalorieHeroCard({
   fat = 0,
   fatGoal = 65,
   mealCount = 0,
+  healthPoints,
   frame,
   onPressRing,
   onPressFooter,
@@ -285,8 +286,17 @@ export function MotionCalorieHeroCard({
               : `${deltaCals.toLocaleString()} kcal left of ${safeGoal.toLocaleString()} kcal`}
           </p>
         </div>
-        <div className={styles.heroStatusPill}>
-          <span className={styles.heroStatusText}>{percent}%</span>
+        <div className={styles.heroPillGroup}>
+          {typeof healthPoints === "number" ? (
+            <div className={`${styles.heroStatusPill} ${styles.heroPtsPill}`}>
+              <span className={styles.heroStatusText}>
+                {Math.round(healthPoints * safeFrame.caloriesProgress)} pts
+              </span>
+            </div>
+          ) : null}
+          <div className={styles.heroStatusPill}>
+            <span className={styles.heroStatusText}>{percent}%</span>
+          </div>
         </div>
       </div>
 
@@ -695,7 +705,7 @@ export function MotionFloatingLogButton({ frame, onPress }) {
         <span className={styles.fabIconPill}>
           <PlusAccentIcon size={14} />
         </span>
-        <span className={styles.fabText}>Log</span>
+        <span className={styles.fabText}>Log Meal</span>
       </button>
     </div>
   );

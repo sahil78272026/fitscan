@@ -26,6 +26,7 @@ import {
   TargetIcon,
 } from "@/components/ui/Icons";
 import { spring, clamp01, useMotionScene } from "@/motion/spring";
+import InAppBrowserBanner from "@/components/InAppBrowserBanner";
 import styles from "./page.module.css";
 
 function computeWelcomeFrame(t) {
@@ -397,6 +398,7 @@ function WelcomeOnboardingContent() {
             step === 0 ? styles.scrollContentWelcome : ""
           }`}
         >
+          <InAppBrowserBanner />
           <div key={step} className={styles.stepPanel}>
             {/* STEP 0: WELCOME HERO */}
             {step === 0 ? (

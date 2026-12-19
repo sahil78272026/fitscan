@@ -1,0 +1,65 @@
+.banner {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.textCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary, #1A241A);
+}
+
+.sub {
+  font-size: 11px;
+  color: var(--color-text-secondary, #667766);
+  line-height: 1.3;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.actionBtn {
+  background: var(--color-accent, #2E6B34);
+  color: var(--color-text-on-primary, #FFFFFF);
+  border: none;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.closeBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-raised, #F4EFEA);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}

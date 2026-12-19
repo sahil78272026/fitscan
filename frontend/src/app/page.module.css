@@ -869,3 +869,37 @@
   border-radius: 12px;
   background: var(--color-surface-elevated);
 }
+
+/* Phase 2: One-Handed Quick Log + Scan Bottom Sheet */
+.quickSheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(24, 38, 25, 0.45);
+}
+
+.quickSheetContainer {
+  width: 100%;
+  max-width: 560px;
+  background: var(--color-background, #FAF7F2);
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+  border-top: 1px solid var(--color-border, #E8E2D8);
+  padding: 10px 14px 20px;
+}
+
+.quickSheetHandleRow {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 10px;
+}
+
+.quickSheetHandle {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border-hover, #D2C9BB);
+}

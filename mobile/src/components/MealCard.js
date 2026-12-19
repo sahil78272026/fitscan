@@ -125,69 +125,71 @@ function MealCard({
 
   return (
     <View style={[styles.card, { borderLeftColor: categoryColor }]}>
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={toggleExpand}
-        style={styles.cardHeaderArea}
-        accessibilityRole="button"
-        accessibilityLabel={`${meal.meal_type || 'Meal'} card, tap to ${expanded ? 'collapse' : 'expand'}`}
-      >
+      <View style={styles.cardHeaderArea}>
         <View style={styles.topRow}>
-          {/* Left: Thumbnail / Minimalist Type Badge */}
-          {activeImageUrl ? (
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                if (onPreviewImage) onPreviewImage(activeImageUrl);
-              }}
-              activeOpacity={0.8}
-              style={styles.thumbWrapper}
-              accessibilityRole="button"
-              accessibilityLabel="View full meal photo"
-            >
-              <Image source={{ uri: activeImageUrl }} style={styles.thumb} resizeMode="cover" />
-              <View style={styles.zoomBadge}>
-                <Text style={styles.zoomBadgeText}>VIEW</Text>
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={toggleExpand}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${meal.meal_type || 'Meal'} card, tap to ${expanded ? 'collapse' : 'expand'}`}
+          >
+            {/* Left: Thumbnail / Minimalist Type Badge */}
+            {activeImageUrl ? (
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation();
+                  if (onPreviewImage) onPreviewImage(activeImageUrl);
+                }}
+                activeOpacity={0.8}
+                style={styles.thumbWrapper}
+                accessibilityRole="button"
+                accessibilityLabel="View full meal photo"
+              >
+                <Image source={{ uri: activeImageUrl }} style={styles.thumb} resizeMode="cover" />
+                <View style={styles.zoomBadge}>
+                  <Text style={styles.zoomBadgeText}>VIEW</Text>
+                </View>
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.typeBadgePlaceholder, { borderColor: `${categoryColor}44` }]}>
+                <Text style={[styles.typeBadgeLetter, { color: categoryColor }]}>
+                  {mealTypeKey.charAt(0).toUpperCase()}
+                </Text>
               </View>
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.typeBadgePlaceholder, { borderColor: `${categoryColor}44` }]}>
-              <Text style={[styles.typeBadgeLetter, { color: categoryColor }]}>
-                {mealTypeKey.charAt(0).toUpperCase()}
+            )}
+
+            {/* Center Info */}
+            <View style={styles.mainInfo}>
+              <View style={styles.badgeRow}>
+                <Badge
+                  label={(meal.meal_type || 'MEAL').toUpperCase()}
+                  variant="primary"
+                  size="sm"
+                />
+                <Badge
+                  label={priority.label}
+                  variant={priority.variant}
+                  size="sm"
+                />
+                {mealTimeStr ? <Text style={styles.timeText}>• {mealTimeStr}</Text> : null}
+              </View>
+
+              <Text style={styles.rawInputText} numberOfLines={expanded ? undefined : 2}>
+                {meal.raw_input || 'Logged Meal'}
               </Text>
+
+              <View style={styles.macroPillsRow}>
+                <Text style={styles.macroPillProtein}>P: {protein}g</Text>
+                <Text style={styles.macroDivider}>·</Text>
+                <Text style={styles.macroPillCarbs}>C: {carbs}g</Text>
+                <Text style={styles.macroDivider}>·</Text>
+                <Text style={styles.macroPillFat}>F: {fat}g</Text>
+              </View>
             </View>
-          )}
+          </TouchableOpacity>
 
-          {/* Center Info */}
-          <View style={styles.mainInfo}>
-            <View style={styles.badgeRow}>
-              <Badge
-                label={(meal.meal_type || 'MEAL').toUpperCase()}
-                variant="primary"
-                size="sm"
-              />
-              <Badge
-                label={priority.label}
-                variant={priority.variant}
-                size="sm"
-              />
-              {mealTimeStr ? <Text style={styles.timeText}>• {mealTimeStr}</Text> : null}
-            </View>
-
-            <Text style={styles.rawInputText} numberOfLines={expanded ? undefined : 2}>
-              {meal.raw_input || 'Logged Meal'}
-            </Text>
-
-            <View style={styles.macroPillsRow}>
-              <Text style={styles.macroPillProtein}>P: {protein}g</Text>
-              <Text style={styles.macroDivider}>·</Text>
-              <Text style={styles.macroPillCarbs}>C: {carbs}g</Text>
-              <Text style={styles.macroDivider}>·</Text>
-              <Text style={styles.macroPillFat}>F: {fat}g</Text>
-            </View>
-          </View>
-
-          {/* Right: Calories & Actions */}
+          {/* Right: Calories & Actions (sibling so iOS never swallows delete tap) */}
           <View style={styles.rightCol}>
             <Text style={styles.calorieNumber}>{meal.total_calories || meal.calories || 0}</Text>
             <Text style={styles.calorieUnit}>kcal</Text>
@@ -195,11 +197,8 @@ function MealCard({
             <View style={styles.actionIconRow}>
               {isToday && onDelete && (
                 <TouchableOpacity
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    onDelete(meal.id);
-                  }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => onDelete(meal.id)}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Delete meal ${meal.raw_input || ''}`}
                   style={styles.deleteBtn}
@@ -207,7 +206,14 @@ function MealCard({
                   <CloseIcon size={11} color={colors.dangerText || '#E57453'} />
                 </TouchableOpacity>
               )}
-              <Text style={styles.expandChevron}>{expanded ? '▲' : '▼'}</Text>
+              <TouchableOpacity
+                onPress={toggleExpand}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={expanded ? 'Collapse meal' : 'Expand meal'}
+              >
+                <Text style={styles.expandChevron}>{expanded ? '▲' : '▼'}</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -220,7 +226,7 @@ function MealCard({
           <View style={styles.macroBarGap} />
           <View style={[styles.macroBarSegment, { flex: fatFlex, backgroundColor: colors.fat }]} />
         </View>
-      </TouchableOpacity>
+      </View>
 
       {/* Accordion Expanded Body */}
       {expanded && (

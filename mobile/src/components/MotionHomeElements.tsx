@@ -293,6 +293,7 @@ interface MotionCalorieHeroCardProps {
   fat: number;
   fatGoal: number;
   mealCount: number;
+  healthPoints?: number;
   frame: HomeMotionFrame;
   onPressRing: () => void;
   onPressFooter: () => void;
@@ -308,6 +309,7 @@ export function MotionCalorieHeroCard({
   fat,
   fatGoal,
   mealCount,
+  healthPoints,
   frame,
   onPressRing,
   onPressFooter,
@@ -316,6 +318,10 @@ export function MotionCalorieHeroCard({
   const safeConsumed = Math.max(0, consumedCals || 0);
   const ratio = Math.min(safeConsumed / safeGoal, 1);
   const animatedConsumed = Math.round(safeConsumed * frame.caloriesProgress);
+  const animatedHealthPts =
+    typeof healthPoints === 'number'
+      ? Math.round(healthPoints * frame.caloriesProgress)
+      : null;
   const animatedRatio = ratio * frame.ringProgress;
   const percent = Math.round((safeConsumed / safeGoal) * 100);
   const isOver = safeConsumed > safeGoal;
@@ -395,10 +401,19 @@ export function MotionCalorieHeroCard({
               : `${deltaCals.toLocaleString()} kcal left of ${safeGoal.toLocaleString()} kcal`}
           </Text>
         </View>
-        <View style={styles.heroStatusPill}>
-          <Text style={[styles.heroStatusText, font.tabular]}>
-            {percent}%
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {animatedHealthPts !== null && (
+            <View style={[styles.heroStatusPill, { backgroundColor: appColors.primaryLight, borderColor: appColors.primaryBorder }]}>
+              <Text style={[styles.heroStatusText, font.tabular]}>
+                {animatedHealthPts} pts
+              </Text>
+            </View>
+          )}
+          <View style={styles.heroStatusPill}>
+            <Text style={[styles.heroStatusText, font.tabular]}>
+              {percent}%
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -841,7 +856,7 @@ export function MotionFloatingLogButton({
         <View style={styles.fabIconPill}>
           <PlusAccentIcon size={14} color={colors.accent} />
         </View>
-        <Text style={styles.fabText}>Log</Text>
+        <Text style={styles.fabText}>Log Meal</Text>
       </TouchableOpacity>
     </View>
   );
@@ -1173,7 +1188,7 @@ const styles = StyleSheet.create({
     borderRadius: PILL_ITEM_INNER_R, // 16 - 4 = 12
   },
   pillItemActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.text,
   },
   pillText: {
     color: colors.text2,
@@ -1181,7 +1196,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pillTextActive: {
-    color: colors.accentText,
+    color: colors.surface,
     fontWeight: '800',
   },
   quickActionRow: {
@@ -1254,13 +1269,19 @@ const styles = StyleSheet.create({
   fabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
     backgroundColor: colors.accent,
-    borderRadius: radii.lg, // 20
-    padding: spacing.xs, // 4
-    paddingRight: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 9999,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 18,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.28)',
+    elevation: 6,
+    shadowColor: '#17361A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
   },
   fabIconPill: {
     width: 28,

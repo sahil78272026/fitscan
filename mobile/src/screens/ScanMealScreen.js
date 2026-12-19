@@ -18,7 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { logMeal, scanMealImage, scanMealImageBase64, getSettings, getDailySummary } from '../services/api';
+import { logMeal, scanMealImage, scanMealImageBase64, updateMeal, getSettings, getDailySummary } from '../services/api';
 import { uploadMealImageToFirebase, auth } from '../services/firebase';
 import { ScreenHeader, Button } from '../components/ui';
 import { colors, spacing, typography, radius } from '../theme';
@@ -258,38 +258,46 @@ export default function ScanMealScreen({ navigation, route }) {
       const currentUid = auth?.currentUser?.uid || 'user';
 
       let createdMeal = null;
+      let pendingUploadPromise = null;
       if (photoBase64) {
         const uploadSource = imageUri || photoBase64;
         const isB64Flag = !imageUri;
-        // Start Firebase upload concurrently
-        const uploadPromise = uploadMealImageToFirebase(uploadSource, isB64Flag, currentUid)
+        pendingUploadPromise = uploadMealImageToFirebase(uploadSource, isB64Flag, currentUid)
           .catch((uploadErr) => {
             console.warn('Firebase photo upload failed, proceeding with scan:', uploadErr);
             return null;
           });
 
-        // Await upload with tight deadline so slow network doesn't delay AI analysis
         uploadedImageUrl = await Promise.race([
-          uploadPromise,
-          new Promise((resolve) => setTimeout(() => resolve(null), 1000)),
+          pendingUploadPromise,
+          new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
         ]);
 
         createdMeal = await scanMealImageBase64(photoBase64, rawInput.trim(), mealType, mealDate, uploadedImageUrl);
       } else if (imageUri) {
-        const uploadPromise = uploadMealImageToFirebase(imageUri, false, currentUid)
+        pendingUploadPromise = uploadMealImageToFirebase(imageUri, false, currentUid)
           .catch((uploadErr) => {
             console.warn('Firebase photo upload failed, proceeding with scan:', uploadErr);
             return null;
           });
 
         uploadedImageUrl = await Promise.race([
-          uploadPromise,
-          new Promise((resolve) => setTimeout(() => resolve(null), 1000)),
+          pendingUploadPromise,
+          new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
         ]);
 
         createdMeal = await scanMealImage(imageUri, rawInput.trim(), mealType, mealDate, uploadedImageUrl);
       } else {
         createdMeal = await logMeal(rawInput.trim(), mealType, mealDate);
+      }
+
+      // If Firebase upload completed after the meal was created, backfill image_url
+      if (createdMeal?.id && !uploadedImageUrl && pendingUploadPromise) {
+        pendingUploadPromise.then((finalUrl) => {
+          if (finalUrl) {
+            updateMeal(createdMeal.id, { image_url: finalUrl }).catch(() => {});
+          }
+        });
       }
 
       // If an image was taken/picked, cache its local URI for this meal ID so it displays immediately in Logged Meals
@@ -372,7 +380,7 @@ export default function ScanMealScreen({ navigation, route }) {
             </View>
           )}
 
-          {/* Image Preview Box */}
+          {/* Split Photo Picker: Take Photo | Choose from Gallery */}
           <View style={styles.imageBoxGlowWrap}>
             <View
               pointerEvents="none"
@@ -381,25 +389,59 @@ export default function ScanMealScreen({ navigation, route }) {
                 { opacity: scanBoxGlowOpacity },
               ]}
             />
-            <TouchableOpacity style={styles.imageBox} onPress={pickImage} activeOpacity={0.8}>
-              {imageUri ? (
+            {imageUri ? (
+              <TouchableOpacity style={styles.imageBox} onPress={pickImage} activeOpacity={0.85}>
                 <Image source={{ uri: imageUri }} style={styles.previewImage} />
-              ) : (
-                <View style={styles.placeholder}>
-                  <Text style={styles.placeholderText}>Tap to select or take meal photo</Text>
+                <View style={styles.replaceOverlay}>
+                  <Text style={styles.replaceOverlayText}>Tap to change photo</Text>
                 </View>
-              )}
-            </TouchableOpacity>
-          </View>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.splitPickerRow}>
+                <TouchableOpacity
+                  style={styles.splitPickerCard}
+                  onPress={takePhoto}
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel="Take Photo"
+                >
+                  <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"
+                      stroke={colors.primary}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <Circle cx="12" cy="13" r="4" stroke={colors.primary} strokeWidth="2" />
+                  </Svg>
+                  <Text style={styles.splitPickerTitle}>Take Photo</Text>
+                  <Text style={styles.splitPickerSub}>Open camera</Text>
+                </TouchableOpacity>
 
-          {/* Action Buttons for Camera / Gallery */}
-          <View style={styles.mediaRow}>
-            <TouchableOpacity style={styles.mediaBtn} onPress={takePhoto} activeOpacity={0.75}>
-              <Text style={styles.mediaBtnText}>Take Photo</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.mediaBtn} onPress={pickImage} activeOpacity={0.75}>
-              <Text style={styles.mediaBtnText}>Choose from Gallery</Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.splitPickerCard}
+                  onPress={pickImage}
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose from Gallery"
+                >
+                  <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+                    <Rect x="3" y="3" width="18" height="18" rx="3" stroke={colors.primary} strokeWidth="2" />
+                    <Circle cx="8.5" cy="8.5" r="1.5" fill={colors.primary} />
+                    <Path
+                      d="M21 15l-5-5L5 21"
+                      stroke={colors.primary}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                  <Text style={styles.splitPickerTitle}>Gallery</Text>
+                  <Text style={styles.splitPickerSub}>Choose photo</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
 
           {/* Compact Photo Framing Strip */}
@@ -640,6 +682,47 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     borderStyle: 'dashed',
     overflow: 'hidden',
+  },
+  splitPickerRow: {
+    flexDirection: 'row',
+    gap: 10,
+    height: 164,
+  },
+  splitPickerCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.primaryBorder || colors.border,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    padding: 12,
+  },
+  splitPickerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  splitPickerSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.textSecondary,
+  },
+  replaceOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(26, 36, 26, 0.72)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  replaceOverlayText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
   },
   previewImage: {
     width: '100%',

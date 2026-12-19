@@ -36,7 +36,7 @@ import MealDetailModal from "@/components/MealDetailModal";
 import OnboardingWizard from "@/components/OnboardingWizard";
 import MealPlanSelector from "@/components/MealPlanSelector";
 import MotionProBadge from "@/components/MotionProBadge";
-import HealthPointsCard from "@/components/HealthPointsCard";
+import { computeHealthPoints } from "@/components/HealthPointsCard";
 import { MotionLoadingOverlay } from "@/components/MotionLoader";
 import {
   useHomeMotionScene,
@@ -169,6 +169,7 @@ function HomePageContent() {
   const [suggestedPlans, setSuggestedPlans] = useState(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isQuickInputFocused, setIsQuickInputFocused] = useState(false);
+  const [quickLogSheetOpen, setQuickLogSheetOpen] = useState(false);
   const [deletingMealIds, setDeletingMealIds] = useState([]);
   const motionFrame = useHomeMotionScene(1.4);
 
@@ -702,10 +703,8 @@ function HomePageContent() {
     if (defaultDish) {
       setRawInput(defaultDish);
     }
-    if (quickLogInputRef.current) {
-      quickLogInputRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => quickLogInputRef.current?.focus(), 250);
-    }
+    setQuickLogSheetOpen(true);
+    setTimeout(() => quickLogInputRef.current?.focus(), 220);
   };
 
   const handleScanPhotoNav = () => {
@@ -858,22 +857,20 @@ function HomePageContent() {
           fat={summary?.total_fat || 0}
           fatGoal={summary?.fat_goal || 65}
           mealCount={summary?.meal_count || 0}
+          healthPoints={computeHealthPoints({
+            eatenCals: consumedCals,
+            goalCals,
+            protein: summary?.total_protein || 0,
+            proteinGoal: summary?.protein_goal || 150,
+            mealCount: summary?.meal_count || 0,
+            waterMl: summary?.water_ml || 0,
+            waterGoal: userSettings?.water_goal_ml || 2500,
+            steps: summary?.steps || 0,
+            stepsGoal: userSettings?.steps_goal || 8000,
+          }).total}
           frame={motionFrame}
           onPressRing={() => router.push(activityHref)}
           onPressFooter={() => router.push(activityHref)}
-        />
-
-        <HealthPointsCard
-          t={motionFrame.t}
-          eatenCals={consumedCals}
-          goalCals={goalCals}
-          protein={summary?.total_protein || 0}
-          proteinGoal={summary?.protein_goal || 150}
-          mealCount={summary?.meal_count || 0}
-          waterMl={summary?.water_ml || 0}
-          waterGoal={userSettings?.water_goal_ml || 2500}
-          steps={summary?.steps || 0}
-          stepsGoal={userSettings?.steps_goal || 8000}
         />
 
         {/* Today's Planned Meals Horizontal Carousel */}
@@ -1056,80 +1053,6 @@ function HomePageContent() {
           />
         ) : null}
 
-        {/* Quick Log Meal Card */}
-        {isToday ? (
-          <MotionQuickLogCard
-            mealType={mealType}
-            onSelectMealType={setSelectedMealType}
-            rawInput={rawInput}
-            onChangeRawInput={setRawInput}
-            isInputFocused={isQuickInputFocused}
-            onFocusInput={() => setIsQuickInputFocused(true)}
-            onBlurInput={() => setIsQuickInputFocused(false)}
-            submitting={submitting}
-            onSubmitMeal={handleLogMeal}
-            onScanPhoto={handleScanPhotoNav}
-            frame={motionFrame}
-            inputRef={quickLogInputRef}
-            recentChips={
-              <RecentMealsChips
-                recentItems={summary?.recent_items}
-                currentMealType={mealType}
-                onSelectSuggestion={(itemName) => {
-                  setRawInput((prev) => {
-                    const trimmed = prev.trim();
-                    if (!trimmed) return itemName;
-                    return `${trimmed}, ${itemName}`;
-                  });
-                }}
-                onQuickLog={async (item) => {
-                  if (
-                    !requireAccess("Upgrade to CoreControl Pro to quick-log meals.")
-                  ) {
-                    return;
-                  }
-                  if (!ensureGoalsConfigured()) return;
-                  const itemMealType = (item.meal_type || mealType).toLowerCase();
-                  try {
-                    setSubmitting(true);
-                    const dateStr = selectedDateStr || formatLocalDateKey(new Date());
-                    const created = await logMeal(item.name, itemMealType, dateStr);
-                    triggerConfettiReward();
-                    await loadData(dateStr);
-                    showToast({
-                      type: "success",
-                      title: "Meal Logged",
-                      message: `${item.name} added to today's diary.`,
-                      badge: itemMealType,
-                      calories: created?.total_calories ?? item.calories ?? null,
-                      macros: created
-                        ? {
-                            protein: created.total_protein ?? item.protein ?? 0,
-                            carbs: created.total_carbs ?? item.carbs ?? 0,
-                            fat: created.total_fat ?? item.fat ?? 0,
-                          }
-                        : null,
-                    });
-                  } catch (err) {
-                    if (
-                      handleApiError(
-                        err,
-                        "Your 7-day free trial has ended. Upgrade to log meals."
-                      )
-                    ) {
-                      return;
-                    }
-                    showToast(err?.message || "Failed to log meal.", "error");
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                disabled={submitting}
-              />
-            }
-          />
-        ) : null}
-
         {/* Logged Meals List */}
         <section className={styles.card} aria-label="Logged Meals">
           <div className={styles.mealsHeader}>
@@ -1196,6 +1119,103 @@ function HomePageContent() {
           frame={motionFrame}
           onPress={() => handleTriggerMealLog()}
         />
+      ) : null}
+
+      {/* Phase 2: One-Handed Quick Log + Scan Bottom Sheet */}
+      {isToday && quickLogSheetOpen ? (
+        <div
+          className={styles.quickSheetOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick Log Meal"
+          onClick={() => setQuickLogSheetOpen(false)}
+        >
+          <div
+            className={styles.quickSheetContainer}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.quickSheetHandleRow}>
+              <span className={styles.quickSheetHandle} aria-hidden="true" />
+            </div>
+            <MotionQuickLogCard
+              mealType={mealType}
+              onSelectMealType={setSelectedMealType}
+              rawInput={rawInput}
+              onChangeRawInput={setRawInput}
+              isInputFocused={isQuickInputFocused}
+              onFocusInput={() => setIsQuickInputFocused(true)}
+              onBlurInput={() => setIsQuickInputFocused(false)}
+              submitting={submitting}
+              onSubmitMeal={async () => {
+                await handleLogMeal();
+                setQuickLogSheetOpen(false);
+              }}
+              onScanPhoto={() => {
+                setQuickLogSheetOpen(false);
+                handleScanPhotoNav();
+              }}
+              frame={motionFrame}
+              inputRef={quickLogInputRef}
+              recentChips={
+                <RecentMealsChips
+                  recentItems={summary?.recent_items}
+                  currentMealType={mealType}
+                  onSelectSuggestion={(itemName) => {
+                    setRawInput((prev) => {
+                      const trimmed = prev.trim();
+                      if (!trimmed) return itemName;
+                      return `${trimmed}, ${itemName}`;
+                    });
+                  }}
+                  onQuickLog={async (item) => {
+                    if (
+                      !requireAccess("Upgrade to CoreControl Pro to quick-log meals.")
+                    ) {
+                      return;
+                    }
+                    if (!ensureGoalsConfigured()) return;
+                    const itemMealType = (item.meal_type || mealType).toLowerCase();
+                    try {
+                      setSubmitting(true);
+                      const dateStr = selectedDateStr || formatLocalDateKey(new Date());
+                      const created = await logMeal(item.name, itemMealType, dateStr);
+                      triggerConfettiReward();
+                      await loadData(dateStr);
+                      setQuickLogSheetOpen(false);
+                      showToast({
+                        type: "success",
+                        title: "Meal Logged",
+                        message: `${item.name} added to today's diary.`,
+                        badge: itemMealType,
+                        calories: created?.total_calories ?? item.calories ?? null,
+                        macros: created
+                          ? {
+                              protein: created.total_protein ?? item.protein ?? 0,
+                              carbs: created.total_carbs ?? item.carbs ?? 0,
+                              fat: created.total_fat ?? item.fat ?? 0,
+                            }
+                          : null,
+                      });
+                    } catch (err) {
+                      if (
+                        handleApiError(
+                          err,
+                          "Your 7-day free trial has ended. Upgrade to log meals."
+                        )
+                      ) {
+                        return;
+                      }
+                      showToast(err?.message || "Failed to log meal.", "error");
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  disabled={submitting}
+                />
+              }
+            />
+          </div>
+        </div>
       ) : null}
 
       <MotionLoadingOverlay visible={loading && !summary} />

@@ -31,7 +31,6 @@ export default function ConfirmDeleteMealModal({
   isDeleting = false,
 }) {
   const dialogRef = useRef(null);
-  const pressedOutsideRef = useRef(false);
   const open = Boolean((isOpen ?? visible) && meal);
 
   useEffect(() => {
@@ -51,38 +50,11 @@ export default function ConfirmDeleteMealModal({
     }
   }, [open]);
 
-  const handlePointerDown = (e) => {
-    const dialog = dialogRef.current;
-    if (!dialog || isDeleting) return;
-    const rect = dialog.getBoundingClientRect();
-    pressedOutsideRef.current =
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom;
-  };
-
-  const handlePointerUp = (e) => {
-    const dialog = dialogRef.current;
-    if (!dialog || isDeleting || !pressedOutsideRef.current) return;
-    const rect = dialog.getBoundingClientRect();
-    const releasedOutside =
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom;
-    pressedOutsideRef.current = false;
-    if (releasedOutside) {
-      onClose?.();
-    }
-  };
-
   return (
     <dialog
       ref={dialogRef}
       className={styles.dialog}
       aria-labelledby="delete-meal-title"
-      closedby={isDeleting ? "none" : "any"}
       onCancel={(e) => {
         if (isDeleting) {
           e.preventDefault();
@@ -91,9 +63,12 @@ export default function ConfirmDeleteMealModal({
         e.preventDefault();
         onClose?.();
       }}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isDeleting && e.target === dialogRef.current) {
+          onClose?.();
+        }
+      }}
     >
       {open && meal ? (
         <div className={styles.modal}>

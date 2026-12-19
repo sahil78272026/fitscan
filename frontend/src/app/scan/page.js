@@ -30,7 +30,7 @@ function computeScanFrame(t) {
   };
 }
 
-function ScanPhotoGlowWrap({ previewUrl, onPickGallery, onClearPhoto }) {
+function ScanPhotoGlowWrap({ previewUrl, onTakePhoto, onPickGallery, onClearPhoto }) {
   const frame = useMotionScene(computeScanFrame, 2.4);
 
   return (
@@ -43,24 +43,40 @@ function ScanPhotoGlowWrap({ previewUrl, onPickGallery, onClearPhoto }) {
           transform: `scale(${frame.glowScale})`,
         }}
       />
-      <button
-        type="button"
-        className={styles.imageBox}
-        onClick={onPickGallery}
-        aria-label={previewUrl ? "Change meal photo" : "Select meal photo"}
-      >
-        {previewUrl ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
+      {previewUrl ? (
+        <button
+          type="button"
+          className={styles.imageBox}
+          onClick={onPickGallery}
+          aria-label="Change meal photo"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={previewUrl} alt="Selected meal" className={styles.previewImage} />
-        ) : (
-          <div className={styles.placeholder}>
-            <CameraIcon size={32} color="var(--color-primary)" />
-            <span className={styles.placeholderText}>
-              Tap to select or take meal photo
-            </span>
-          </div>
-        )}
-      </button>
+        </button>
+      ) : (
+        <div className={styles.splitPickerRow}>
+          <button
+            type="button"
+            className={styles.splitPickerCard}
+            onClick={onTakePhoto}
+            aria-label="Take Photo"
+          >
+            <CameraIcon size={28} color="var(--color-primary)" />
+            <span className={styles.splitPickerTitle}>Take Photo</span>
+            <span className={styles.splitPickerSub}>Open camera</span>
+          </button>
+          <button
+            type="button"
+            className={styles.splitPickerCard}
+            onClick={onPickGallery}
+            aria-label="Choose from Gallery"
+          >
+            <ImageIcon size={28} color="var(--color-primary)" />
+            <span className={styles.splitPickerTitle}>Gallery</span>
+            <span className={styles.splitPickerSub}>Choose photo</span>
+          </button>
+        </div>
+      )}
 
       {previewUrl ? (
         <button
@@ -540,9 +556,10 @@ function ScanMealContent() {
           </div>
         ) : null}
 
-        {/* Image Preview Box */}
+        {/* Split Photo Picker: Take Photo | Choose from Gallery */}
         <ScanPhotoGlowWrap
           previewUrl={previewUrl}
+          onTakePhoto={handleTakePhoto}
           onPickGallery={handlePickGallery}
           onClearPhoto={clearPhoto}
         />
@@ -563,28 +580,6 @@ function ScanMealContent() {
           onChange={handleFileInputChange}
           style={{ display: "none" }}
         />
-
-        {/* Action Buttons for Camera / Gallery */}
-        <div className={styles.mediaRow}>
-          <button
-            type="button"
-            className={styles.mediaBtn}
-            onClick={handleTakePhoto}
-            disabled={loading}
-          >
-            <CameraIcon size={16} color="var(--color-primary)" />
-            <span>Take Photo</span>
-          </button>
-          <button
-            type="button"
-            className={styles.mediaBtn}
-            onClick={handlePickGallery}
-            disabled={loading}
-          >
-            <ImageIcon size={16} color="var(--color-primary)" />
-            <span>Choose from Gallery</span>
-          </button>
-        </div>
 
         {/* Compact Photo Framing Strip */}
         <div className={styles.guideStrip}>

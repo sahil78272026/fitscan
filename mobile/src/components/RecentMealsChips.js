@@ -80,12 +80,12 @@ export default function RecentMealsChips({
   const resumeTimerRef = useRef(null);
   const [canScroll, setCanScroll] = useState(false);
 
-  const pauseAutoScroll = () => {
+  const pauseAutoScroll = (resumeMs = 1200) => {
     pausedRef.current = true;
     if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     resumeTimerRef.current = setTimeout(() => {
       pausedRef.current = false;
-    }, 3000);
+    }, resumeMs);
   };
 
   useEffect(() => {
@@ -157,8 +157,12 @@ export default function RecentMealsChips({
           }
         }}
         scrollEventThrottle={16}
-        onScrollBeginDrag={pauseAutoScroll}
-        onTouchStart={pauseAutoScroll}
+        onScrollBeginDrag={() => {
+          pausedRef.current = true;
+          if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+        }}
+        onScrollEndDrag={() => pauseAutoScroll(1200)}
+        onMomentumScrollEnd={() => pauseAutoScroll(1200)}
       >
         {filteredItems.map((item, idx) => (
           <TouchableOpacity

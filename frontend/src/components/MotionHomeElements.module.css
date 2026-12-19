@@ -116,6 +116,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.heroPillGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.heroPtsPill {
+  background: var(--color-primary-light, #EDF4E8);
+  border-color: var(--color-primary-border, rgba(46, 107, 52, 0.22));
+}
+
 .heroStatusPill {
   background: var(--color-raised, #F4EFEA);
   border: 1px solid var(--color-border, #E8E2D8);
@@ -447,7 +459,7 @@
 }
 
 .pillItemActive {
-  background: var(--color-primary, #2E6B34);
+  background: var(--color-text-primary, #1A241A);
 }
 
 .pillText {
@@ -457,7 +469,7 @@
 }
 
 .pillTextActive {
-  color: var(--color-text-on-primary, #FFFFFF);
+  color: var(--color-surface, #FFFFFF);
   font-weight: 700;
 }
 
@@ -558,9 +570,10 @@
   align-items: center;
   gap: 8px;
   background: var(--color-primary, #2E6B34);
-  border: 1px solid var(--color-border, #E8E2D8);
-  border-radius: var(--radius-lg, 20px);
-  padding: 4px 14px 4px 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+  padding: 6px 18px 6px 6px;
+  box-shadow: 0 4px 12px rgba(23, 54, 26, 0.28);
   cursor: pointer;
 }
 

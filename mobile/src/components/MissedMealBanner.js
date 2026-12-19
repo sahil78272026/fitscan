@@ -298,8 +298,10 @@ export default function MissedMealBanner({
           style={styles.closeBtn}
           onPress={handleDismiss}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss missed meal reminder"
         >
-          <CloseIcon size={12} color={colors.textSecondary || '#667766'} />
+          <CloseIcon size={16} color={colors.textPrimary || '#1A241A'} />
         </TouchableOpacity>
       </View>
 
@@ -405,7 +407,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   closeBtn: {
-    padding: 4,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceElevated || '#F4EFEA',
+    borderWidth: 1,
+    borderColor: colors.border || '#E8E2D8',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headline: {
     fontSize: 15,

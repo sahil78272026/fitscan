@@ -20,6 +20,7 @@ import { colors, radius, shadows, typography } from '../theme';
 import { font } from '../theme/tokens';
 import { spring, clamp01 } from '../motion/spring';
 import CalorieRing from '../components/CalorieRing';
+import RulerScale from '../components/RulerScale';
 import {
   clampWeight,
   convertWeightUnit,
@@ -36,99 +37,48 @@ const TOTAL_QUESTION_STEPS = 5; // Steps 1..5 (Step 0 = Welcome, Step 6 = Plan R
 const GOALS = [
   {
     id: 'fat_loss',
-    label: 'Fat Loss & Conditioning',
+    label: 'Fat Loss',
     tag: '20% Deficit • High Protein',
-    desc: 'Burn body fat while preserving lean muscle mass and optimizing definition.',
+    desc: 'Burn fat while keeping lean muscle.',
   },
   {
     id: 'muscle_building',
-    label: 'Muscle Building & Hypertrophy',
+    label: 'Muscle Building',
     tag: '12% Surplus • High Protein',
-    desc: 'Build lean muscle mass and increase recovery capacity with surplus protein.',
+    desc: 'Gain lean mass and strength.',
   },
   {
     id: 'weight_loss',
     label: 'Steady Weight Loss',
-    tag: '15% Deficit • Moderate Protein',
-    desc: 'Consistent caloric deficit designed for sustainable weekly scale reduction.',
+    tag: '15% Deficit • Balanced',
+    desc: 'Sustainable weekly fat loss.',
   },
   {
     id: 'muscle_maintain',
-    label: 'Maintenance & Athletic Tone',
-    tag: 'Energy Balance • Balanced Macros',
-    desc: 'Maintain current body weight, improve stamina, and boost daily energy.',
+    label: 'Maintenance',
+    tag: 'Energy Balance',
+    desc: 'Stay lean and boost daily energy.',
   },
 ];
 
 const DIETS = [
-  {
-    id: 'veg',
-    label: 'Vegetarian',
-    desc: 'Plant foods, lentils, dairy, and legumes.',
-  },
-  {
-    id: 'non_veg',
-    label: 'Non-Vegetarian',
-    desc: 'Chicken, fish, eggs, dairy, and wholesome plant staples.',
-  },
-  {
-    id: 'eggetarian',
-    label: 'Eggetarian',
-    desc: 'Vegetarian meals supplemented with whole eggs.',
-  },
-  {
-    id: 'vegan',
-    label: 'Vegan',
-    desc: '100% plant-based with zero animal products or dairy.',
-  },
+  { id: 'veg', label: 'Vegetarian', desc: 'Plant foods, dairy & legumes.' },
+  { id: 'non_veg', label: 'Non-Vegetarian', desc: 'Chicken, fish, eggs & staples.' },
+  { id: 'eggetarian', label: 'Eggetarian', desc: 'Vegetarian + whole eggs.' },
+  { id: 'vegan', label: 'Vegan', desc: '100% plant-based.' },
 ];
 
 const BUDGETS = [
-  {
-    id: 'low_budget',
-    label: 'Pocket Friendly',
-    cost: '₹100–140 / day',
-    desc: 'Affordable staples: Chana, rajma, eggs, rice, and seasonal produce.',
-  },
-  {
-    id: 'moderate',
-    label: 'Balanced Moderate',
-    cost: '₹180–250 / day',
-    desc: 'Everyday variety: Paneer, oats, milk, tofu, and fresh chicken.',
-  },
-  {
-    id: 'flexible',
-    label: 'Performance & Gourmet',
-    cost: '₹300+ / day',
-    desc: 'Premium selection: Whey isolate, salmon, nuts, seeds, and avocados.',
-  },
+  { id: 'low_budget', label: 'Pocket Friendly', cost: '₹100–140 / day', desc: 'Chana, rajma, eggs & rice.' },
+  { id: 'moderate', label: 'Balanced', cost: '₹180–250 / day', desc: 'Paneer, oats, tofu & chicken.' },
+  { id: 'flexible', label: 'Gourmet', cost: '₹300+ / day', desc: 'Whey, salmon, nuts & berries.' },
 ];
 
 const ACTIVITIES = [
-  {
-    id: 'sedentary',
-    title: 'Sedentary',
-    schedule: '0–1 workouts/wk',
-    desc: 'Desk job, little to no structured exercise.',
-  },
-  {
-    id: 'light',
-    title: 'Lightly Active',
-    schedule: '1–2 workouts/wk',
-    desc: 'Light weekly workouts or daily brisk walking.',
-  },
-  {
-    id: 'moderate',
-    title: 'Moderately Active',
-    schedule: '3–5 workouts/wk',
-    desc: 'Regular gym sessions, running, or sport activities.',
-  },
-  {
-    id: 'very_active',
-    title: 'Very Active',
-    schedule: '6+ workouts/wk',
-    desc: 'Daily intense training, heavy lifting, or athlete workload.',
-  },
+  { id: 'sedentary', title: 'Sedentary', schedule: '0–1x / wk', desc: 'Desk job, minimal exercise.' },
+  { id: 'light', title: 'Lightly Active', schedule: '1–2x / wk', desc: 'Light workouts or daily walks.' },
+  { id: 'moderate', title: 'Moderate', schedule: '3–5x / wk', desc: 'Regular gym or sport.' },
+  { id: 'very_active', title: 'Very Active', schedule: '6+ / wk', desc: 'Daily intense training.' },
 ];
 
 function BackArrowIcon({ size = 18, color = colors.textPrimary }) {
@@ -312,6 +262,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
       calcTimer.current = setTimeout(() => {
         setCalcStage(2);
         calcTimer.current = setTimeout(() => {
+          isTransitioning.current = false;
           setCalculating(false);
           animateToStep(6);
         }, 420);
@@ -691,9 +642,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {/* STEP 1: PRIMARY GOAL */}
             {step === 1 && (
               <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>What is your primary goal?</Text>
+                <Text style={styles.questionTitle}>Your primary goal?</Text>
                 <Text style={styles.questionSubtitle}>
-                  We will calibrate your daily calories and protein around this target.
+                  Calibrates your daily calories and protein.
                 </Text>
 
                 <View style={styles.optionsList}>
@@ -731,9 +682,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {/* STEP 2: DIET PREFERENCE */}
             {step === 2 && (
               <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>How do you prefer to eat?</Text>
+                <Text style={styles.questionTitle}>Diet preference?</Text>
                 <Text style={styles.questionSubtitle}>
-                  Every meal suggestion and AI recipe will respect your dietary preference.
+                  Meal plans adapt to your food choices.
                 </Text>
 
                 <View style={styles.optionsList}>
@@ -766,9 +717,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {/* STEP 3: DAILY BUDGET */}
             {step === 3 && (
               <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>What is your daily meal budget?</Text>
+                <Text style={styles.questionTitle}>Daily meal budget?</Text>
                 <Text style={styles.questionSubtitle}>
-                  We tailor ingredient choices to fit your everyday food spending.
+                  Ingredients matched to your spending.
                 </Text>
 
                 <View style={styles.optionsList}>
@@ -808,9 +759,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {/* STEP 4: ACTIVITY LEVEL */}
             {step === 4 && (
               <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>How active is your typical week?</Text>
+                <Text style={styles.questionTitle}>Weekly activity?</Text>
                 <Text style={styles.questionSubtitle}>
-                  This helps estimate your daily energy burn accurately.
+                  Sets your daily energy burn.
                 </Text>
 
                 <View style={styles.optionsList}>
@@ -850,9 +801,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {/* STEP 5: BODY PROFILE */}
             {step === 5 && (
               <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>Tell us about yourself</Text>
+                <Text style={styles.questionTitle}>Body profile</Text>
                 <Text style={styles.questionSubtitle}>
-                  Used solely to compute your personalized calorie & macro targets.
+                  Slide the scales to set your targets.
                 </Text>
 
                 <View style={styles.metricsCard}>
@@ -883,30 +834,16 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                   {/* Age */}
                   <View style={styles.metricBlock}>
                     <Text style={styles.fieldLabel}>Age</Text>
-                    <View style={styles.stepperControl}>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => stepAge(-1)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Decrease age"
-                      >
-                        <Text style={styles.stepperBtnText}>-</Text>
-                      </TouchableOpacity>
-                      <View style={styles.stepperValWrap}>
-                        <Text style={styles.stepperValText}>{age}</Text>
-                        <Text style={styles.stepperUnit}>yrs</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => stepAge(1)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Increase age"
-                      >
-                        <Text style={styles.stepperBtnText}>+</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <RulerScale
+                      value={age}
+                      min={14}
+                      max={85}
+                      step={1}
+                      majorStep={5}
+                      unit="yrs"
+                      onChange={(v) => setAge(v)}
+                      accessibilityLabel="Age scale"
+                    />
                   </View>
 
                   {/* Height */}
@@ -1027,39 +964,27 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                         ))}
                       </View>
                     </View>
-                    <View style={styles.stepperControl}>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => stepWeight(-0.5)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Decrease weight"
-                      >
-                        <Text style={styles.stepperBtnText}>-</Text>
-                      </TouchableOpacity>
-                      <View style={styles.stepperValWrap}>
-                        <TextInput
-                          style={styles.weightInput}
-                          value={weightInput}
-                          onChangeText={handleWeightTextChange}
-                          onBlur={handleWeightBlur}
-                          keyboardType="decimal-pad"
-                          returnKeyType="done"
-                          maxLength={5}
-                          accessibilityLabel={`Current weight in ${weightUnit}`}
-                        />
-                        <Text style={styles.stepperUnit}>{weightUnit}</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => stepWeight(0.5)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Increase weight"
-                      >
-                        <Text style={styles.stepperBtnText}>+</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <RulerScale
+                      value={
+                        weightUnit === 'kg'
+                          ? weightKg
+                          : convertWeightUnit(weightKg, 'kg', 'lbs')
+                      }
+                      min={weightUnit === 'kg' ? 35 : 77}
+                      max={weightUnit === 'kg' ? 200 : 440}
+                      step={weightUnit === 'kg' ? 0.5 : 1}
+                      majorStep={weightUnit === 'kg' ? 5 : 10}
+                      unit={weightUnit}
+                      onChange={(val) => {
+                        const kgVal =
+                          weightUnit === 'kg' ? val : convertWeightUnit(val, 'lbs', 'kg');
+                        setWeightKg(kgVal);
+                        setWeightInput(
+                          weightUnit === 'kg' ? val.toFixed(1) : String(Math.round(val))
+                        );
+                      }}
+                      accessibilityLabel={`Current weight scale in ${weightUnit}`}
+                    />
                   </View>
                 </View>
 
@@ -1116,22 +1041,32 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                 <View style={styles.revealHeader}>
                   <View style={styles.eyebrowPill}>
                     <SparkIcon size={13} color={colors.primary} />
-                    <Text style={styles.eyebrowText}>{calcResults.goalLabel.toUpperCase()}</Text>
+                    <Text style={styles.eyebrowText}>
+                      {(calcResults?.goalLabel || 'CUSTOM PLAN').toUpperCase()}
+                    </Text>
                   </View>
                   <Text style={styles.revealTitle}>Your Custom Daily Plan</Text>
                   <Text style={styles.revealSubtitle}>
-                    Calibrated for your body metrics, {DIETS.find((d) => d.id === dietType)?.label.toLowerCase()} diet, and daily routine.
+                    Calibrated for your body metrics, {DIETS.find((d) => d.id === dietType)?.label?.toLowerCase() || 'balanced'} diet, and daily routine.
                   </Text>
                 </View>
 
                 <View style={styles.planHeroCard}>
                   <CalorieRing
-                    consumed={calcResults.target}
-                    goal={calcResults.target}
+                    consumed={
+                      Number.isFinite(calcResults?.target) && calcResults.target > 0
+                        ? calcResults.target
+                        : 2000
+                    }
+                    goal={
+                      Number.isFinite(calcResults?.target) && calcResults.target > 0
+                        ? calcResults.target
+                        : 2000
+                    }
                     size={150}
                     centerLabel="KCAL / DAY"
                     hideStatusPill
-                    accessibilityLabel={`Daily calorie target: ${calcResults.target} kcal`}
+                    accessibilityLabel={`Daily calorie target: ${calcResults?.target || 2000} kcal`}
                   />
                   <Text style={styles.planTargetCaption}>DAILY CALORIE TARGET</Text>
 

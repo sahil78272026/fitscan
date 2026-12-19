@@ -20,6 +20,8 @@ import PortionEditModal from '../components/PortionEditModal';
 import { getDailySummary, getCalendarMonth, updateFoodItemPortion } from '../services/api';
 import useSubscription from '../hooks/useSubscription';
 import { colors } from '../theme';
+import { font } from '../theme/tokens';
+import { spring, clamp01 } from '../motion/spring';
 import {
   formatDateKey,
   buildHourlyDistribution,
@@ -74,8 +76,45 @@ export default function ActivityDetailScreen({ navigation, route }) {
   const hasUsedInitialSummary = useRef(false);
   const hasUsedInitialCalendar = useRef(false);
   const [gridExpanded, setGridExpanded] = useState(false);
+  const [motionT, setMotionT] = useState(0);
   const [expandedMealIds, setExpandedMealIds] = useState({});
+  const [selectedWeekDate, setSelectedWeekDate] = useState(null);
+  const [selectedMonthDate, setSelectedMonthDate] = useState(null);
+  const [dayMacroCache, setDayMacroCache] = useState({});
   const [previewImage, setPreviewImage] = useState(null);
+
+  const ensureDayMacros = async (targetDateStr) => {
+    if (!targetDateStr || targetDateStr === dateStr || dayMacroCache[targetDateStr]) return;
+    try {
+      const data = await getDailySummary(targetDateStr);
+      if (data) {
+        setDayMacroCache((prev) => ({
+          ...prev,
+          [targetDateStr]: {
+            protein: Math.round(Number(data.total_protein) || 0),
+            carbs: Math.round(Number(data.total_carbs) || 0),
+            fat: Math.round(Number(data.total_fat) || 0),
+          },
+        }));
+      }
+    } catch {
+      // Ignore silent fetch error
+    }
+  };
+
+  useEffect(() => {
+    let cur = 0;
+    const dt = 1 / 60;
+    setMotionT(0);
+    const id = setInterval(() => {
+      cur = Math.min(1.2, cur + dt);
+      setMotionT(cur);
+      if (cur >= 1.2) clearInterval(id);
+    }, 1000 / 60);
+    return () => clearInterval(id);
+  }, [period, currentDate]);
+
+  const chartSpring = clamp01(spring(motionT, 'settle', 0, 1));
 
   const toggleMealExpanded = (id) => {
     setExpandedMealIds((prev) => ({
@@ -335,6 +374,8 @@ export default function ActivityDetailScreen({ navigation, route }) {
     const eaten = summary?.total_calories || 0;
     const goal = summary?.calorie_goal || goalCals;
     const remaining = summary?.remaining_calories ?? (goal - eaten);
+    const mealCount = summary?.meal_count || summary?.meals?.length || 0;
+    const pctOfGoal = goal > 0 ? Math.round((eaten / goal) * 100) : 0;
     return {
       eaten,
       goal,
@@ -346,7 +387,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
       val2Color: remaining < 0 ? '#f85149' : '#00D287',
       label3: 'Goal',
       val3: goal.toLocaleString(),
-      subMetricVal: `${eaten.toLocaleString()} kcal eaten of ${goal.toLocaleString()} kcal`,
+      subMetricVal: `${mealCount} ${mealCount === 1 ? 'meal' : 'meals'} · ${pctOfGoal}% of target`,
     };
   }, [summary, goalCals]);
 
@@ -453,7 +494,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
                     style={[
                       styles.barFill,
                       {
-                        height: `${Math.max(14, pct)}%`,
+                        height: `${Math.max(14, Math.round(pct * chartSpring))}%`,
                         backgroundColor: isSelected
                           ? colors.primaryDark
                           : colors.primary,
@@ -498,7 +539,7 @@ export default function ActivityDetailScreen({ navigation, route }) {
                     style={[
                       styles.weeklyFill,
                       {
-                        height: `${Math.max(14, pct)}%`,
+                        height: `${Math.max(14, Math.round(pct * chartSpring))}%`,
                         backgroundColor: w.cals > (w.goal || 2000) ? colors.danger : colors.primary,
                       },
                     ]}
@@ -569,14 +610,14 @@ export default function ActivityDetailScreen({ navigation, route }) {
                         style={[
                           styles.monthlyFill,
                           {
-                            height: `${Math.max(15, pct)}%`,
+                            height: `${Math.max(15, Math.round(pct * chartSpring))}%`,
                             backgroundColor: colors.primary,
                           },
                         ]}
                       />
                     )}
                   </View>
-                  <Text style={styles.monthlyLabel}>{m.label}</Text>
+                  <Text style={styles.monthlyLabel}>{m.shortRange || m.label}</Text>
                 </View>
               );
             })}
@@ -588,11 +629,11 @@ export default function ActivityDetailScreen({ navigation, route }) {
 
   const renderDayMacroBreakdown = () => {
 
-    const p = Number(summary?.total_protein) || 0;
+    const p = Math.round(Number(summary?.total_protein) || 0);
     const pGoal = Number(summary?.protein_goal) || 150;
-    const c = Number(summary?.total_carbs) || 0;
+    const c = Math.round(Number(summary?.total_carbs) || 0);
     const cGoal = Number(summary?.carbs_goal) || 200;
-    const f = Number(summary?.total_fat) || 0;
+    const f = Math.round(Number(summary?.total_fat) || 0);
     const fGoal = Number(summary?.fat_goal) || 65;
 
     const pCals = Math.round(p * 4);
@@ -621,33 +662,6 @@ export default function ActivityDetailScreen({ navigation, route }) {
 
     return (
       <View style={styles.macroBreakdownCard}>
-        <View style={styles.macroCardHeader}>
-          <View>
-            <Text style={styles.macroCardTitle}>All-Day Macro Breakdown</Text>
-            <Text style={styles.macroCardSubTitle}>
-              {macroCalsTotal > 0
-                ? `${macroCalsTotal.toLocaleString()} kcal from macronutrients`
-                : 'Target nutrition balance for today'}
-            </Text>
-          </View>
-          <View style={styles.macroRatioBadge}>
-            <Text style={styles.macroRatioBadgeText}>
-              {macroCalsTotal > 0
-                ? `${pRatioPct}% P • ${cRatioPct}% C • ${fRatioPct}% F`
-                : 'P · C · F'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Multi-segment macro distribution bar */}
-        {macroCalsTotal > 0 && (
-          <View style={styles.stackedMacroBar}>
-            <View style={[styles.stackedMacroSegment, { width: `${pRatio}%`, backgroundColor: colors.protein }]} />
-            <View style={[styles.stackedMacroSegment, { width: `${cRatio}%`, backgroundColor: colors.carbs }]} />
-            <View style={[styles.stackedMacroSegment, { width: `${fRatio}%`, backgroundColor: colors.fat }]} />
-          </View>
-        )}
-
         {/* 3 Macro Progress Bars */}
         <View style={styles.macroRowsContainer}>
           {/* Protein */}
@@ -659,12 +673,12 @@ export default function ActivityDetailScreen({ navigation, route }) {
                 <Text style={styles.macroDetailCalSub}>({pCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: colors.proteinText }]}>{p}g</Text>
-                <Text style={styles.macroDetailGoal}> / {pGoal}g ({pPct}%)</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.proteinText }, font.tabular]}>{p}g</Text>
+                <Text style={[styles.macroDetailGoal, font.tabular]}> / {pGoal}g ({pPct}% goal)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${Math.min(100, pPct)}%`, backgroundColor: colors.protein }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, Math.round(pPct * chartSpring))}%`, backgroundColor: colors.protein }]} />
             </View>
           </View>
 
@@ -677,12 +691,12 @@ export default function ActivityDetailScreen({ navigation, route }) {
                 <Text style={styles.macroDetailCalSub}>({cCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: colors.carbsText }]}>{c}g</Text>
-                <Text style={styles.macroDetailGoal}> / {cGoal}g ({cPct}%)</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.carbsText }, font.tabular]}>{c}g</Text>
+                <Text style={[styles.macroDetailGoal, font.tabular]}> / {cGoal}g ({cPct}% goal)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${Math.min(100, cPct)}%`, backgroundColor: colors.carbs }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, Math.round(cPct * chartSpring))}%`, backgroundColor: colors.carbs }]} />
             </View>
           </View>
 
@@ -695,12 +709,12 @@ export default function ActivityDetailScreen({ navigation, route }) {
                 <Text style={styles.macroDetailCalSub}>({fCals} kcal)</Text>
               </View>
               <Text style={styles.macroDetailValues}>
-                <Text style={[styles.macroDetailCurrent, { color: colors.fatText }]}>{f}g</Text>
-                <Text style={styles.macroDetailGoal}> / {fGoal}g ({fPct}%)</Text>
+                <Text style={[styles.macroDetailCurrent, { color: colors.fatText }, font.tabular]}>{f}g</Text>
+                <Text style={[styles.macroDetailGoal, font.tabular]}> / {fGoal}g ({fPct}% goal)</Text>
               </Text>
             </View>
             <View style={styles.macroBarTrack}>
-              <View style={[styles.macroBarFill, { width: `${Math.min(100, fPct)}%`, backgroundColor: colors.fat }]} />
+              <View style={[styles.macroBarFill, { width: `${Math.min(100, Math.round(fPct * chartSpring))}%`, backgroundColor: colors.fat }]} />
             </View>
           </View>
         </View>
@@ -931,66 +945,137 @@ export default function ActivityDetailScreen({ navigation, route }) {
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Daily Intake Breakdown</Text>
       </View>
-      {weeklyData.map((w, idx) => (
-        <View key={idx} style={styles.activityCard}>
-          <View style={styles.activityIconBox}>
-            <Text style={styles.activityIconText}>{w.cals > 0 ? 'CAL' : '—'}</Text>
-          </View>
-          <View style={styles.activityDetails}>
-            <Text style={styles.activityTime}>{w.dayName}, {w.dayNum}</Text>
-            <Text style={styles.activityName}>
-              {w.cals > 0 ? `${w.cals.toLocaleString()} kcal eaten` : 'No meals logged'}
-            </Text>
-            <Text style={styles.activityMeta}>
-              Goal: {w.goal.toLocaleString()} kcal {w.cals > 0 && w.goal > 0 ? `• ${Math.round((w.cals / w.goal) * 100)}%` : ''}
-            </Text>
-          </View>
-        </View>
-      ))}
+      {weeklyData.map((w, idx) => {
+        const isExpanded = selectedWeekDate === w.dateStr;
+        const pct = w.goal > 0 ? Math.round((w.cals / w.goal) * 100) : 0;
+        const isCurrent = w.dateStr === dateStr;
+        const cached = dayMacroCache[w.dateStr];
+        const pVal = isCurrent
+          ? Math.round(Number(summary?.total_protein) || 0)
+          : (w.protein || cached?.protein || 0);
+        const cVal = isCurrent
+          ? Math.round(Number(summary?.total_carbs) || 0)
+          : (w.carbs || cached?.carbs || 0);
+        const fVal = isCurrent
+          ? Math.round(Number(summary?.total_fat) || 0)
+          : (w.fat || cached?.fat || 0);
+        return (
+          <TouchableOpacity
+            key={w.dateStr || idx}
+            style={styles.activityCard}
+            activeOpacity={0.78}
+            onPress={() => {
+              const next = isExpanded ? null : w.dateStr;
+              setSelectedWeekDate(next);
+              if (next && w.cals > 0 && !w.protein && !w.carbs && !w.fat) {
+                ensureDayMacros(next);
+              }
+            }}
+          >
+            <View style={styles.activityIconBox}>
+              <Text style={styles.activityIconText}>{w.cals > 0 ? 'CAL' : '—'}</Text>
+            </View>
+            <View style={styles.activityDetails}>
+              <Text style={styles.activityTime}>{w.dayName}, {w.dayNum}</Text>
+              <Text style={[styles.activityName, font.tabular]}>
+                {w.cals > 0 ? `${w.cals.toLocaleString()} kcal eaten` : 'No meals logged'}
+              </Text>
+              <Text style={[styles.activityMeta, font.tabular]}>
+                Goal: {w.goal.toLocaleString()} kcal{w.cals > 0 && w.goal > 0 ? ` • ${pct}%` : ''}
+              </Text>
+              {isExpanded && (
+                <View style={styles.inlineMacroSummary}>
+                  <Text style={[styles.inlineMacroSummaryText, font.tabular]}>
+                    P: {pVal}g · C: {cVal}g · F: {fVal}g
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.openDayPill}
+                    onPress={() => {
+                      const d = new Date(w.date);
+                      d.setHours(12, 0, 0, 0);
+                      setCurrentDate(d);
+                      handleTabPress('day', 0);
+                    }}
+                  >
+                    <Text style={styles.openDayPillText}>Open Day →</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        );
+      })}
     </>
   );
 
   const renderMonthActivities = () => {
-    const activeDays = (calendarData?.days || []).filter((d) => d.total_calories > 0);
+    const monthNameShort = currentDate.toLocaleDateString('en-US', { month: 'short' });
+    const hasAnyData = monthlyData.some((w) => w.val > 0);
     return (
       <>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Monthly History</Text>
+          <Text style={styles.sectionTitle}>Weekly Breakdown</Text>
         </View>
-        {activeDays.length === 0 ? (
+        {!hasAnyData ? (
           <View style={styles.emptyMealBox}>
             <Text style={styles.emptyMealText}>No meals logged this month</Text>
           </View>
         ) : (
-          activeDays.map((d, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={[styles.activityCard, styles.activityHistoryCard]}
-              onPress={() => {
-                navigation.navigate('MainApp', {
-                  screen: 'Today',
-                  params: { selectedDate: d.date },
-                });
-              }}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={`View meals logged for ${d.date}`}
-            >
-              <View style={styles.activityIconBox}>
-                <Text style={styles.activityIconText}>CAL</Text>
-              </View>
-              <View style={styles.activityDetails}>
-                <Text style={styles.activityTime}>{d.date}</Text>
-                <Text style={styles.activityName}>{d.total_calories.toLocaleString()} kcal eaten</Text>
-                <Text style={styles.activityMeta}>
-                  Goal: {(d.calorie_goal || goalCals).toLocaleString()} kcal • P: {d.total_protein || 0}g
-                </Text>
-              </View>
-              <View style={styles.activityArrowBox}>
-                <ChevronRightIcon size={16} color={colors.textSecondary} />
-              </View>
-            </TouchableOpacity>
-          ))
+          monthlyData.map((w, idx) => {
+            const weekKey = `${curYear}-${curMonth}-${w.startDay}`;
+            const isExpanded = selectedMonthDate === weekKey;
+            const pct = w.max > 0 ? Math.round((w.val / w.max) * 100) : 0;
+            const rangeText =
+              w.startDay === w.endDay
+                ? `${monthNameShort} ${w.startDay}`
+                : `${monthNameShort} ${w.startDay}–${w.endDay}`;
+            return (
+              <TouchableOpacity
+                key={weekKey || idx}
+                style={[styles.activityCard, styles.activityHistoryCard]}
+                onPress={() => setSelectedMonthDate(isExpanded ? null : weekKey)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={`Toggle weekly summary for ${rangeText}`}
+              >
+                <View style={styles.activityIconBox}>
+                  <Text style={styles.activityIconText}>W{idx + 1}</Text>
+                </View>
+                <View style={styles.activityDetails}>
+                  <Text style={styles.activityTime}>{rangeText} · {w.activeDays}/{w.numDays} days</Text>
+                  <Text style={[styles.activityName, font.tabular]}>
+                    {w.val > 0 ? `${w.val.toLocaleString()} kcal eaten` : 'No meals logged'}
+                  </Text>
+                  <Text style={[styles.activityMeta, font.tabular]}>
+                    Goal: {w.max.toLocaleString()} kcal{w.val > 0 ? ` • ${pct}%` : ''}
+                  </Text>
+                  {isExpanded && (
+                    <View style={styles.inlineMacroSummary}>
+                      <Text style={[styles.inlineMacroSummaryText, font.tabular]}>
+                        P: {w.protein || 0}g · C: {w.carbs || 0}g · F: {w.fat || 0}g
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.openDayPill}
+                        onPress={() => {
+                          if (w.startDate) {
+                            const target = new Date(w.startDate);
+                            target.setHours(12, 0, 0, 0);
+                            setCurrentDate(target);
+                          }
+                          handleTabPress('week', 1);
+                        }}
+                      >
+                        <Text style={styles.openDayPillText}>Open Week →</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.activityArrowBox}>
+                  <ChevronRightIcon size={16} color={colors.textSecondary} />
+                </View>
+              </TouchableOpacity>
+            );
+          })
         )}
       </>
     );
@@ -1189,12 +1274,25 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderSubtle,
   },
   backBtn: {
-    padding: 4,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderHover || colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#1A241A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
   },
   backArrow: {
-    fontSize: 22,
+    fontSize: 24,
     color: colors.textPrimary,
-    fontWeight: 'bold',
+    fontWeight: '700',
+    lineHeight: 26,
   },
   topTitle: {
     fontSize: 18,
@@ -1202,6 +1300,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   topRightActions: {
+    width: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -1255,21 +1354,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    marginHorizontal: 16,
     marginTop: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   dateNavBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceElevated,
+    width: 42,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
     justifyContent: 'center',
     alignItems: 'center',
   },
   dateNavText: {
-    fontSize: 20,
+    fontSize: 24,
+    color: colors.primary,
+    fontWeight: '700',
+    lineHeight: 26,
+  },
+  inlineMacroSummary: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  inlineMacroSummaryText: {
+    fontSize: 12,
+    fontWeight: '700',
     color: colors.textPrimary,
-    fontWeight: 'bold',
+  },
+  openDayPill: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  openDayPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
   },
   dateCenterInfo: {
     alignItems: 'center',

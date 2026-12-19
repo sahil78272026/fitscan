@@ -35,6 +35,9 @@ async def get_calendar_month(
             Meal.meal_date,
             func.sum(Meal.total_calories).label("total_calories"),
             func.count(Meal.id).label("meal_count"),
+            func.coalesce(func.sum(Meal.total_protein), 0.0).label("total_protein"),
+            func.coalesce(func.sum(Meal.total_carbs), 0.0).label("total_carbs"),
+            func.coalesce(func.sum(Meal.total_fat), 0.0).label("total_fat"),
         )
         .where(
             Meal.user_id == current_user.id,
@@ -50,6 +53,9 @@ async def get_calendar_month(
             date=row.meal_date,
             total_calories=row.total_calories,
             meal_count=row.meal_count,
+            total_protein=round(float(row.total_protein or 0.0), 1),
+            total_carbs=round(float(row.total_carbs or 0.0), 1),
+            total_fat=round(float(row.total_fat or 0.0), 1),
         )
         for row in result.all()
     ]

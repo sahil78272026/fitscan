@@ -304,7 +304,7 @@ export default function MissedMealBanner({
             aria-label="Dismiss reminder"
             title="Dismiss for 45 mins"
           >
-            <CloseIcon size={13} color="var(--color-text-secondary)" />
+            <CloseIcon size={16} color="var(--color-text-primary)" />
           </button>
         </div>
       </div>

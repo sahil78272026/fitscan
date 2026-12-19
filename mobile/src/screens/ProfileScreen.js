@@ -630,13 +630,26 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           {/* Action Buttons */}
           <View style={styles.actionBtnStack}>
             {selectedPlan ? (
-              <Button
-                variant="primary"
-                size="md"
-                fullWidth
-                title="View Meal Plan →"
-                onPress={() => navigation.navigate('Meals')}
-              />
+              <>
+                <Button
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  title="View Meal Plan →"
+                  onPress={() => navigation.navigate('Meals')}
+                />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  title={
+                    userSettings?.can_change_plan === false
+                      ? `Change Meal Plan (${userSettings.hours_until_next_plan_change || 1}h cooldown)`
+                      : 'Change Meal Plan'
+                  }
+                  onPress={handleOpenPlanSelector}
+                />
+              </>
             ) : (
               <Button
                 variant="primary"

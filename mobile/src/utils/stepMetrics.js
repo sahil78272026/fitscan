@@ -103,6 +103,9 @@ export function buildWeeklyDistribution({
       dayNum: d.getDate(),
       cals: dailyCalsEaten,
       goal: dayGoal,
+      protein: Math.round(Number(calDay?.total_protein) || 0),
+      carbs: Math.round(Number(calDay?.total_carbs) || 0),
+      fat: Math.round(Number(calDay?.total_fat) || 0),
       achieved: dailyCalsEaten > 0 && dailyCalsEaten <= dayGoal,
     });
   }
@@ -194,6 +197,10 @@ export function buildMonthlyDistribution({
 
   return weeks.map((w) => {
     let weekCals = 0;
+    let weekProtein = 0;
+    let weekCarbs = 0;
+    let weekFat = 0;
+    let activeDays = 0;
     const numDays = w.numDays;
 
     for (let day = w.start; day <= w.end; day++) {
@@ -204,16 +211,39 @@ export function buildMonthlyDistribution({
       const rawCals = isCurrent && summary
         ? (summary.total_calories || 0)
         : (dayRecord?.total_calories || 0);
+      const rawP = isCurrent && summary
+        ? (summary.total_protein || 0)
+        : (dayRecord?.total_protein || 0);
+      const rawC = isCurrent && summary
+        ? (summary.total_carbs || 0)
+        : (dayRecord?.total_carbs || 0);
+      const rawF = isCurrent && summary
+        ? (summary.total_fat || 0)
+        : (dayRecord?.total_fat || 0);
       const dCals = Math.max(0, Math.round(Number(rawCals) || 0));
+      if (dCals > 0) activeDays += 1;
 
       weekCals += dCals;
+      weekProtein += Math.max(0, Number(rawP) || 0);
+      weekCarbs += Math.max(0, Number(rawC) || 0);
+      weekFat += Math.max(0, Number(rawF) || 0);
     }
 
     const weekGoal = numDays * goalCals;
+    const shortRange = w.start === w.end ? `${w.start}` : `${w.start}–${w.end}`;
     return {
       label: w.label,
+      shortRange,
       dateRange: w.dateRange,
+      startDay: w.start,
+      endDay: w.end,
+      numDays,
+      activeDays,
+      startDate: new Date(curYear, curMonth - 1, w.start, 12, 0, 0),
       val: weekCals,
+      protein: Math.round(weekProtein),
+      carbs: Math.round(weekCarbs),
+      fat: Math.round(weekFat),
       achieved: weekCals > 0 && weekCals <= weekGoal,
       max: weekGoal,
     };

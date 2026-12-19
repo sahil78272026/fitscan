@@ -432,6 +432,8 @@ function ActivityContent() {
     const eaten = summary?.total_calories || 0;
     const goal = summary?.calorie_goal || goalCals;
     const remaining = summary?.remaining_calories ?? goal - eaten;
+    const mealCount = summary?.meal_count || summary?.meals?.length || 0;
+    const pctOfGoal = goal > 0 ? Math.round((eaten / goal) * 100) : 0;
     return {
       eaten,
       goal,
@@ -443,7 +445,7 @@ function ActivityContent() {
       isDanger: remaining < 0,
       label3: "Goal",
       val3: goal.toLocaleString(),
-      subMetricVal: `${eaten.toLocaleString()} kcal eaten of ${goal.toLocaleString()} kcal`,
+      subMetricVal: `${mealCount} ${mealCount === 1 ? "meal" : "meals"} · ${pctOfGoal}% of target`,
     };
   }, [summary, goalCals]);
 
@@ -605,11 +607,11 @@ function ActivityContent() {
   );
 
   const renderDayMacroBreakdown = () => {
-    const p = Number(summary?.total_protein) || 0;
+    const p = Math.round(Number(summary?.total_protein) || 0);
     const pGoal = Number(summary?.protein_goal) || 150;
-    const c = Number(summary?.total_carbs) || 0;
+    const c = Math.round(Number(summary?.total_carbs) || 0);
     const cGoal = Number(summary?.carbs_goal) || 200;
-    const f = Number(summary?.total_fat) || 0;
+    const f = Math.round(Number(summary?.total_fat) || 0);
     const fGoal = Number(summary?.fat_goal) || 65;
 
     const pCals = Math.round(p * 4);
@@ -624,64 +626,12 @@ function ActivityContent() {
     const pRatio = macroCalsTotal > 0 ? (pCals / macroCalsTotal) * 100 : 33.3;
     const cRatio = macroCalsTotal > 0 ? (cCals / macroCalsTotal) * 100 : 33.3;
     const fRatio = macroCalsTotal > 0 ? (fCals / macroCalsTotal) * 100 : 33.4;
-    const rawRatios = [pRatio, cRatio, fRatio];
-    const floored = rawRatios.map(Math.floor);
-    const rem = 100 - floored.reduce((a, b) => a + b, 0);
-    const order = rawRatios
-      .map((val, idx) => ({ idx, frac: val - floored[idx] }))
-      .sort((a, b) => b.frac - a.frac);
-    for (let i = 0; i < rem; i++) {
-      floored[order[i % 3].idx] += 1;
-    }
-    const [pRatioPct, cRatioPct, fRatioPct] = floored;
 
     return (
       <section
         className={styles.macroBreakdownCard}
-        aria-label="All-Day Macro Breakdown"
+        aria-label="Macro Breakdown"
       >
-        <div className={styles.macroCardHeader}>
-          <div>
-            <h2 className={styles.macroCardTitle}>All-Day Macro Breakdown</h2>
-            <p className={styles.macroCardSubTitle}>
-              {macroCalsTotal > 0
-                ? `${macroCalsTotal.toLocaleString()} kcal from macronutrients`
-                : "Target nutrition balance for today"}
-            </p>
-          </div>
-          <span className={styles.macroRatioBadge}>
-            {macroCalsTotal > 0
-              ? `${pRatioPct}% P • ${cRatioPct}% C • ${fRatioPct}% F`
-              : "P · C · F"}
-          </span>
-        </div>
-
-        {macroCalsTotal > 0 ? (
-          <div className={styles.stackedMacroBar} aria-hidden="true">
-            <div
-              className={styles.stackedMacroSegment}
-              style={{
-                width: `${pRatio}%`,
-                backgroundColor: "var(--color-protein)",
-              }}
-            />
-            <div
-              className={styles.stackedMacroSegment}
-              style={{
-                width: `${cRatio}%`,
-                backgroundColor: "var(--color-carbs)",
-              }}
-            />
-            <div
-              className={styles.stackedMacroSegment}
-              style={{
-                width: `${fRatio}%`,
-                backgroundColor: "var(--color-fat)",
-              }}
-            />
-          </div>
-        ) : null}
-
         <div className={styles.macroRowsContainer}>
           <div className={styles.macroDetailRow}>
             <div className={styles.macroDetailHeader}>
@@ -702,7 +652,7 @@ function ActivityContent() {
                 </span>
                 <span className={styles.macroDetailGoal}>
                   {" "}
-                  / {pGoal}g ({pPct}%)
+                  / {pGoal}g ({pPct}% goal)
                 </span>
               </span>
             </div>
@@ -736,7 +686,7 @@ function ActivityContent() {
                 </span>
                 <span className={styles.macroDetailGoal}>
                   {" "}
-                  / {cGoal}g ({cPct}%)
+                  / {cGoal}g ({cPct}% goal)
                 </span>
               </span>
             </div>
@@ -770,7 +720,7 @@ function ActivityContent() {
                 </span>
                 <span className={styles.macroDetailGoal}>
                   {" "}
-                  / {fGoal}g ({fPct}%)
+                  / {fGoal}g ({fPct}% goal)
                 </span>
               </span>
             </div>

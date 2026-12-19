@@ -88,6 +88,9 @@ export function buildWeeklyDistribution({
       dayNum: d.getDate(),
       cals: dailyCalsEaten,
       goal: dayGoal,
+      protein: Math.round(Number(calDay?.total_protein) || 0),
+      carbs: Math.round(Number(calDay?.total_carbs) || 0),
+      fat: Math.round(Number(calDay?.total_fat) || 0),
       achieved: dailyCalsEaten > 0 && dailyCalsEaten <= dayGoal,
     });
   }

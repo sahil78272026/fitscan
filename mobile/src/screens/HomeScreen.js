@@ -14,6 +14,8 @@ import {
   Image,
   Modal,
   Keyboard,
+  KeyboardAvoidingView,
+  PanResponder,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -55,7 +57,7 @@ import {
   MotionFloatingLogButton,
 } from '../components/MotionHomeElements';
 import MotionProBadge from '../components/MotionProBadge';
-import HealthPointsCard from '../components/HealthPointsCard';
+import HealthPointsCard, { computeHealthPoints } from '../components/HealthPointsCard';
 import { RecedeExit } from '../motion/RecedeExit';
 import useSubscription from '../hooks/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -265,6 +267,62 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const [userSettings, setUserSettings] = useState(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [missedScrollSignal, setMissedScrollSignal] = useState(0);
+  const [quickLogSheetOpen, setQuickLogSheetOpen] = useState(false);
+  const sheetDragY = useRef(new Animated.Value(420)).current;
+  const closeQuickLogSheet = useCallback(() => {
+    Animated.timing(sheetDragY, {
+      toValue: 460,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(() => {
+      setQuickLogSheetOpen(false);
+    });
+  }, [sheetDragY]);
+
+  useEffect(() => {
+    if (quickLogSheetOpen) {
+      sheetDragY.setValue(420);
+      Animated.spring(sheetDragY, {
+        toValue: 0,
+        stiffness: 170,
+        damping: 26,
+        mass: 1,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [quickLogSheetOpen, sheetDragY]);
+
+  const sheetPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponderCapture: (_, gs) =>
+        gs.dy > 6 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.3,
+      onMoveShouldSetPanResponder: (_, gs) =>
+        gs.dy > 6 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.3,
+      onPanResponderMove: (_, gs) => {
+        if (gs.dy > 0) sheetDragY.setValue(gs.dy);
+      },
+      onPanResponderRelease: (_, gs) => {
+        if (gs.dy > 55 || gs.vy > 0.6) {
+          Animated.timing(sheetDragY, {
+            toValue: 460,
+            duration: 200,
+            useNativeDriver: true,
+          }).start(() => {
+            setQuickLogSheetOpen(false);
+          });
+        } else {
+          Animated.spring(sheetDragY, {
+            toValue: 0,
+            stiffness: 170,
+            damping: 26,
+            mass: 1,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
   const lastScrollShakeYRef = useRef(0);
   const [deletingMealIds, setDeletingMealIds] = useState([]);
   const hasCheckedOnboarding = React.useRef(false);
@@ -283,13 +341,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     if (!isToday) {
       setSelectedDate(new Date());
     }
-    scrollViewRef.current?.scrollTo({
-      y: Math.max(0, quickLogYRef.current - 12),
-      animated: true,
-    });
-    setTimeout(() => {
-      quickLogInputRef.current?.focus?.();
-    }, 280);
+    setQuickLogSheetOpen(true);
   };
 
   // Animated scroll tracking for buttery-smooth header streak transition
@@ -595,6 +647,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
     if (defaultDish) {
       setRawInput(defaultDish);
     }
+    setQuickLogSheetOpen(true);
   };
 
   // Automatically reload data whenever selectedDate changes (skips duplicate execution on initial mount since useFocusEffect runs on mount)
@@ -822,6 +875,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       <Animated.ScrollView
         ref={scrollViewRef}
         contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: true, listener: handleScroll }
@@ -871,15 +925,6 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           adherenceStats={adherenceStats}
         />
 
-        {/* Contextual Milestones (Celebration & Upcoming) */}
-        <ContextualMilestoneCard
-          adherenceStats={adherenceStats}
-          weightData={weightData}
-          summary={summary}
-          userSettings={userSettings}
-          navigation={navigation}
-        />
-
         {/* Redesigned Motion-UI Streak & Weekly Adherence Banner */}
         <MotionStreakBanner
           streakDays={adherenceStats?.current_streak ?? 0}
@@ -888,7 +933,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           onPress={() => navigation.navigate('Progress')}
         />
 
-        {/* Redesigned Motion-UI Daily Calorie Budget & Macro Hero Card */}
+        {/* Redesigned Motion-UI Daily Calorie Budget, Macro & Health Points Hero Card */}
         <MotionCalorieHeroCard
           consumedCals={consumedCals}
           goalCals={goalCals}
@@ -899,6 +944,17 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           fat={summary?.total_fat || 0}
           fatGoal={summary?.fat_goal || 65}
           mealCount={summary?.meal_count || 0}
+          healthPoints={computeHealthPoints({
+            eatenCals: consumedCals,
+            goalCals,
+            protein: summary?.total_protein || 0,
+            proteinGoal: summary?.protein_goal || 150,
+            mealCount: summary?.meal_count || 0,
+            waterMl: summary?.water_ml || 0,
+            waterGoal: userSettings?.water_goal_ml || 2500,
+            steps: summary?.steps || 0,
+            stepsGoal: userSettings?.steps_goal || 8000,
+          }).total}
           frame={motionFrame}
           onPressRing={() =>
             navigation.navigate('ActivityDetail', {
@@ -912,19 +968,6 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
               summary,
             })
           }
-        />
-
-        <HealthPointsCard
-          t={motionFrame.t}
-          eatenCals={consumedCals}
-          goalCals={goalCals}
-          protein={summary?.total_protein || 0}
-          proteinGoal={summary?.protein_goal || 150}
-          mealCount={summary?.meal_count || 0}
-          waterMl={summary?.water_ml || 0}
-          waterGoal={userSettings?.water_goal_ml || 2500}
-          steps={summary?.steps || 0}
-          stepsGoal={userSettings?.steps_goal || 8000}
         />
 
         {/* Today's Planned Meals Quick-Access Widget */}
@@ -1120,96 +1163,6 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           />
         )}
 
-        {/* Redesigned Motion-UI Quick Log Meal Section */}
-        {isToday && (
-          <View
-            onLayout={(e) => {
-              quickLogYRef.current = e.nativeEvent.layout.y;
-            }}
-          >
-            <MotionQuickLogCard
-              inputRef={quickLogInputRef}
-              mealType={mealType}
-            onSelectMealType={setMealType}
-            rawInput={rawInput}
-            onChangeRawInput={setRawInput}
-            isInputFocused={isInputFocused}
-            onFocusInput={() => setIsInputFocused(true)}
-            onBlurInput={() => setIsInputFocused(false)}
-            submitting={submitting}
-            onSubmitMeal={handleLogMeal}
-            onScanPhoto={() => {
-              if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
-                return;
-              }
-              if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-                Alert.alert(
-                  'Goal Required',
-                  'Please set your fitness and calorie goal before scanning meals.',
-                  [
-                    { text: 'Set Goal', onPress: () => setWizardOpen(true) },
-                    { text: 'Cancel', style: 'cancel' },
-                  ]
-                );
-                return;
-              }
-              navigation.navigate('Scan', { mealDate: formatDateStr(selectedDate) });
-            }}
-            frame={motionFrame}
-            recentChips={
-              <RecentMealsChips
-                recentItems={summary?.recent_items}
-                currentMealType={mealType}
-                onSelectSuggestion={(itemName) => {
-                  setRawInput((prev) => {
-                    const trimmed = prev.trim();
-                    if (!trimmed) return itemName;
-                    return `${trimmed}, ${itemName}`;
-                  });
-                }}
-                onQuickLog={async (item) => {
-                  if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) {
-                    return;
-                  }
-                  if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-                    Alert.alert(
-                      'Goal Required',
-                      'Please set your fitness and calorie goal before logging meals.',
-                      [
-                        { text: 'Set Goal', onPress: () => setWizardOpen(true) },
-                        { text: 'Cancel', style: 'cancel' },
-                      ]
-                    );
-                    return;
-                  }
-                  const itemMealType = (item.meal_type || mealType).toLowerCase();
-                  try {
-                    setSubmitting(true);
-                    const dateStr = formatDateStr(selectedDate);
-                    await logMeal(item.name, itemMealType, dateStr);
-                    await loadData();
-                    showToast({
-                      type: 'success',
-                      title: 'Meal Logged',
-                      message: `${item.name} added to today's diary.`,
-                      badge: itemMealType,
-                    });
-                  } catch (err) {
-                    if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
-                      return;
-                    }
-                    Alert.alert('Logging Failed', err.message || 'Failed to log meal.');
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                disabled={submitting}
-              />
-            }
-          />
-          </View>
-        )}
-
         {/* Logged Meals List */}
         <View style={styles.card}>
           <View style={styles.mealsHeader}>
@@ -1245,6 +1198,126 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         onPress={handleFabLogMeal}
         bottomInset={insets.bottom}
       />
+
+      {/* Phase 2: One-Handed Quick Log + Scan Bottom Sheet */}
+      <Modal
+        visible={quickLogSheetOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeQuickLogSheet}
+      >
+        <View style={styles.quickSheetOverlay}>
+          <TouchableOpacity
+            style={styles.quickSheetBackdrop}
+            activeOpacity={1}
+            onPress={closeQuickLogSheet}
+            accessibilityLabel="Close quick log sheet"
+          />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Animated.View
+              {...sheetPanResponder.panHandlers}
+              style={[
+                styles.quickSheetContainer,
+                {
+                  paddingBottom: Math.max(insets.bottom, 12) + 8,
+                  transform: [{ translateY: sheetDragY }],
+                },
+              ]}
+            >
+              <View style={styles.quickSheetHandleRow}>
+                <View style={styles.quickSheetHandle} />
+              </View>
+            <MotionQuickLogCard
+              inputRef={quickLogInputRef}
+              mealType={mealType}
+              onSelectMealType={setMealType}
+              rawInput={rawInput}
+              onChangeRawInput={setRawInput}
+              isInputFocused={isInputFocused}
+              onFocusInput={() => setIsInputFocused(true)}
+              onBlurInput={() => setIsInputFocused(false)}
+              submitting={submitting}
+              onSubmitMeal={async () => {
+                await handleLogMeal();
+                setQuickLogSheetOpen(false);
+              }}
+              onScanPhoto={() => {
+                setQuickLogSheetOpen(false);
+                if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
+                  return;
+                }
+                if (!userSettings?.height_cm || !userSettings?.weight_kg) {
+                  Alert.alert(
+                    'Goal Required',
+                    'Please set your fitness and calorie goal before scanning meals.',
+                    [
+                      { text: 'Set Goal', onPress: () => setWizardOpen(true) },
+                      { text: 'Cancel', style: 'cancel' },
+                    ]
+                  );
+                  return;
+                }
+                navigation.navigate('Scan', { mealDate: formatDateStr(selectedDate) });
+              }}
+              frame={motionFrame}
+              recentChips={
+                <RecentMealsChips
+                  recentItems={summary?.recent_items}
+                  currentMealType={mealType}
+                  onSelectSuggestion={(itemName) => {
+                    setRawInput((prev) => {
+                      const trimmed = prev.trim();
+                      if (!trimmed) return itemName;
+                      return `${trimmed}, ${itemName}`;
+                    });
+                  }}
+                  onQuickLog={async (item) => {
+                    if (!requireAccess('Upgrade to CoreControl Pro to quick-log meals.')) {
+                      return;
+                    }
+                    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
+                      Alert.alert(
+                        'Goal Required',
+                        'Please set your fitness and calorie goal before logging meals.',
+                        [
+                          { text: 'Set Goal', onPress: () => setWizardOpen(true) },
+                          { text: 'Cancel', style: 'cancel' },
+                        ]
+                      );
+                      return;
+                    }
+                    const itemMealType = (item.meal_type || mealType).toLowerCase();
+                    try {
+                      setSubmitting(true);
+                      const dateStr = formatDateStr(selectedDate);
+                      await logMeal(item.name, itemMealType, dateStr);
+                      await loadData();
+                      setQuickLogSheetOpen(false);
+                      showToast({
+                        type: 'success',
+                        title: 'Meal Logged',
+                        message: `${item.name} added to today's diary.`,
+                        badge: itemMealType,
+                      });
+                    } catch (err) {
+                      if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to log meals.')) {
+                        return;
+                      }
+                      Alert.alert('Logging Failed', err.message || 'Failed to log meal.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  disabled={submitting}
+                />
+              }
+            />
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
 
       {/* Meal Image Full Preview Modal */}
       <Modal
@@ -1954,5 +2027,33 @@ const styles = StyleSheet.create({
     color: colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '700',
+  },
+  quickSheetOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(24, 38, 25, 0.45)',
+  },
+  quickSheetBackdrop: {
+    flex: 1,
+  },
+  quickSheetContainer: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  quickSheetHandleRow: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 14,
+  },
+  quickSheetHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.borderHover || colors.border,
   },
 });

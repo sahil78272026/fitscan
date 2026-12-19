@@ -33,6 +33,7 @@ import {
   CloseIcon,
   GoogleBadgeIcon,
 } from "@/components/ui/Icons";
+import InAppBrowserBanner from "@/components/InAppBrowserBanner";
 import styles from "./page.module.css";
 
 const PENDING_ONBOARDING_KEY = "pending_onboarding_goals";
@@ -534,6 +535,7 @@ function LoginFormContent({ initialSignUpParam, fromWelcome }) {
   return (
     <main className={styles.main}>
       <div className={styles.inner}>
+        <InAppBrowserBanner />
         {showBackButton ? (
           <div className={styles.topNavBar}>
             <button
