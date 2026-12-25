@@ -9,6 +9,10 @@
   pointer-events: none;
 }
 
+:global(body[data-quick-log-open="true"]) .dockWrapper {
+  display: none;
+}
+
 .bottomNav {
   pointer-events: auto;
   height: 64px;

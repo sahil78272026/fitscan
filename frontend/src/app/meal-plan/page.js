@@ -34,6 +34,7 @@ import {
 import { getPlannedMealStatus } from "@/lib/plannedMealStatus";
 import {
   getDailySummary,
+  getLoggedMealSuggestions,
   getSettings,
   logMeal,
   selectMealPlan,
@@ -99,6 +100,9 @@ export default function MealPlanPage() {
   const [activeMeal, setActiveMeal] = useState(null);
   const [swapSourceIndex, setSwapSourceIndex] = useState(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [loggedSuggestionsData, setLoggedSuggestionsData] = useState(null);
+  const [loggingSuggestionName, setLoggingSuggestionName] = useState(null);
+  const [slotFilter, setSlotFilter] = useState("all");
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
@@ -119,12 +123,16 @@ export default function MealPlanPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const [settings, summary] = await Promise.all([
+      const [settings, summary, suggestionsRes] = await Promise.all([
         getSettings(),
         getDailySummary(dateKey).catch(() => null),
+        getLoggedMealSuggestions().catch(() => null),
       ]);
       setUserSettings(settings);
       setTodayMeals(Array.isArray(summary?.meals) ? summary.meals : []);
+      if (suggestionsRes) {
+        setLoggedSuggestionsData(suggestionsRes);
+      }
     } catch (err) {
       handleApiError(err);
       setLoadError(
@@ -143,13 +151,17 @@ export default function MealPlanPage() {
 
     async function loadInitial() {
       try {
-        const [settings, summary] = await Promise.all([
+        const [settings, summary, suggestionsRes] = await Promise.all([
           getSettings(),
           getDailySummary(todayStr).catch(() => null),
+          getLoggedMealSuggestions().catch(() => null),
         ]);
         if (!ignore) {
           setUserSettings(settings);
           setTodayMeals(Array.isArray(summary?.meals) ? summary.meals : []);
+          if (suggestionsRes) {
+            setLoggedSuggestionsData(suggestionsRes);
+          }
           setLoadError(null);
         }
       } catch (err) {
@@ -489,12 +501,23 @@ export default function MealPlanPage() {
   const planFat = selectedPlan?.fat_g || userSettings?.fat_goal || 65;
 
   const mealsList = Array.isArray(selectedPlan?.meals) ? selectedPlan.meals : [];
+  const totalLoggedCount = Number(loggedSuggestionsData?.total_logged_meals || 0);
+  const allSuggestions = Array.isArray(loggedSuggestionsData?.suggestions)
+    ? loggedSuggestionsData.suggestions
+    : [];
+  const filteredSuggestions =
+    slotFilter === "all"
+      ? allSuggestions
+      : allSuggestions.filter(
+          (item) => (item.meal_type || "lunch").toLowerCase() === slotFilter
+        );
+  const unlockPct = Math.min(100, Math.round((totalLoggedCount / 3) * 100));
 
   return (
     <main className={styles.main}>
       <ScreenHeader
-        title="Meal Plan Details"
-        subtitle="Daily schedule & recipes"
+        title="Meals"
+        subtitle="Smart picks from your own food"
         rightAction={selectedPlan ? pdfAction : null}
         maxWidth="720px"
       />
@@ -527,7 +550,7 @@ export default function MealPlanPage() {
             <div className={`${styles.stateIconWrap} ${styles.stateIconError}`}>
               <AlertTriangleIcon size={24} color="var(--color-danger-text)" />
             </div>
-            <h2 className={styles.stateTitle}>Failed to Load Meal Plan</h2>
+            <h2 className={styles.stateTitle}>Failed to Load Meals</h2>
             <p className={styles.stateSubtext}>{loadError}</p>
             <div className={styles.stateActions}>
               <Button
@@ -539,30 +562,131 @@ export default function MealPlanPage() {
               />
             </div>
           </Card>
-        ) : !selectedPlan ? (
-          <Card variant="default" padding="lg" className={styles.stateCard}>
-            <div className={styles.stateIconWrap}>
-              <PlateUtensilsIcon size={24} color="var(--color-primary)" />
-            </div>
-            <h2 className={styles.stateTitle}>No Active Meal Plan Selected</h2>
-            <p className={styles.stateSubtext}>
-              Set your target metrics in Profile and choose an AI-generated daily meal
-              schedule with cost breakdowns.
-            </p>
-            <div className={styles.stateActions}>
-              <Button
-                variant="primary"
-                size="md"
-                title="Browse Plans"
-                onClick={handleOpenPlanSelector}
-                fullWidth
-              />
-              <Link href="/profile" className={styles.profileLinkBtn}>
-                Go to Profile &amp; Goals
-              </Link>
-            </div>
-          </Card>
         ) : (
+          <>
+          <div className={styles.suggestionsWrap}>
+            {totalLoggedCount >= 3 && allSuggestions.length > 0 ? (
+              <>
+                <div className={styles.suggestionsHeader}>
+                  <h2 className={styles.suggestionsTitle}>Suggested from Your Meals</h2>
+                  <p className={styles.suggestionsSub}>
+                    {loggedSuggestionsData.remaining_calories} kcal left ·{" "}
+                    {Math.round(loggedSuggestionsData.remaining_protein || 0)}g protein left
+                  </p>
+                </div>
+
+                <div className={styles.slotFilterRow} role="tablist" aria-label="Filter by meal slot">
+                  {["all", "breakfast", "lunch", "snack", "dinner"].map((slot) => {
+                    const active = slotFilter === slot;
+                    const label =
+                      slot === "all"
+                        ? "All"
+                        : slot.charAt(0).toUpperCase() + slot.slice(1);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        className={`${styles.slotFilterChip} ${active ? styles.slotFilterChipActive : ""}`}
+                        onClick={() => setSlotFilter(slot)}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredSuggestions.length > 0 ? (
+                  <div className={styles.suggestionsList}>
+                    {filteredSuggestions.map((item, idx) => {
+                      const isLoggingThis = loggingSuggestionName === item.name;
+                      return (
+                        <Card key={`${item.name}-${idx}`} variant="default" padding="md" className={styles.suggestionCard}>
+                          <div className={styles.suggestionRow}>
+                            <div className={styles.suggestionInfo}>
+                              <span className={styles.suggestionReason}>{item.reason}</span>
+                              <h3 className={styles.suggestionName}>{item.name}</h3>
+                              <p className={styles.suggestionMacros}>
+                                {item.calories} kcal · P: {Math.round(item.protein || 0)}g · C:{" "}
+                                {Math.round(item.carbs || 0)}g · F: {Math.round(item.fat || 0)}g
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className={styles.suggestionLogBtn}
+                              disabled={isLoggingThis}
+                              onClick={async () => {
+                                if (!requireAccess("Upgrade to CoreControl Pro to log meals.")) return;
+                                try {
+                                  setLoggingSuggestionName(item.name);
+                                  await logMeal(item.name, item.meal_type || "lunch", todayStr);
+                                  showToast({
+                                    type: "success",
+                                    title: "Meal Logged",
+                                    message: `${item.name} added to today's diary.`,
+                                    badge: item.meal_type || "lunch",
+                                  });
+                                  await loadData();
+                                } catch (err) {
+                                  if (!handleApiError(err)) {
+                                    showToast(err?.message || "Could not log meal.", "error");
+                                  }
+                                } finally {
+                                  setLoggingSuggestionName(null);
+                                }
+                              }}
+                            >
+                              {isLoggingThis ? "..." : "+ Log"}
+                            </button>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <Card variant="default" padding="md" className={styles.stateCard}>
+                    <p className={styles.stateSubtext}>
+                      No logged {slotFilter} meals yet. Try another slot or log one from Today.
+                    </p>
+                  </Card>
+                )}
+
+                <Link href="/" className={styles.profileLinkBtn}>
+                  Log Another Meal
+                </Link>
+              </>
+            ) : (
+              <Card variant="default" padding="lg" className={styles.stateCard}>
+                <div className={styles.stateIconWrap}>
+                  <PlateUtensilsIcon size={24} color="var(--color-primary)" />
+                </div>
+                <h2 className={styles.stateTitle}>Build Suggestions from Your Meals</h2>
+                <p className={styles.stateSubtext}>
+                  Log 3 meals and we&apos;ll suggest your go-to dishes matched to your remaining
+                  calories &amp; protein.
+                </p>
+                <div className={styles.unlockProgressWrap}>
+                  <div className={styles.unlockProgressTrack}>
+                    <div
+                      className={styles.unlockProgressFill}
+                      style={{ width: `${unlockPct}%` }}
+                    />
+                  </div>
+                  <span className={styles.unlockProgressLabel}>
+                    {Math.min(totalLoggedCount, 3)}/3 meals logged
+                  </span>
+                </div>
+                <div className={styles.stateActions}>
+                  <Link href="/" className={styles.profileLinkBtn}>
+                    Log Your First Meal
+                  </Link>
+                </div>
+              </Card>
+            )}
+          </div>
+
+          {selectedPlan ? (
           <>
             {/* Master Meal Plan Overview Card */}
             <MotionMasterPlanCard
@@ -580,8 +704,6 @@ export default function MealPlanPage() {
               carbs={planCarbs}
               fat={planFat}
               frame={motionFrame}
-              onSwitchPlan={handleOpenPlanSelector}
-              onBrowsePlans={handleOpenPlanSelector}
             />
 
             {/* Daily Schedule Section Header */}
@@ -658,14 +780,9 @@ export default function MealPlanPage() {
                 onClick={handleDownloadMealPlan}
                 fullWidth
               />
-              <Button
-                variant="outline"
-                size="md"
-                title="Switch Meal Plan"
-                onClick={handleOpenPlanSelector}
-                fullWidth
-              />
             </div>
+          </>
+          ) : null}
           </>
         )}
       </div>

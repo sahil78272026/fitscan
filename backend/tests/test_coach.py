@@ -23,7 +23,11 @@ from app.models.settings import UserSettings
 from app.models.user import User
 from app.models.weight import WeightLog
 from app.schemas.coach import CoachChatRequest
-from app.services.coach_service import chat_with_coach, get_coach_quota
+from app.services.coach_service import (
+    _CODE_REFUSAL_REPLY,
+    chat_with_coach,
+    get_coach_quota,
+)
 from app.services.meal_service import get_or_create_settings
 
 
@@ -429,11 +433,11 @@ class TestCoachEndpoints:
                 assert hist_after.json()["messages"] == []
 
     async def test_system_instruction_enforces_topic_guardrails(self, coach_user):
-        """Coach passes strict topic-boundary and role-integrity guardrails in system_instruction."""
+        """Coach blocks code requests pre-model and passes strict guardrails in system_instruction."""
         await seed_user(coach_user)
         app.dependency_overrides[get_current_user] = lambda: coach_user
 
-        refusal = "I can only help with health, fitness, nutrition, and FitScan tracking."
+        refusal = "I can only help with health, fitness, nutrition, and CoreControl tracking."
         mock_client = _make_mock_genai_client([
             SimpleNamespace(function_calls=[], candidates=[], text=refusal),
         ])
@@ -441,9 +445,17 @@ class TestCoachEndpoints:
         with patch("app.services.coach_service.get_genai_client", return_value=mock_client):
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-                resp = await client.post(
+                code_resp = await client.post(
                     "/api/coach/chat",
                     json={"message": "Write me a Python sorting script."},
+                )
+                assert code_resp.status_code == 200
+                assert code_resp.json()["reply"] == _CODE_REFUSAL_REPLY
+                assert mock_client.aio.models.generate_content.await_count == 0
+
+                resp = await client.post(
+                    "/api/coach/chat",
+                    json={"message": "Who won the cricket match yesterday?"},
                 )
 
         assert resp.status_code == 200
@@ -451,5 +463,6 @@ class TestCoachEndpoints:
         call_kwargs = mock_client.aio.models.generate_content.await_args_list[0].kwargs
         sys_instruction = call_kwargs["config"].system_instruction
         assert "STRICT TOPIC BOUNDARIES" in sys_instruction
+        assert "NO CODE GENERATION" in sys_instruction
         assert "ROLE INTEGRITY" in sys_instruction
         assert "NON-MEDICAL DISCLAIMER & SAFETY" in sys_instruction

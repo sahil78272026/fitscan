@@ -19,6 +19,7 @@ import {
   ChevronRightIcon,
   CloseIcon,
 } from "@/components/ui/Icons";
+import RulerScale from "@/components/RulerScale";
 import styles from "./OnboardingWizard.module.css";
 
 const getGoalName = (id) =>
@@ -271,7 +272,7 @@ function OnboardingWizardBody({
           <h1 id={titleId} className={styles.headerTitle}>
             Fitness Profile &amp; Goals
           </h1>
-          <div className={styles.headerSub}>Step {step} of 4</div>
+          <div className={styles.headerSub}>Step {step} of 2</div>
         </div>
         {handleClose ? (
           <button
@@ -290,13 +291,13 @@ function OnboardingWizardBody({
         <div
           className={styles.progressTrack}
           role="progressbar"
-          aria-valuenow={(step / 4) * 100}
+          aria-valuenow={(step / 2) * 100}
           aria-valuemin={0}
           aria-valuemax={100}
         >
           <div
             className={styles.progressFill}
-            style={{ width: `${(step / 4) * 100}%` }}
+            style={{ width: `${(step / 2) * 100}%` }}
           />
         </div>
         <div className={styles.stepLabelsRow}>
@@ -311,34 +312,12 @@ function OnboardingWizardBody({
             {step > 1 ? `1. ${getGoalName(goalType)}` : "1. Goal"}
           </button>
 
-          <button
-            type="button"
-            onClick={() => step > 2 && setStep(2)}
-            disabled={step <= 2}
-            className={`${styles.stepTab} ${
-              step === 2 ? styles.stepTabActive : ""
-            } ${step > 2 ? `${styles.stepTabCompleted} ${styles.stepTabClickable}` : ""}`}
-          >
-            {step > 2 ? `2. ${getDietName(dietType)}` : "2. Diet"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => step > 3 && setStep(3)}
-            disabled={step <= 3}
-            className={`${styles.stepTab} ${
-              step === 3 ? styles.stepTabActive : ""
-            } ${step > 3 ? `${styles.stepTabCompleted} ${styles.stepTabClickable}` : ""}`}
-          >
-            {step > 3 ? `3. ${getBudgetName(budgetTier)}` : "3. Budget"}
-          </button>
-
           <span
             className={`${styles.stepTab} ${
-              step === 4 ? styles.stepTabActive : ""
+              step === 2 ? styles.stepTabActive : ""
             }`}
           >
-            4. Profile
+            2. Profile
           </span>
         </div>
       </div>
@@ -391,98 +370,8 @@ function OnboardingWizardBody({
           </div>
         ) : null}
 
-        {/* STEP 2: DIET */}
+        {/* STEP 2: BODY PROFILE & ACTIVITY */}
         {step === 2 ? (
-          <div className={styles.stepSlide}>
-            <h2 className={styles.screenTitle}>
-              What is your dietary preference?
-            </h2>
-            <p className={styles.screenSubtitle}>
-              Meal plans and recommendations will only include foods compatible
-              with your choice.
-            </p>
-            <div className={styles.cardList}>
-              {DIETS.map((d) => {
-                const isSelected = dietType === d.id;
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`${styles.cardItem} ${
-                      isSelected ? styles.cardItemActive : ""
-                    }`}
-                    onClick={() => handleSelectDiet(d.id)}
-                    aria-pressed={isSelected}
-                  >
-                    <div className={styles.cardTopRow}>
-                      <span
-                        className={`${styles.cardLabel} ${
-                          isSelected ? styles.cardLabelActive : ""
-                        }`}
-                      >
-                        {d.label}
-                      </span>
-                      {isSelected ? (
-                        <CheckIcon size={16} color="var(--color-primary)" />
-                      ) : null}
-                    </div>
-                    <p className={styles.cardDesc}>{d.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {/* STEP 3: BUDGET */}
-        {step === 3 ? (
-          <div className={styles.stepSlide}>
-            <h2 className={styles.screenTitle}>
-              Select your daily grocery budget
-            </h2>
-            <p className={styles.screenSubtitle}>
-              We will tailor recipes and ingredients to fit your everyday
-              spending range.
-            </p>
-            <div className={styles.cardList}>
-              {BUDGETS.map((b) => {
-                const isSelected = budgetTier === b.id;
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    className={`${styles.cardItem} ${
-                      isSelected ? styles.cardItemActive : ""
-                    }`}
-                    onClick={() => handleSelectBudget(b.id)}
-                    aria-pressed={isSelected}
-                  >
-                    <div className={styles.cardTopRow}>
-                      <span
-                        className={`${styles.cardLabel} ${
-                          isSelected ? styles.cardLabelActive : ""
-                        }`}
-                      >
-                        {b.label}
-                      </span>
-                      <span
-                        className={`${styles.cardTag} ${
-                          isSelected ? styles.cardTagActive : ""
-                        }`}
-                      >
-                        {b.cost}
-                      </span>
-                    </div>
-                    <p className={styles.cardDesc}>{b.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {/* STEP 4: BODY PROFILE & ACTIVITY */}
-        {step === 4 ? (
           <div className={styles.stepSlide}>
             <h2 className={styles.screenTitle}>Your Body Profile &amp; Activity</h2>
             <p className={styles.screenSubtitle}>
@@ -514,49 +403,17 @@ function OnboardingWizardBody({
               </div>
 
               <div className={styles.stepperRowBetween}>
-                <label
-                  htmlFor="wizard-age-input"
-                  className={styles.inputFieldLabel}
-                >
-                  Age
-                </label>
-                <div className={styles.stepperControl}>
-                  <button
-                    type="button"
-                    className={styles.stepperBtn}
-                    onClick={() => stepAge(-1)}
-                    aria-label="Decrease age"
-                  >
-                    -
-                  </button>
-                  <div className={styles.stepperValWrapper}>
-                    <input
-                      id="wizard-age-input"
-                      type="number"
-                      className={styles.stepperInput}
-                      value={age}
-                      onChange={(e) => {
-                        setAge(
-                          Math.max(
-                            12,
-                            Math.min(99, parseInt(e.target.value, 10) || 25)
-                          )
-                        );
-                      }}
-                      min={12}
-                      max={99}
-                    />
-                    <span className={styles.stepperUnit}>years</span>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.stepperBtn}
-                    onClick={() => stepAge(1)}
-                    aria-label="Increase age"
-                  >
-                    +
-                  </button>
-                </div>
+                <span className={styles.inputFieldLabel}>Age</span>
+                <RulerScale
+                  value={age}
+                  min={12}
+                  max={90}
+                  step={1}
+                  majorStep={5}
+                  unit="yrs"
+                  onChange={(nextAge) => setAge(Math.round(nextAge))}
+                  accessibilityLabel="Age scale selector"
+                />
               </div>
             </div>
 
@@ -591,37 +448,36 @@ function OnboardingWizardBody({
                   </div>
                 </div>
 
-                <div className={styles.stepperControl}>
-                  <button
-                    type="button"
-                    className={styles.stepperBtn}
-                    onClick={() => stepWeight(-0.5)}
-                    aria-label="Decrease weight"
-                  >
-                    -
-                  </button>
-                  <div className={styles.stepperValWrapper}>
-                    <input
-                      id="wizard-weight-input"
-                      type="text"
-                      inputMode="decimal"
-                      className={styles.stepperInput}
-                      value={weightInput}
-                      onChange={(e) => handleWeightChange(e.target.value)}
-                      onBlur={handleWeightBlur}
-                      maxLength={5}
-                    />
-                    <span className={styles.stepperUnit}>{weightUnit}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.stepperBtn}
-                    onClick={() => stepWeight(0.5)}
-                    aria-label="Increase weight"
-                  >
-                    +
-                  </button>
-                </div>
+                <RulerScale
+                  value={
+                    Number.isFinite(parseFloat(weightInput))
+                      ? parseFloat(weightInput)
+                      : weightUnit === "kg"
+                        ? weightKg
+                        : convertWeightUnit(weightKg, "kg", "lbs")
+                  }
+                  min={weightUnit === "kg" ? 30 : 66}
+                  max={weightUnit === "kg" ? 200 : 440}
+                  step={weightUnit === "kg" ? 0.5 : 1}
+                  majorStep={weightUnit === "kg" ? 5 : 10}
+                  unit={weightUnit}
+                  onChange={(nextVal) => {
+                    const formatted =
+                      weightUnit === "kg"
+                        ? Number(nextVal).toFixed(1).replace(/\.0$/, "")
+                        : String(Math.round(nextVal));
+                    setWeightInput(formatted);
+                    setWeightKg(
+                      weightUnit === "kg"
+                        ? clampWeight(nextVal, "kg")
+                        : clampWeight(
+                            convertWeightUnit(nextVal, "lbs", "kg"),
+                            "kg"
+                          )
+                    );
+                  }}
+                  accessibilityLabel={`Current weight scale in ${weightUnit}`}
+                />
               </div>
 
               <div
@@ -885,7 +741,7 @@ function OnboardingWizardBody({
           <div className={styles.spacer} />
         )}
 
-        {step < 4 ? (
+        {step < 2 ? (
           <button
             type="button"
             className={styles.primaryBtn}

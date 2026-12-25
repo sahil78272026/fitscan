@@ -420,6 +420,10 @@ export async function getSuggestedMealPlans() {
   });
 }
 
+export async function getLoggedMealSuggestions() {
+  return request('/meals/suggestions');
+}
+
 export async function selectMealPlan(mealPlan) {
   return request('/settings/meal-plan/select', {
     method: 'PUT',

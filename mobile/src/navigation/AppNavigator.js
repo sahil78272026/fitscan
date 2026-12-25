@@ -17,7 +17,6 @@ import LoginScreen from '../screens/LoginScreen';
 import MealPlanScreen from '../screens/MealPlanScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ProgressScreen from '../screens/ProgressScreen';
-import ScanMealScreen from '../screens/ScanMealScreen';
 import StreakScreen from '../screens/StreakScreen';
 import WelcomeOnboardingScreen from '../screens/WelcomeOnboardingScreen';
 import { colors, shadows, typography } from '../theme';
@@ -284,7 +283,6 @@ export default function AppNavigator({ user }) {
           ) : (
             <>
               <Stack.Screen name="MainApp" component={MainTabsWrapper} />
-              <Stack.Screen name="Scan" component={ScanMealScreen} />
               <Stack.Screen name="ActivityDetail" component={ActivityDetailScreen} />
               <Stack.Screen name="Streak" component={StreakScreen} />
             </>

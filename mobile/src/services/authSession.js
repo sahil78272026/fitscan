@@ -3,8 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PENDING_ONBOARDING_KEY } from '../screens/WelcomeOnboardingScreen';
 import {
   getMe,
-  getSuggestedMealPlans,
-  selectMealPlan,
   updateUserGoals,
 } from './api';
 import { auth } from './firebase';
@@ -142,15 +140,6 @@ export async function completeLoginSession(loggedInUser) {
     await clearStoredSession();
     Alert.alert('Session Expired', 'Please sign in again to save your plan.');
     return false;
-  }
-
-  if (syncResult?.synced && !loggedInUser?.selected_meal_plan) {
-    getSuggestedMealPlans()
-      .then((res) => {
-        const firstPlan = res?.plans?.[0];
-        return firstPlan ? selectMealPlan(firstPlan) : null;
-      })
-      .catch(() => {});
   }
 
   return true;

@@ -46,5 +46,5 @@ export const spacing = {
 export const font = {
   // Use tabular numbers for prices / timers
   // In RN, set fontVariant: ['tabular-nums'] on Text styles
-  tabular: { fontVariant: ["tabular-nums"] as const },
+  tabular: { fontVariant: ["tabular-nums"] as ["tabular-nums"] },
 };

@@ -750,12 +750,53 @@
   flex-direction: column;
   align-items: center;
   padding: 24px 16px;
-  gap: 10px;
+  gap: 8px;
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .emptyText {
+  margin: 0;
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+
+.emptyActionsRow {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 8px;
+}
+
+.emptyPrimaryBtn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emptySecondaryBtn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* Android App Download Card */
@@ -874,7 +915,7 @@
 .quickSheetOverlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1100;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -884,17 +925,22 @@
 .quickSheetContainer {
   width: 100%;
   max-width: 560px;
+  max-height: 90dvh;
+  overflow-y: auto;
   background: var(--color-background, #FAF7F2);
   border-top-left-radius: 28px;
   border-top-right-radius: 28px;
   border-top: 1px solid var(--color-border, #E8E2D8);
-  padding: 10px 14px 20px;
+  padding: 10px 14px max(24px, env(safe-area-inset-bottom, 24px));
 }
 
 .quickSheetHandleRow {
+  position: relative;
   display: flex;
+  align-items: center;
   justify-content: center;
-  padding-bottom: 10px;
+  padding: 4px 0 12px;
+  min-height: 36px;
 }
 
 .quickSheetHandle {
@@ -902,4 +948,39 @@
   height: 4px;
   border-radius: 2px;
   background: var(--color-border-hover, #D2C9BB);
+}
+
+.quickSheetCloseBtn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-surface, #FFFFFF);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.quickSheetCancelBtn {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-surface, #FFFFFF);
+  color: var(--color-text-secondary, #667766);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.quickSheetCancelBtn:hover {
+  background: var(--color-surface-elevated, #F3EEE6);
+  border-color: var(--color-border-hover, #D2C9BB);
 }

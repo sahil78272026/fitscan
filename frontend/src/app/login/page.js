@@ -13,9 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import {
-  getSuggestedMealPlans,
   loginWithEmail,
-  selectMealPlan,
   updateUserGoals,
   verifyFirebaseToken,
 } from "@/lib/api";
@@ -308,15 +306,6 @@ function LoginFormContent({ initialSignUpParam, fromWelcome }) {
       logout();
       setError("Session expired. Please sign in again to save your plan.");
       return;
-    }
-
-    if (syncResult?.synced && !authResponse?.user?.selected_meal_plan) {
-      getSuggestedMealPlans()
-        .then((plansRes) => {
-          const firstPlan = plansRes?.plans?.[0];
-          return firstPlan ? selectMealPlan(firstPlan) : null;
-        })
-        .catch(() => {});
     }
 
     router.push("/");

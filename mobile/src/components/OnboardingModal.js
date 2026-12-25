@@ -17,6 +17,7 @@ import { updateUserGoals } from '../services/api';
 import { colors, radius, typography } from '../theme';
 import { radii, innerRadius, font } from '../theme/tokens';
 import { spring, clamp01 } from '../motion/spring';
+import RulerScale from './RulerScale';
 
 const GOALS = [
   {
@@ -505,7 +506,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
           <View style={styles.modalHeader}>
             <View>
               <Text style={styles.headerTitle}>Fitness Profile & Goals</Text>
-              <Text style={styles.headerSub}>Step {step} of 4</Text>
+              <Text style={styles.headerSub}>Step {step} of 2</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Text style={styles.closeText}>Close</Text>
@@ -515,7 +516,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
           {/* Progress Bar & Stage Indicator */}
           <View style={styles.progressSection}>
             <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${(step / 4) * 100}%` }]} />
+              <View style={[styles.progressFill, { width: `${(step / 2) * 100}%` }]} />
             </View>
             <View style={styles.stepLabelsRow}>
               <TouchableOpacity
@@ -528,35 +529,15 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() => step > 2 && setStep(2)}
-                disabled={step <= 2}
-                style={[styles.stepTab, step === 2 && styles.stepTabActive, step > 2 && styles.stepTabCompleted]}
-              >
+              <View style={[styles.stepTab, step === 2 && styles.stepTabActive]}>
                 <Text style={[styles.stepTabText, step === 2 && styles.stepTabTextActive]}>
-                  {step > 2 ? `2. ${getDietName(dietType)}` : '2. Diet'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => step > 3 && setStep(3)}
-                disabled={step <= 3}
-                style={[styles.stepTab, step === 3 && styles.stepTabActive, step > 3 && styles.stepTabCompleted]}
-              >
-                <Text style={[styles.stepTabText, step === 3 && styles.stepTabTextActive]}>
-                  {step > 3 ? `3. ${getBudgetName(budgetTier)}` : '3. Budget'}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={[styles.stepTab, step === 4 && styles.stepTabActive]}>
-                <Text style={[styles.stepTabText, step === 4 && styles.stepTabTextActive]}>
-                  4. Profile
+                  2. Profile
                 </Text>
               </View>
             </View>
 
-            {/* Scroll-triggered sticky summary of top selections below the 4 steps */}
-            {step === 4 && showStickyProfileSummary && (
+            {/* Scroll-triggered sticky summary of top selections */}
+            {step === 2 && showStickyProfileSummary && (
               <TouchableOpacity
                 style={[
                   styles.stickySummaryBar,
@@ -636,63 +617,8 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
               </View>
             )}
 
-            {/* STEP 2: DIET */}
+            {/* STEP 2: BODY PROFILE & ACTIVITY */}
             {step === 2 && (
-              <View style={styles.stepContainer}>
-                <Text style={styles.screenTitle}>What is your dietary preference?</Text>
-                <Text style={styles.screenSubtitle}>Meal plans and recommendations will only include foods compatible with your choice.</Text>
-
-                <View style={styles.cardList}>
-                  {DIETS.map((d) => {
-                    const isSelected = dietType === d.id;
-                    return (
-                      <TouchableOpacity
-                        key={d.id}
-                        style={[styles.cardItem, isSelected && styles.cardItemActive]}
-                        onPress={() => handleSelectDiet(d.id)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.cardLabel, isSelected && styles.cardLabelActive]}>{d.label}</Text>
-                        <Text style={styles.cardDesc}>{d.desc}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* STEP 3: BUDGET */}
-            {step === 3 && (
-              <View style={styles.stepContainer}>
-                <Text style={styles.screenTitle}>Select your daily grocery budget</Text>
-                <Text style={styles.screenSubtitle}>We will tailor recipes and ingredients to fit your everyday spending range.</Text>
-
-                <View style={styles.cardList}>
-                  {BUDGETS.map((b) => {
-                    const isSelected = budgetTier === b.id;
-                    return (
-                      <TouchableOpacity
-                        key={b.id}
-                        style={[styles.cardItem, isSelected && styles.cardItemActive]}
-                        onPress={() => handleSelectBudget(b.id)}
-                        activeOpacity={0.7}
-                      >
-                        <View style={styles.cardTopRow}>
-                          <Text style={[styles.cardLabel, isSelected && styles.cardLabelActive]}>{b.label}</Text>
-                          <View style={[styles.costBadge, isSelected && styles.costBadgeActive]}>
-                            <Text style={[styles.costBadgeText, isSelected && styles.costBadgeTextActive]}>{b.cost}</Text>
-                          </View>
-                        </View>
-                        <Text style={styles.cardDesc}>{b.desc}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* STEP 4: BODY PROFILE & ACTIVITY */}
-            {step === 4 && (
               <View style={styles.stepContainer}>
                 {/* Section 1: Biological Sex & Age */}
                 <View style={styles.metricCard}>
@@ -720,28 +646,19 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                     </TouchableOpacity>
                   </View>
 
-                  {/* Age Stepper */}
-                  <View style={styles.stepperContainer}>
+                  {/* Age Scale */}
+                  <View style={styles.metricSubSection}>
                     <Text style={styles.inputFieldLabel}>Age</Text>
-                    <View style={[styles.stepperControl, { flex: 1 }]}>
-                      <TouchableOpacity style={styles.stepperBtn} onPress={() => stepAge(-1)} activeOpacity={0.6}>
-                        <Text style={styles.stepperBtnText}>–</Text>
-                      </TouchableOpacity>
-                      <View style={styles.stepperValWrapper}>
-                        <TextInput
-                          style={[styles.stepperInput, font.tabular]}
-                          value={String(age)}
-                          onChangeText={(v) => {
-                            setAge(Math.max(12, Math.min(99, parseInt(v, 10) || 25)));
-                          }}
-                          keyboardType="number-pad"
-                        />
-                        <Text style={styles.stepperUnit}>years</Text>
-                      </View>
-                      <TouchableOpacity style={styles.stepperBtn} onPress={() => stepAge(1)} activeOpacity={0.6}>
-                        <Text style={styles.stepperBtnText}>+</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <RulerScale
+                      value={age}
+                      min={12}
+                      max={90}
+                      step={1}
+                      majorStep={5}
+                      unit="yrs"
+                      onChange={(nextAge) => setAge(Math.round(nextAge))}
+                      accessibilityLabel="Age scale selector"
+                    />
                   </View>
                 </View>
 
@@ -774,25 +691,33 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                       </View>
                     </View>
 
-                    <View style={styles.stepperControl}>
-                      <TouchableOpacity style={styles.stepperBtn} onPress={() => stepWeight(-0.5)} activeOpacity={0.6}>
-                        <Text style={styles.stepperBtnText}>–</Text>
-                      </TouchableOpacity>
-                      <View style={styles.stepperValWrapper}>
-                        <TextInput
-                          style={styles.stepperInput}
-                          value={weightInput}
-                          onChangeText={handleWeightChange}
-                          onBlur={handleWeightBlur}
-                          keyboardType="decimal-pad"
-                          selectTextOnFocus
-                        />
-                        <Text style={styles.stepperUnit}>{weightUnit}</Text>
-                      </View>
-                      <TouchableOpacity style={styles.stepperBtn} onPress={() => stepWeight(0.5)} activeOpacity={0.6}>
-                        <Text style={styles.stepperBtnText}>+</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <RulerScale
+                      value={
+                        Number.isFinite(parseFloat(weightInput))
+                          ? parseFloat(weightInput)
+                          : weightUnit === 'kg'
+                            ? weightKg
+                            : Math.round(weightKg * 2.20462 * 10) / 10
+                      }
+                      min={weightUnit === 'kg' ? 30 : 66}
+                      max={weightUnit === 'kg' ? 200 : 440}
+                      step={weightUnit === 'kg' ? 0.5 : 1}
+                      majorStep={weightUnit === 'kg' ? 5 : 10}
+                      unit={weightUnit}
+                      onChange={(nextVal) => {
+                        const formatted =
+                          weightUnit === 'kg'
+                            ? Number(nextVal).toFixed(1).replace(/\.0$/, '')
+                            : String(Math.round(nextVal));
+                        setWeightInput(formatted);
+                        setWeightKg(
+                          weightUnit === 'kg'
+                            ? Math.max(30, Math.min(250, nextVal))
+                            : Math.max(30, Math.min(250, Math.round((nextVal / 2.20462) * 10) / 10))
+                        );
+                      }}
+                      accessibilityLabel={`Current weight scale in ${weightUnit}`}
+                    />
                   </View>
 
                   {/* Height */}
@@ -947,7 +872,7 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
               <View style={{ width: 80 }} />
             )}
 
-            {step < 4 ? (
+            {step < 2 ? (
               <TouchableOpacity style={styles.nextBtn} onPress={() => setStep(step + 1)}>
                 <Text style={styles.nextBtnText}>Continue</Text>
               </TouchableOpacity>

@@ -348,21 +348,11 @@ export default function ProfilePage() {
       const updatedSettings = await updateUserGoals(goalData);
       setUserSettings(updatedSettings);
       setWizardOpen(false);
-
-      if (!hasAccess) {
-        openPaywall("plan_change");
-        return;
-      }
-
-      setPlanSelectorOpen(true);
       showToast({
         type: "success",
         title: "Goals Updated",
-        message: "Generating tailored AI meal plans...",
+        message: "Your daily calorie and macro targets are saved.",
       });
-
-      const plansData = await getSuggestedMealPlans();
-      setSuggestedPlans(plansData);
     } catch (err) {
       if (handleApiError(err)) {
         setWizardOpen(false);
@@ -853,109 +843,20 @@ export default function ProfilePage() {
           </Card>
         ) : null}
 
-        {/* Active Selected Meal Plan Card */}
-        <Card variant="highlight" padding="md" className={styles.activePlanCard}>
-          <div className={styles.planBadgeRow}>
-            <Badge label="Active Meal Plan" variant="primary" size="sm" />
-            {userSettings?.can_change_plan === false ? (
-              <Badge
-                label={`Cooldown: ${userSettings.hours_until_next_plan_change || 1}h left`}
-                variant="warning"
-                size="sm"
-              />
-            ) : null}
-          </div>
-
-          <h3 className={styles.planTitle}>
-            {selectedPlanTitle || "No Meal Plan Selected"}
-          </h3>
-          <p className={styles.planTagline}>
-            {selectedPlan?.tagline ||
-              "Set your physical metrics to generate AI daily meal plans"}
-          </p>
-
-          {selectedPlan ? (
-            <div className={styles.macroPills}>
-              <Badge
-                label={`${
-                  userSettings?.calorie_goal ||
-                  selectedPlan.daily_calories ||
-                  selectedPlan.total_calories ||
-                  0
-                } kcal`}
-                variant="neutral"
-                size="sm"
-              />
-              <Badge
-                label={`P: ${
-                  userSettings?.protein_goal ||
-                  selectedPlan.protein_g ||
-                  selectedPlan.total_protein ||
-                  0
-                }g`}
-                variant="protein"
-                size="sm"
-              />
-              <Badge
-                label={`C: ${
-                  userSettings?.carbs_goal ||
-                  selectedPlan.carbs_g ||
-                  selectedPlan.total_carbs ||
-                  0
-                }g`}
-                variant="carbs"
-                size="sm"
-              />
-              <Badge
-                label={`F: ${
-                  userSettings?.fat_goal ||
-                  selectedPlan.fat_g ||
-                  selectedPlan.total_fat ||
-                  0
-                }g`}
-                variant="fat"
-                size="sm"
-              />
-            </div>
-          ) : null}
-
-          <div className={styles.actionBtnStack}>
-            {selectedPlan ? (
-              <Link href="/meal-plan" className={styles.planScheduleLink}>
-                <span>View Full Meal Plan Schedule</span>
-                <ChevronRightIcon size={16} color="#FFFFFF" />
-              </Link>
-            ) : null}
-
-            <Button
-              variant={selectedPlan ? "secondary" : "primary"}
-              size="md"
-              fullWidth
-              onClick={handleOpenPlanSelector}
-            >
-              {selectedPlan
-                ? userSettings?.can_change_plan === false
-                  ? `Change Plan (${userSettings.hours_until_next_plan_change || 1}h cooldown)`
-                  : "Change AI Meal Plan"
-                : "Generate AI Meal Plans"}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="md"
-              fullWidth
-              onClick={handleOpenWizard}
-            >
-              Re-run Onboarding &amp; Goals
-            </Button>
-          </div>
-        </Card>
-
         {/* Personal Metrics Grid */}
         <section>
-          <h3 className={styles.sectionTitle}>
-            Personal Metrics &amp; Preferences
-          </h3>
+          <div className={styles.sectionHeaderRow}>
+            <h3 className={`${styles.sectionTitle} ${styles.sectionTitleInline}`}>
+              Personal Metrics &amp; Preferences
+            </h3>
+            <button
+              type="button"
+              className={styles.updateGoalsChip}
+              onClick={handleOpenWizard}
+            >
+              Update Goals
+            </button>
+          </div>
           <MotionProfileMetricsGrid
             frame={motionFrame}
             metrics={[
@@ -966,14 +867,8 @@ export default function ProfilePage() {
                   .toUpperCase(),
               },
               {
-                label: "Diet Type",
-                value: (userSettings?.diet_type || "veg")
-                  .replace(/_/g, " ")
-                  .toUpperCase(),
-              },
-              {
-                label: "Budget Tier",
-                value: (userSettings?.budget_tier || "moderate")
+                label: "Activity",
+                value: (userSettings?.activity_level || "moderate")
                   .replace(/_/g, " ")
                   .toUpperCase(),
               },
@@ -988,12 +883,6 @@ export default function ProfilePage() {
                   ? `${userSettings.height_cm} cm`
                   : "Not Set",
                 tabular: true,
-              },
-              {
-                label: "Activity",
-                value: (userSettings?.activity_level || "moderate")
-                  .replace(/_/g, " ")
-                  .toUpperCase(),
               },
             ]}
           />

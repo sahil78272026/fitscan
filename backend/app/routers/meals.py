@@ -2,17 +2,19 @@ import asyncio
 import base64
 import binascii
 import logging
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.main import limiter
 from app.middleware.auth import get_current_user, require_active_subscription
+from app.models.meal import Meal
 from app.models.user import User
 from app.schemas.meal import (
     FoodItemPortionUpdate,
@@ -232,6 +234,107 @@ async def get_meal_recommendations(
             budget_tier=settings.budget_tier or "moderate",
             calorie_goal=settings.calorie_goal or 2000,
         )
+
+
+@router.get("/suggestions")
+async def get_logged_meal_suggestions(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Build instant, zero-AI meal suggestions from the user's own logged meals and remaining macro targets."""
+    today = date.today()
+    since = today - timedelta(days=14)
+    settings = await get_or_create_settings(db, current_user.id)
+
+    result = await db.execute(
+        select(Meal)
+        .where(
+            Meal.user_id == current_user.id,
+            Meal.meal_date >= since,
+        )
+        .order_by(Meal.logged_at.desc())
+    )
+    recent_meals = result.scalars().all()
+
+    today_meals = [m for m in recent_meals if m.meal_date == today]
+    eaten_cals = sum(int(m.total_calories or 0) for m in today_meals)
+    eaten_protein = sum(float(m.total_protein or 0.0) for m in today_meals)
+
+    calorie_goal = int(settings.calorie_goal or 2000)
+    protein_goal = float(settings.protein_goal or 150.0)
+    remaining_calories = max(0, calorie_goal - eaten_cals)
+    remaining_protein = max(0.0, protein_goal - eaten_protein)
+
+    buckets: dict[str, dict] = {}
+    for m in recent_meals:
+        name = (m.raw_input or "").strip()
+        if not name:
+            continue
+        key = name.lower()
+        b = buckets.get(key)
+        if b is None:
+            buckets[key] = {
+                "name": name,
+                "meal_type": (m.meal_type or "lunch").lower(),
+                "count": 1,
+                "cals_sum": float(m.total_calories or 0),
+                "protein_sum": float(m.total_protein or 0.0),
+                "carbs_sum": float(m.total_carbs or 0.0),
+                "fat_sum": float(m.total_fat or 0.0),
+                "image_url": m.image_url,
+            }
+        else:
+            b["count"] += 1
+            b["cals_sum"] += float(m.total_calories or 0)
+            b["protein_sum"] += float(m.total_protein or 0.0)
+            b["carbs_sum"] += float(m.total_carbs or 0.0)
+            b["fat_sum"] += float(m.total_fat or 0.0)
+            if not b["image_url"] and m.image_url:
+                b["image_url"] = m.image_url
+
+    scored = []
+    need_protein = remaining_protein >= 25.0
+    for b in buckets.values():
+        cnt = b["count"]
+        avg_cals = round(b["cals_sum"] / cnt)
+        avg_p = round(b["protein_sum"] / cnt, 1)
+        avg_c = round(b["carbs_sum"] / cnt, 1)
+        avg_f = round(b["fat_sum"] / cnt, 1)
+
+        score = cnt * 2.0
+        reason = f"Logged {cnt}x recently"
+        if need_protein and avg_p >= 20.0:
+            score += 3.5
+            reason = f"High protein ({int(round(avg_p))}g) for your target"
+        elif remaining_calories > 0 and avg_cals <= remaining_calories:
+            score += 2.0
+            reason = f"Fits your remaining {remaining_calories} kcal"
+
+        scored.append({
+            "name": b["name"],
+            "meal_type": b["meal_type"],
+            "calories": avg_cals,
+            "protein": avg_p,
+            "carbs": avg_c,
+            "fat": avg_f,
+            "count": cnt,
+            "image_url": b["image_url"],
+            "reason": reason,
+            "_score": score,
+        })
+
+    scored.sort(key=lambda x: x["_score"], reverse=True)
+    suggestions = []
+    for item in scored[:6]:
+        item.pop("_score", None)
+        suggestions.append(item)
+
+    return {
+        "total_logged_meals": len(recent_meals),
+        "remaining_calories": remaining_calories,
+        "remaining_protein": round(remaining_protein, 1),
+        "suggestions": suggestions,
+    }
 
 
 @router.get("/today", response_model=list[MealResponse])

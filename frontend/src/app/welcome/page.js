@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/Icons";
 import { spring, clamp01, useMotionScene } from "@/motion/spring";
 import InAppBrowserBanner from "@/components/InAppBrowserBanner";
+import RulerScale from "@/components/RulerScale";
 import styles from "./page.module.css";
 
 function computeWelcomeFrame(t) {
@@ -64,7 +65,7 @@ const PENDING_ONBOARDING_KEY = "pending_onboarding_goals";
 const PENDING_PLAN_SUMMARY_KEY = "pending_plan_summary";
 const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.fitscan.wellness";
-const TOTAL_QUESTION_STEPS = 5;
+const TOTAL_QUESTION_STEPS = 3;
 
 function GooglePlayTriangleIcon({ size = 18 }) {
   return (
@@ -158,7 +159,7 @@ function WelcomeOnboardingContent() {
         setCalcStage(2);
         const t3 = setTimeout(() => {
           setCalculating(false);
-          goToStep(6);
+          goToStep(4);
         }, 420);
         calcTimersRef.current.push(t3);
       }, 420);
@@ -343,7 +344,7 @@ function WelcomeOnboardingContent() {
   const progressPct =
     step === 0
       ? 0
-      : step >= 6
+      : step >= 4
         ? 100
         : Math.round((step / TOTAL_QUESTION_STEPS) * 100);
 
@@ -555,6 +556,9 @@ function WelcomeOnboardingContent() {
                     </div>
                     <div className={styles.playStoreTextCol}>
                       <div className={styles.playStoreTitle}>Get the Android App</div>
+                      <div className={styles.playStoreSub}>
+                        for a more personalized experience
+                      </div>
                     </div>
                     <ChevronRightIcon size={16} color="var(--color-primary)" />
                   </a>
@@ -636,109 +640,8 @@ function WelcomeOnboardingContent() {
               </div>
             ) : null}
 
-            {/* STEP 2: DIET PREFERENCE */}
+            {/* STEP 2: ACTIVITY LEVEL */}
             {step === 2 ? (
-              <div className={styles.questionWrap}>
-                <h1 className={styles.questionTitle}>
-                  How do you prefer to eat?
-                </h1>
-                <p className={styles.questionSubtitle}>
-                  Every meal suggestion and AI recipe will respect your dietary
-                  preference.
-                </p>
-
-                <div className={styles.optionsList}>
-                  {DIETS.map((d) => {
-                    const active = dietType === d.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        className={`${styles.optionCard} ${
-                          active ? styles.optionCardActive : ""
-                        }`}
-                        onClick={() => selectAndAdvance(setDietType, d.id, 3)}
-                        aria-pressed={active}
-                      >
-                        <div className={styles.optionTopRow}>
-                          <span
-                            className={`${styles.optionTitle} ${
-                              active ? styles.optionTitleActive : ""
-                            }`}
-                          >
-                            {d.label}
-                          </span>
-                          {active ? (
-                            <span className={styles.checkCircleBadge}>
-                              <CheckIcon size={12} color="#FFFFFF" />
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className={styles.optionDesc}>{d.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {/* STEP 3: DAILY BUDGET */}
-            {step === 3 ? (
-              <div className={styles.questionWrap}>
-                <h1 className={styles.questionTitle}>
-                  What is your daily meal budget?
-                </h1>
-                <p className={styles.questionSubtitle}>
-                  We tailor ingredient choices to fit your everyday food
-                  spending.
-                </p>
-
-                <div className={styles.optionsList}>
-                  {BUDGETS.map((b) => {
-                    const active = budgetTier === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className={`${styles.optionCard} ${
-                          active ? styles.optionCardActive : ""
-                        }`}
-                        onClick={() => selectAndAdvance(setBudgetTier, b.id, 4)}
-                        aria-pressed={active}
-                      >
-                        <div className={styles.optionTopRow}>
-                          <span
-                            className={`${styles.optionTitle} ${
-                              active ? styles.optionTitleActive : ""
-                            }`}
-                          >
-                            {b.label}
-                          </span>
-                          <div className={styles.optionTopRight}>
-                            <span
-                              className={`${styles.tagPill} ${
-                                styles.tagPillInline
-                              } ${active ? styles.tagPillActive : ""}`}
-                            >
-                              {b.cost}
-                            </span>
-                            {active ? (
-                              <span className={styles.checkCircleBadge}>
-                                <CheckIcon size={12} color="#FFFFFF" />
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                        <span className={styles.optionDesc}>{b.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {/* STEP 4: ACTIVITY LEVEL */}
-            {step === 4 ? (
               <div className={styles.questionWrap}>
                 <h1 className={styles.questionTitle}>
                   How active is your typical week?
@@ -758,7 +661,7 @@ function WelcomeOnboardingContent() {
                           active ? styles.optionCardActive : ""
                         }`}
                         onClick={() =>
-                          selectAndAdvance(setActivityLevel, a.id, 5)
+                          selectAndAdvance(setActivityLevel, a.id, 3)
                         }
                         aria-pressed={active}
                       >
@@ -793,8 +696,8 @@ function WelcomeOnboardingContent() {
               </div>
             ) : null}
 
-            {/* STEP 5: BODY PROFILE */}
-            {step === 5 ? (
+            {/* STEP 3: BODY PROFILE */}
+            {step === 3 ? (
               <div className={styles.questionWrap}>
                 <h1 className={styles.questionTitle}>Tell us about yourself</h1>
                 <p className={styles.questionSubtitle}>
@@ -830,28 +733,16 @@ function WelcomeOnboardingContent() {
                   {/* Age */}
                   <div className={styles.metricBlock}>
                     <span className={styles.fieldLabel}>Age</span>
-                    <div className={styles.stepperControl}>
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => stepAge(-1)}
-                        aria-label="Decrease age"
-                      >
-                        -
-                      </button>
-                      <div className={styles.stepperValWrap}>
-                        <span className={styles.stepperValText}>{age}</span>
-                        <span className={styles.stepperUnit}>yrs</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => stepAge(1)}
-                        aria-label="Increase age"
-                      >
-                        +
-                      </button>
-                    </div>
+                    <RulerScale
+                      value={age}
+                      min={12}
+                      max={90}
+                      step={1}
+                      majorStep={5}
+                      unit="yrs"
+                      onChange={(nextAge) => setAge(Math.round(nextAge))}
+                      accessibilityLabel="Age scale selector"
+                    />
                   </div>
 
                   {/* Height */}
@@ -973,38 +864,36 @@ function WelcomeOnboardingContent() {
                         ))}
                       </div>
                     </div>
-                    <div className={styles.stepperControl}>
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => stepWeight(-0.5)}
-                        aria-label="Decrease weight"
-                      >
-                        -
-                      </button>
-                      <div className={styles.stepperValWrap}>
-                        <input
-                          id="welcome-weight-input"
-                          type="text"
-                          inputMode="decimal"
-                          className={styles.weightInput}
-                          value={weightInput}
-                          onChange={(e) => handleWeightTextChange(e.target.value)}
-                          onBlur={handleWeightBlur}
-                          maxLength={5}
-                          aria-label={`Current weight in ${weightUnit}`}
-                        />
-                        <span className={styles.stepperUnit}>{weightUnit}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => stepWeight(0.5)}
-                        aria-label="Increase weight"
-                      >
-                        +
-                      </button>
-                    </div>
+                    <RulerScale
+                      value={
+                        Number.isFinite(parseFloat(weightInput))
+                          ? parseFloat(weightInput)
+                          : weightUnit === "kg"
+                            ? weightKg
+                            : convertWeightUnit(weightKg, "kg", "lbs")
+                      }
+                      min={weightUnit === "kg" ? 30 : 66}
+                      max={weightUnit === "kg" ? 200 : 440}
+                      step={weightUnit === "kg" ? 0.5 : 1}
+                      majorStep={weightUnit === "kg" ? 5 : 10}
+                      unit={weightUnit}
+                      onChange={(nextVal) => {
+                        const formatted =
+                          weightUnit === "kg"
+                            ? Number(nextVal).toFixed(1).replace(/\.0$/, "")
+                            : String(Math.round(nextVal));
+                        setWeightInput(formatted);
+                        setWeightKg(
+                          weightUnit === "kg"
+                            ? clampWeight(nextVal, "kg")
+                            : clampWeight(
+                                convertWeightUnit(nextVal, "lbs", "kg"),
+                                "kg"
+                              )
+                        );
+                      }}
+                      accessibilityLabel={`Current weight scale in ${weightUnit}`}
+                    />
                   </div>
                 </div>
 
@@ -1055,8 +944,8 @@ function WelcomeOnboardingContent() {
               </div>
             ) : null}
 
-            {/* STEP 6: PERSONALIZED PLAN REVEAL */}
-            {step === 6 ? (
+            {/* STEP 4: PERSONALIZED PLAN REVEAL */}
+            {step === 4 ? (
               <div className={styles.revealWrap}>
                 <div className={styles.revealHeader}>
                   <div className={styles.eyebrowPill}>

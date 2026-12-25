@@ -56,6 +56,7 @@ import {
   getWeightHistory,
   getMorningBriefing,
   logMeal,
+  scanMealImage,
   deleteMeal,
   updateMeal,
   updateFoodItemPortion,
@@ -63,6 +64,7 @@ import {
   getSuggestedMealPlans,
   selectMealPlan,
 } from "@/lib/api";
+import { uploadMealImageToFirebase } from "@/lib/firebase";
 import styles from "./page.module.css";
 
 function formatLocalDateKey(d) {
@@ -171,6 +173,18 @@ function HomePageContent() {
   const [isQuickInputFocused, setIsQuickInputFocused] = useState(false);
   const [quickLogSheetOpen, setQuickLogSheetOpen] = useState(false);
   const [deletingMealIds, setDeletingMealIds] = useState([]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    if (quickLogSheetOpen) {
+      document.body.dataset.quickLogOpen = "true";
+    } else {
+      delete document.body.dataset.quickLogOpen;
+    }
+    return () => {
+      delete document.body.dataset.quickLogOpen;
+    };
+  }, [quickLogSheetOpen]);
   const motionFrame = useHomeMotionScene(1.4);
 
   const quickLogInputRef = useRef(null);
@@ -244,8 +258,6 @@ function HomePageContent() {
               hasCheckedOnboardingRef.current = true;
               if (!settings?.height_cm || !settings?.weight_kg) {
                 setWizardOpen(true);
-              } else if (!settings?.selected_meal_plan) {
-                setPlanSelectorOpen(true);
               }
             }
             return settings;
@@ -470,20 +482,7 @@ function HomePageContent() {
         : await updateUserGoals(payload);
       setUserSettings(updatedSettings);
       setWizardOpen(false);
-
-      if (!hasAccess) {
-        requireAccess("Upgrade to CoreControl Pro to generate AI meal plans.");
-        return;
-      }
-
-      setPlanSelectorOpen(true);
-      showToast("Metrics updated! Generating meal plans...");
-      try {
-        const plansData = await getSuggestedMealPlans();
-        setSuggestedPlans(plansData);
-      } catch {
-        // MealPlanSelector will handle fetching/retrying if suggestedPlans is null
-      }
+      showToast("Goals updated!");
     } catch (err) {
       if (
         handleApiError(
@@ -712,8 +711,62 @@ function HomePageContent() {
       return;
     }
     if (!ensureGoalsConfigured()) return;
-    const dateParam = selectedDateStr || todayKey || formatLocalDateKey(new Date());
-    router.push(`/scan?date=${dateParam}`);
+    cameraInputRef.current?.click();
+  };
+
+  const cameraInputRef = useRef(null);
+  const [scanningPhoto, setScanningPhoto] = useState(false);
+
+  const handleDirectPhotoSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setScanningPhoto(true);
+    try {
+      const dateParam = selectedDateStr || todayKey || formatLocalDateKey(new Date());
+      const uploadPromise = uploadMealImageToFirebase(
+        file,
+        user?.id || user?.uid || "user"
+      ).catch(() => null);
+      const uploadedImageUrl = await Promise.race([
+        uploadPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      const created = await scanMealImage(
+        file,
+        rawInput.trim(),
+        mealType,
+        dateParam,
+        uploadedImageUrl
+      );
+      if (created?.id && !uploadedImageUrl) {
+        uploadPromise.then((finalUrl) => {
+          if (finalUrl) {
+            updateMeal(created.id, { image_url: finalUrl }).catch(() => {});
+          }
+        });
+      }
+      setRawInput("");
+      await loadData(dateParam);
+      showToast(
+        created?.meal_name
+          ? `${created.meal_name} logged from photo.`
+          : "Meal analyzed and logged from photo.",
+        "success"
+      );
+    } catch (err) {
+      if (
+        handleApiError(
+          err,
+          "Your 7-day free trial has ended. Upgrade to scan meals."
+        )
+      ) {
+        return;
+      }
+      showToast(err?.message || "Failed to analyze meal photo.", "error");
+    } finally {
+      setScanningPhoto(false);
+    }
   };
 
   const consumedCals = summary?.total_calories || 0;
@@ -1070,8 +1123,33 @@ function HomePageContent() {
             </div>
           ) : !summary?.meals?.length ? (
             <div className={styles.emptyBox}>
-              <PlateUtensilsIcon size={36} color="var(--color-text-tertiary)" />
-              <p className={styles.emptyText}>No meals logged for this date</p>
+              <PlateUtensilsIcon size={36} color="var(--color-primary)" />
+              <p className={styles.emptyTitle}>
+                {isToday ? "Log your first meal" : "No meals logged for this date"}
+              </p>
+              {isToday ? (
+                <>
+                  <p className={styles.emptyText}>
+                    Log 3 meals to unlock smart picks from your own food.
+                  </p>
+                  <div className={styles.emptyActionsRow}>
+                    <button
+                      type="button"
+                      className={styles.emptyPrimaryBtn}
+                      onClick={handleScanPhotoNav}
+                    >
+                      Scan Photo
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.emptySecondaryBtn}
+                      onClick={() => handleTriggerMealLog()}
+                    >
+                      Type Meal
+                    </button>
+                  </div>
+                </>
+              ) : null}
             </div>
           ) : (
             summary.meals.map((m) => (
@@ -1114,7 +1192,7 @@ function HomePageContent() {
       </div>
 
       {/* Floating Quick Log Button */}
-      {isToday ? (
+      {isToday && !quickLogSheetOpen ? (
         <MotionFloatingLogButton
           frame={motionFrame}
           onPress={() => handleTriggerMealLog()}
@@ -1136,6 +1214,14 @@ function HomePageContent() {
           >
             <div className={styles.quickSheetHandleRow}>
               <span className={styles.quickSheetHandle} aria-hidden="true" />
+              <button
+                type="button"
+                className={styles.quickSheetCloseBtn}
+                onClick={() => setQuickLogSheetOpen(false)}
+                aria-label="Cancel and close quick log tray"
+              >
+                <CloseIcon size={16} color="var(--color-text-secondary)" />
+              </button>
             </div>
             <MotionQuickLogCard
               mealType={mealType}
@@ -1214,11 +1300,28 @@ function HomePageContent() {
                 />
               }
             />
+            <button
+              type="button"
+              className={styles.quickSheetCancelBtn}
+              onClick={() => setQuickLogSheetOpen(false)}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       ) : null}
 
-      <MotionLoadingOverlay visible={loading && !summary} />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={handleDirectPhotoSelected}
+        aria-label="Capture meal photo"
+      />
+
+      <MotionLoadingOverlay visible={(loading && !summary) || scanningPhoto} />
 
       {/* Meal Image Full Preview <dialog> */}
       <dialog

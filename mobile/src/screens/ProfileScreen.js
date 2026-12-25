@@ -219,9 +219,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
   const handleWizardComplete = async (updatedSettings) => {
     setUserSettings(updatedSettings);
     setWizardOpen(false);
-    if (hasAccess) {
-      setPlanSelectorOpen(true);
-    }
   };
 
   const handleOpenSubscriptionModal = async () => {
@@ -603,75 +600,21 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
           <Text style={styles.billingCompactChevron}>Details →</Text>
         </TouchableOpacity>
 
-        {/* Active Selected Meal Plan Section */}
-        <Card variant="highlight" style={styles.activePlanCard}>
-          <View style={styles.planBadgeRow}>
-            <Badge label="Active Meal Plan" variant="primary" size="sm" />
-            {userSettings?.can_change_plan === false && (
-              <Badge
-                label={`Cooldown: ${userSettings.hours_until_next_plan_change || 1}h left`}
-                variant="warning"
-                size="sm"
-              />
-            )}
-          </View>
-
-          <Text style={styles.planTitle}>{selectedPlanTitle || 'No Meal Plan Selected'}</Text>
-
-          {selectedPlan && (
-            <View style={styles.macroPills}>
-              <Badge label={`${userSettings?.calorie_goal || selectedPlan.daily_calories || selectedPlan.total_calories || 0} kcal`} variant="neutral" size="sm" />
-              <Badge label={`P: ${userSettings?.protein_goal || selectedPlan.protein_g || selectedPlan.total_protein || 0}g`} variant="protein" size="sm" />
-              <Badge label={`C: ${userSettings?.carbs_goal || selectedPlan.carbs_g || selectedPlan.total_carbs || 0}g`} variant="carbs" size="sm" />
-              <Badge label={`F: ${userSettings?.fat_goal || selectedPlan.fat_g || selectedPlan.total_fat || 0}g`} variant="fat" size="sm" />
-            </View>
-          )}
-
-          {/* Action Buttons */}
-          <View style={styles.actionBtnStack}>
-            {selectedPlan ? (
-              <>
-                <Button
-                  variant="primary"
-                  size="md"
-                  fullWidth
-                  title="View Meal Plan →"
-                  onPress={() => navigation.navigate('Meals')}
-                />
-                <Button
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  title={
-                    userSettings?.can_change_plan === false
-                      ? `Change Meal Plan (${userSettings.hours_until_next_plan_change || 1}h cooldown)`
-                      : 'Change Meal Plan'
-                  }
-                  onPress={handleOpenPlanSelector}
-                />
-              </>
-            ) : (
-              <Button
-                variant="primary"
-                size="md"
-                fullWidth
-                title="Generate Meal Plan"
-                onPress={handleOpenPlanSelector}
-              />
-            )}
-
-            <Button
-              variant="outline"
-              size="md"
-              fullWidth
-              title="Update Goals"
-              onPress={handleOpenWizard}
-            />
-          </View>
-        </Card>
-
-        {/* Redesigned Motion-UI Personal Metrics Grid */}
-        <Text style={styles.sectionTitle}>Personal Metrics & Preferences</Text>
+        {/* Personal Metrics & Preferences */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>
+            Personal Metrics & Preferences
+          </Text>
+          <TouchableOpacity
+            style={styles.updateGoalsChip}
+            onPress={handleOpenWizard}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Update Goals"
+          >
+            <Text style={styles.updateGoalsChipText}>Update Goals</Text>
+          </TouchableOpacity>
+        </View>
         <MotionProfileMetricsGrid
           frame={profileFrame}
           metrics={[
@@ -680,12 +623,8 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
               value: (userSettings?.goal_type || 'fat_loss').replace('_', ' ').toUpperCase(),
             },
             {
-              label: 'Diet Type',
-              value: (userSettings?.diet_type || 'veg').replace('_', ' ').toUpperCase(),
-            },
-            {
-              label: 'Budget Tier',
-              value: (userSettings?.budget_tier || 'moderate').replace('_', ' ').toUpperCase(),
+              label: 'Activity',
+              value: (userSettings?.activity_level || 'moderate').replace('_', ' ').toUpperCase(),
             },
             {
               label: 'Current Weight',
@@ -696,10 +635,6 @@ export default function ProfileScreen({ navigation, user, onLogout }) {
               label: 'Height',
               value: userSettings?.height_cm ? `${userSettings.height_cm} cm` : 'Not Set',
               tabular: true,
-            },
-            {
-              label: 'Activity',
-              value: (userSettings?.activity_level || 'moderate').replace('_', ' ').toUpperCase(),
             },
           ]}
         />
@@ -1347,6 +1282,30 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: colors.textPrimary || '#1A241A',
     marginBottom: 10,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 10,
+  },
+  sectionTitleInline: {
+    marginBottom: 0,
+    flex: 1,
+  },
+  updateGoalsChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder || colors.primary,
+    backgroundColor: colors.primaryLight || colors.surface,
+  },
+  updateGoalsChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
   },
   metricsGrid: {
     flexDirection: 'row',

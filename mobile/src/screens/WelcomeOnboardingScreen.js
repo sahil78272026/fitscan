@@ -32,7 +32,7 @@ import {
 
 export const PENDING_ONBOARDING_KEY = 'pending_onboarding_goals';
 
-const TOTAL_QUESTION_STEPS = 5; // Steps 1..5 (Step 0 = Welcome, Step 6 = Plan Reveal)
+const TOTAL_QUESTION_STEPS = 3; // Steps 1..3 (Step 0 = Welcome, Step 4 = Plan Reveal)
 
 const GOALS = [
   {
@@ -264,7 +264,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
         calcTimer.current = setTimeout(() => {
           isTransitioning.current = false;
           setCalculating(false);
-          animateToStep(6);
+          animateToStep(4);
         }, 420);
       }, 420);
     }, 380);
@@ -434,7 +434,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   const progressPct =
     step === 0
       ? 0
-      : step >= 6
+      : step >= 4
         ? 100
         : Math.round((step / TOTAL_QUESTION_STEPS) * 100);
 
@@ -679,85 +679,8 @@ export default function WelcomeOnboardingScreen({ navigation }) {
               </View>
             )}
 
-            {/* STEP 2: DIET PREFERENCE */}
+            {/* STEP 2: ACTIVITY LEVEL */}
             {step === 2 && (
-              <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>Diet preference?</Text>
-                <Text style={styles.questionSubtitle}>
-                  Meal plans adapt to your food choices.
-                </Text>
-
-                <View style={styles.optionsList}>
-                  {DIETS.map((d) => {
-                    const active = dietType === d.id;
-                    return (
-                      <TouchableOpacity
-                        key={d.id}
-                        style={[styles.optionCard, active && styles.optionCardActive]}
-                        onPress={() => selectAndAdvance(setDietType, d.id, 3)}
-                        activeOpacity={0.85}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${d.label}. ${d.desc}`}
-                        accessibilityState={{ selected: active }}
-                      >
-                        <View style={styles.optionTopRow}>
-                          <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>
-                            {d.label}
-                          </Text>
-                          {active && <CheckIcon size={18} color={colors.primary} />}
-                        </View>
-                        <Text style={styles.optionDesc}>{d.desc}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* STEP 3: DAILY BUDGET */}
-            {step === 3 && (
-              <View style={styles.questionWrap}>
-                <Text style={styles.questionTitle}>Daily meal budget?</Text>
-                <Text style={styles.questionSubtitle}>
-                  Ingredients matched to your spending.
-                </Text>
-
-                <View style={styles.optionsList}>
-                  {BUDGETS.map((b) => {
-                    const active = budgetTier === b.id;
-                    return (
-                      <TouchableOpacity
-                        key={b.id}
-                        style={[styles.optionCard, active && styles.optionCardActive]}
-                        onPress={() => selectAndAdvance(setBudgetTier, b.id, 4)}
-                        activeOpacity={0.85}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${b.label}, ${b.cost}`}
-                        accessibilityState={{ selected: active }}
-                      >
-                        <View style={styles.optionTopRow}>
-                          <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>
-                            {b.label}
-                          </Text>
-                          <View style={styles.optionTopRight}>
-                            <View style={[styles.tagPill, styles.tagPillInline, active && styles.tagPillActive]}>
-                              <Text style={[styles.tagPillText, active && styles.tagPillTextActive]}>
-                                {b.cost}
-                              </Text>
-                            </View>
-                            {active && <CheckIcon size={18} color={colors.primary} />}
-                          </View>
-                        </View>
-                        <Text style={styles.optionDesc}>{b.desc}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* STEP 4: ACTIVITY LEVEL */}
-            {step === 4 && (
               <View style={styles.questionWrap}>
                 <Text style={styles.questionTitle}>Weekly activity?</Text>
                 <Text style={styles.questionSubtitle}>
@@ -771,7 +694,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                       <TouchableOpacity
                         key={a.id}
                         style={[styles.optionCard, active && styles.optionCardActive]}
-                        onPress={() => selectAndAdvance(setActivityLevel, a.id, 5)}
+                        onPress={() => selectAndAdvance(setActivityLevel, a.id, 3)}
                         activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel={`${a.title}, ${a.schedule}`}
@@ -798,8 +721,8 @@ export default function WelcomeOnboardingScreen({ navigation }) {
               </View>
             )}
 
-            {/* STEP 5: BODY PROFILE */}
-            {step === 5 && (
+            {/* STEP 3: BODY PROFILE */}
+            {step === 3 && (
               <View style={styles.questionWrap}>
                 <Text style={styles.questionTitle}>Body profile</Text>
                 <Text style={styles.questionSubtitle}>
@@ -1035,8 +958,8 @@ export default function WelcomeOnboardingScreen({ navigation }) {
               </View>
             )}
 
-            {/* STEP 6: PERSONALIZED PLAN REVEAL */}
-            {step === 6 && (
+            {/* STEP 4: PERSONALIZED PLAN REVEAL */}
+            {step === 4 && (
               <View style={styles.revealWrap}>
                 <View style={styles.revealHeader}>
                   <View style={styles.eyebrowPill}>

@@ -329,6 +329,8 @@ describe("UI Parity & Redesign Acceptance Suite", () => {
         "@/context/AuthContext": {
           useAuth: () => ({ isAuthenticated: false, loading: false }),
         },
+        "@/components/InAppBrowserBanner": { __esModule: true, default: () => null },
+        "@/components/RulerScale": { __esModule: true, default: () => null },
         "@/components/ui/Icons": Icons,
       });
 
@@ -422,6 +424,8 @@ describe("UI Parity & Redesign Acceptance Suite", () => {
           ScreenHeader: ({ title, backHref }) =>
             React.createElement("header", null, React.createElement("a", { href: backHref }, title)),
         },
+        "@/components/InAppBrowserBanner": { __esModule: true, default: () => null },
+        "@/components/RulerScale": { __esModule: true, default: () => null },
         "@/components/ui/Icons": Icons,
         "@/components/CalendarGrid": { __esModule: true, default: Stub },
         "@/components/PortionEditModal": { __esModule: true, default: Stub },

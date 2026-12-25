@@ -183,7 +183,7 @@ export function MotionLoadingOverlay({ visible, seed = 0 }: MotionLoadingOverlay
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.bg,
     justifyContent: 'center',
     alignItems: 'center',

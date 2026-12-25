@@ -16,13 +16,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, typography, radius, spacing } from '../theme';
 import { Card, Badge, Button, ScreenHeader } from '../components/ui';
 import MealDetailModal from '../components/MealDetailModal';
+import MealPlanSelectorModal from '../components/MealPlanSelectorModal';
 import {
   useMealsMotionScene,
   MotionMasterPlanCard,
   MotionPlannedMealItem,
 } from '../components/MotionMealsElements';
 import { MotionLoadingOverlay } from '../components/MotionLoader';
-import { getSettings, getDailySummary, logMeal, selectMealPlan, swapMealPlan } from '../services/api';
+import { getSettings, getDailySummary, getLoggedMealSuggestions, logMeal, selectMealPlan, swapMealPlan } from '../services/api';
 import { estimateMealCost } from '../utils/mealCostEstimator';
 import { getPlannedMealStatus } from '../utils/plannedMealStatus';
 import { exportMealPlanPdf } from '../utils/mealPlanPdfGenerator';
@@ -90,6 +91,10 @@ export default function MealPlanScreen({ navigation }) {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [swapSourceIndex, setSwapSourceIndex] = useState(null);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [loggedSuggestionsData, setLoggedSuggestionsData] = useState(null);
+  const [loggingSuggestionName, setLoggingSuggestionName] = useState(null);
+  const [slotFilter, setSlotFilter] = useState('all');
+  const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
 
   // Gesture drag-and-drop state
   const [draggingIndex, setDraggingIndex] = useState(null);
@@ -105,7 +110,20 @@ export default function MealPlanScreen({ navigation }) {
   const hasLoadedOnceRef = useRef(false);
   const lastFetchedAtRef = useRef(0);
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const handleOpenPlanSelector = useCallback(() => {
+    if (!requireAccess('Upgrade to CoreControl Pro to customize or generate meal plans.')) {
+      return;
+    }
+    setPlanSelectorOpen(true);
+  }, [requireAccess]);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
     try {
@@ -113,13 +131,17 @@ export default function MealPlanScreen({ navigation }) {
         setLoading(true);
       }
       setLoadError(null);
-      const [settings, summary] = await Promise.all([
+      const [settings, summary, suggestionsRes] = await Promise.all([
         getSettings(),
         getDailySummary(todayStr).catch(() => null),
+        getLoggedMealSuggestions().catch(() => null),
       ]);
       setUserSettings(settings);
       if (summary && Array.isArray(summary.meals)) {
         setTodayMeals(summary.meals);
+      }
+      if (suggestionsRes) {
+        setLoggedSuggestionsData(suggestionsRes);
       }
       hasLoadedOnceRef.current = true;
       lastFetchedAtRef.current = Date.now();
@@ -468,12 +490,24 @@ export default function MealPlanScreen({ navigation }) {
     </TouchableOpacity>
   );
 
+  const totalLoggedCount = Number(loggedSuggestionsData?.total_logged_meals || 0);
+  const allSuggestions = Array.isArray(loggedSuggestionsData?.suggestions)
+    ? loggedSuggestionsData.suggestions
+    : [];
+  const filteredSuggestions =
+    slotFilter === 'all'
+      ? allSuggestions
+      : allSuggestions.filter(
+          (item) => (item.meal_type || 'lunch').toLowerCase() === slotFilter
+        );
+  const unlockPct = Math.min(100, Math.round((totalLoggedCount / 3) * 100));
+
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       {/* Normalized Header without Android double status bar padding */}
       <ScreenHeader
-        title="Meal Plan Details"
-        rightAction={downloadAction}
+        title="Meals"
+        rightAction={selectedPlan ? downloadAction : null}
       />
       <MotionLoadingOverlay visible={loading} seed={0} />
 
@@ -484,7 +518,7 @@ export default function MealPlanScreen({ navigation }) {
       >
         {loadError ? (
           <Card variant="default" style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Failed to Load Meal Plan</Text>
+            <Text style={styles.emptyTitle}>Failed to Load Meals</Text>
             <Text style={styles.emptySubtext}>
               {loadError}
             </Text>
@@ -496,21 +530,129 @@ export default function MealPlanScreen({ navigation }) {
               fullWidth
             />
           </Card>
-        ) : !selectedPlan ? (
-          <Card variant="default" style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No Active Meal Plan Selected</Text>
-            <Text style={styles.emptySubtext}>
-              Set your target metrics in Profile and choose an AI-generated daily meal schedule with cost breakdowns.
-            </Text>
-            <Button
-              variant="primary"
-              size="md"
-              title="Go to Profile & Select Plan"
-              onPress={() => navigation.navigate('Profile')}
-              fullWidth
-            />
-          </Card>
         ) : (
+          <>
+          <View style={styles.suggestionsWrap}>
+            {totalLoggedCount >= 3 && allSuggestions.length > 0 ? (
+              <>
+                <View style={styles.suggestionsHeader}>
+                  <Text style={styles.suggestionsTitle}>Suggested from Your Meals</Text>
+                  <Text style={styles.suggestionsSub}>
+                    {loggedSuggestionsData.remaining_calories} kcal left · {Math.round(loggedSuggestionsData.remaining_protein || 0)}g protein left
+                  </Text>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.slotFilterRow}
+                >
+                  {['all', 'breakfast', 'lunch', 'snack', 'dinner'].map((slot) => {
+                    const active = slotFilter === slot;
+                    const label = slot === 'all' ? 'All' : slot.charAt(0).toUpperCase() + slot.slice(1);
+                    return (
+                      <TouchableOpacity
+                        key={slot}
+                        style={[styles.slotFilterChip, active && styles.slotFilterChipActive]}
+                        onPress={() => setSlotFilter(slot)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.slotFilterChipText, active && styles.slotFilterChipTextActive]}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                {filteredSuggestions.length > 0 ? (
+                  filteredSuggestions.map((item, idx) => {
+                    const isLoggingThis = loggingSuggestionName === item.name;
+                    return (
+                      <Card key={`${item.name}-${idx}`} variant="default" style={styles.suggestionCard}>
+                        <View style={styles.suggestionRow}>
+                          <View style={styles.suggestionInfo}>
+                            <Text style={styles.suggestionReason}>{item.reason}</Text>
+                            <Text style={styles.suggestionName} numberOfLines={2}>{item.name}</Text>
+                            <Text style={styles.suggestionMacros}>
+                              {item.calories} kcal · P: {Math.round(item.protein || 0)}g · C: {Math.round(item.carbs || 0)}g · F: {Math.round(item.fat || 0)}g
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            style={[styles.suggestionLogBtn, isLoggingThis && styles.suggestionLogBtnDisabled]}
+                            disabled={isLoggingThis}
+                            activeOpacity={0.82}
+                            onPress={async () => {
+                              if (!requireAccess('Upgrade to CoreControl Pro to log meals.')) return;
+                              try {
+                                setLoggingSuggestionName(item.name);
+                                await logMeal(item.name, item.meal_type || 'lunch', todayStr);
+                                showToast({
+                                  type: 'success',
+                                  title: 'Meal Logged',
+                                  message: `${item.name} added to today's diary.`,
+                                  badge: item.meal_type || 'lunch',
+                                });
+                                await loadData({ silent: true });
+                              } catch (err) {
+                                if (!handleApiError(err)) {
+                                  Alert.alert('Logging Failed', err.message || 'Could not log meal.');
+                                }
+                              } finally {
+                                setLoggingSuggestionName(null);
+                              }
+                            }}
+                          >
+                            <Text style={styles.suggestionLogBtnText}>
+                              {isLoggingThis ? '...' : '+ Log'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </Card>
+                    );
+                  })
+                ) : (
+                  <Card variant="default" style={styles.emptyCard}>
+                    <Text style={styles.emptySubtext}>
+                      No logged {slotFilter} meals yet. Try another slot or log one from Today.
+                    </Text>
+                  </Card>
+                )}
+
+                <Button
+                  variant="outline"
+                  size="md"
+                  title="Log Another Meal"
+                  onPress={() => navigation.navigate('Today')}
+                  fullWidth
+                />
+              </>
+            ) : (
+              <Card variant="default" style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>Build Suggestions from Your Meals</Text>
+                <Text style={styles.emptySubtext}>
+                  Log 3 meals and we&apos;ll suggest your go-to dishes matched to your remaining calories &amp; protein.
+                </Text>
+                <View style={styles.unlockProgressWrap}>
+                  <View style={styles.unlockProgressTrack}>
+                    <View style={[styles.unlockProgressFill, { width: `${unlockPct}%` }]} />
+                  </View>
+                  <Text style={styles.unlockProgressLabel}>
+                    {Math.min(totalLoggedCount, 3)}/3 meals logged
+                  </Text>
+                </View>
+                <Button
+                  variant="primary"
+                  size="md"
+                  title="Log Your First Meal"
+                  onPress={() => navigation.navigate('Today')}
+                  fullWidth
+                />
+              </Card>
+            )}
+          </View>
+
+          {selectedPlan ? (
           <>
             {/* Redesigned Motion-UI Master Meal Plan Overview */}
             <MotionMasterPlanCard
@@ -587,15 +729,9 @@ export default function MealPlanScreen({ navigation }) {
                 loading={exportingPdf}
                 fullWidth
               />
-
-              <Button
-                variant="outline"
-                size="md"
-                title="Change Meal Plan in Profile"
-                onPress={() => navigation.navigate('Profile')}
-                fullWidth
-              />
             </View>
+          </>
+          ) : null}
           </>
         )}
       </ScrollView>
@@ -610,6 +746,24 @@ export default function MealPlanScreen({ navigation }) {
         isLogging={loggingMealType === (activeMeal?.meal_type || '').toLowerCase()}
         onLogMeal={handleLogMeal}
         onClose={() => setActiveMeal(null)}
+      />
+
+      {/* AI Meal Plan Generator Modal */}
+      <MealPlanSelectorModal
+        visible={planSelectorOpen}
+        onClose={() => setPlanSelectorOpen(false)}
+        onPlanSelected={(updatedSettings) => {
+          setPlanSelectorOpen(false);
+          if (updatedSettings) {
+            setUserSettings(updatedSettings);
+          } else {
+            loadData({ silent: true });
+          }
+        }}
+        onBackToWizard={() => {
+          setPlanSelectorOpen(false);
+          navigation.navigate('Profile');
+        }}
       />
 
       {/* Quick Meal Swapping Slot Selector Modal (Follow-up 1) */}
@@ -1271,5 +1425,120 @@ const styles = StyleSheet.create({
   bottomActions: {
     gap: 12,
     marginTop: 16,
+  },
+  suggestionsWrap: {
+    gap: 12,
+    marginBottom: 20,
+  },
+  slotFilterRow: {
+    gap: 8,
+    paddingBottom: 2,
+  },
+  slotFilterChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  slotFilterChipActive: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
+  },
+  slotFilterChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  slotFilterChipTextActive: {
+    color: colors.textOnPrimary,
+  },
+  unlockProgressWrap: {
+    width: '100%',
+    maxWidth: 240,
+    gap: 6,
+    marginVertical: 6,
+    alignItems: 'center',
+  },
+  unlockProgressTrack: {
+    width: '100%',
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: colors.surfaceElevated || colors.border,
+    overflow: 'hidden',
+  },
+  unlockProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+  },
+  unlockProgressLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  suggestionsHeader: {
+    gap: 3,
+    paddingHorizontal: 2,
+  },
+  suggestionsTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  suggestionsSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  suggestionCard: {
+    padding: 14,
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  suggestionInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  suggestionReason: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.primary,
+  },
+  suggestionName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  suggestionMacros: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  suggestionLogBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minWidth: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionLogBtnDisabled: {
+    opacity: 0.6,
+  },
+  suggestionLogBtnText: {
+    color: colors.textOnPrimary,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

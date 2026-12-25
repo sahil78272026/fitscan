@@ -18,7 +18,10 @@ import {
   PanResponder,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { colors, typography, spacing, radius, shadows } from '../theme';
 import { useToast } from '../context/ToastContext';
 import { Card, Button, Badge } from '../components/ui';
@@ -35,6 +38,8 @@ import {
   getAdherenceStats,
   getMorningBriefing,
   logMeal,
+  scanMealImage,
+  scanMealImageBase64,
   deleteMeal,
   updateMeal,
   updateFoodItemPortion,
@@ -42,6 +47,7 @@ import {
   logWeight,
   getWeightHistory,
 } from '../services/api';
+import { uploadMealImageToFirebase, auth } from '../services/firebase';
 import RecentMealsChips from '../components/RecentMealsChips';
 import AdherenceCard from '../components/AdherenceCard';
 import MorningBriefingCard from '../components/MorningBriefingCard';
@@ -268,8 +274,15 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [missedScrollSignal, setMissedScrollSignal] = useState(0);
   const [quickLogSheetOpen, setQuickLogSheetOpen] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [scanningPhoto, setScanningPhoto] = useState(false);
+  const cameraRef = useRef(null);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const sheetDragY = useRef(new Animated.Value(420)).current;
   const closeQuickLogSheet = useCallback(() => {
+    Keyboard.dismiss();
     Animated.timing(sheetDragY, {
       toValue: 460,
       duration: 200,
@@ -278,6 +291,204 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       setQuickLogSheetOpen(false);
     });
   }, [sheetDragY]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e?.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const compressMealPhoto = useCallback(async (asset) => {
+    try {
+      const maxDim = 1024;
+      let actions = [{ resize: { width: maxDim } }];
+      if (asset.width && asset.height) {
+        if (asset.width > maxDim || asset.height > maxDim) {
+          actions =
+            asset.width >= asset.height
+              ? [{ resize: { width: maxDim } }]
+              : [{ resize: { height: maxDim } }];
+        } else {
+          actions = [];
+        }
+      }
+      const manipResult = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        actions,
+        { compress: 0.70, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+      return { uri: manipResult.uri, base64: manipResult.base64 || null };
+    } catch (e) {
+      if (__DEV__) console.warn('ImageManipulator compression error:', e);
+      return { uri: asset.uri, base64: asset.base64 || null };
+    }
+  }, []);
+
+  const processAndLogPhoto = useCallback(
+    async (asset) => {
+      if (!asset?.uri) return;
+      setScanningPhoto(true);
+      try {
+        const processed = await compressMealPhoto(asset);
+        const currentUid = auth?.currentUser?.uid || 'user';
+        const mealDate = formatDateStr(selectedDate);
+        const pendingUpload = uploadMealImageToFirebase(
+          processed.uri,
+          false,
+          currentUid
+        ).catch((err) => {
+          if (__DEV__) console.warn('Firebase photo upload failed:', err);
+          return null;
+        });
+
+        const uploadedImageUrl = await Promise.race([
+          pendingUpload,
+          new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+        ]);
+
+        const createdMeal = processed.base64
+          ? await scanMealImageBase64(
+              processed.base64,
+              rawInput.trim(),
+              mealType,
+              mealDate,
+              uploadedImageUrl
+            )
+          : await scanMealImage(
+              processed.uri,
+              rawInput.trim(),
+              mealType,
+              mealDate,
+              uploadedImageUrl
+            );
+
+        if (createdMeal?.id && !uploadedImageUrl) {
+          pendingUpload.then((finalUrl) => {
+            if (finalUrl) {
+              updateMeal(createdMeal.id, { image_url: finalUrl }).catch(() => {});
+            }
+          });
+        }
+
+        if (createdMeal?.id) {
+          try {
+            const cacheUri =
+              processed.uri ||
+              (processed.base64 ? `data:image/jpeg;base64,${processed.base64}` : null);
+            if (cacheUri) {
+              await AsyncStorage.setItem(
+                `fitscan_local_meal_img_${createdMeal.id}`,
+                cacheUri
+              );
+            }
+          } catch (_cacheErr) {
+            // Non-blocking cache write
+          }
+        }
+
+        setRawInput('');
+        await loadData();
+        showToast({
+          type: 'success',
+          title: 'Meal Logged',
+          message: createdMeal?.meal_name
+            ? `${createdMeal.meal_name} added from photo.`
+            : 'Meal analyzed and added to your diary.',
+          badge: mealType,
+        });
+      } catch (err) {
+        if (handleApiError(err, 'Your 7-day free trial has ended. Upgrade to scan meals.')) {
+          return;
+        }
+        Alert.alert('Scan Failed', err?.message || 'Unable to analyze meal photo.');
+      } finally {
+        setScanningPhoto(false);
+      }
+    },
+    [compressMealPhoto, selectedDate, rawInput, mealType, loadData, showToast, handleApiError]
+  );
+
+  const openCameraDirect = useCallback(async () => {
+    setQuickLogSheetOpen(false);
+    Keyboard.dismiss();
+    if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
+      return;
+    }
+    if (!userSettings?.height_cm || !userSettings?.weight_kg) {
+      Alert.alert(
+        'Goal Required',
+        'Please set your fitness and calorie goal before scanning meals.',
+        [
+          { text: 'Set Goal', onPress: () => setWizardOpen(true) },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
+      return;
+    }
+    try {
+      let granted = cameraPermission?.granted;
+      if (!granted) {
+        const res = await requestCameraPermission();
+        granted = res?.granted;
+      }
+      if (!granted) {
+        Alert.alert('Permission Denied', 'Camera access is needed to take meal photos.');
+        return;
+      }
+      setCameraOpen(true);
+    } catch (err) {
+      Alert.alert('Error', err?.message || 'Unable to open camera.');
+    }
+  }, [requireAccess, userSettings, cameraPermission, requestCameraPermission]);
+
+  const handleCaptureFromCamera = useCallback(async () => {
+    if (!cameraRef.current || capturing) return;
+    setCapturing(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.8,
+        base64: false,
+      });
+      setCameraOpen(false);
+      if (photo?.uri) {
+        await processAndLogPhoto(photo);
+      }
+    } catch (err) {
+      Alert.alert('Error', err?.message || 'Unable to capture photo.');
+    } finally {
+      setCapturing(false);
+    }
+  }, [capturing, processAndLogPhoto]);
+
+  const handleGalleryFromCamera = useCallback(async () => {
+    setCameraOpen(false);
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Photo library access is needed to select meal photos.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        base64: false,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        await processAndLogPhoto(result.assets[0]);
+      }
+    } catch (err) {
+      Alert.alert('Error', err?.message || 'Unable to select image.');
+    }
+  }, [processAndLogPhoto]);
 
   useEffect(() => {
     if (quickLogSheetOpen) {
@@ -573,9 +784,8 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         // Until a user fixes their metrics, it reappears:
         if (!settings?.height_cm || !settings?.weight_kg) {
           setWizardOpen(true);
-        } else if (!settings?.selected_meal_plan && !hasCheckedOnboarding.current && hasAccess) {
+        } else if (!hasCheckedOnboarding.current) {
           hasCheckedOnboarding.current = true;
-          setPlanSelectorOpen(true);
         }
       }).catch(() => null);
 
@@ -629,9 +839,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const handleWizardComplete = (updatedSettings) => {
     setUserSettings(updatedSettings);
     setWizardOpen(false);
-    if (hasAccess) {
-      setPlanSelectorOpen(true);
-    }
+    loadData();
   };
 
   const handlePlanSelected = (updatedSettings) => {
@@ -1172,8 +1380,37 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
 
           {summary?.meals?.length === 0 ? (
             <View style={styles.emptyBox}>
-              <PlateUtensilsIcon size={36} color={colors.textMuted} />
-              <Text style={styles.emptyText}>No meals logged for this date</Text>
+              <PlateUtensilsIcon size={36} color={colors.primary} />
+              <Text style={styles.emptyTitle}>
+                {isToday ? 'Log your first meal' : 'No meals logged for this date'}
+              </Text>
+              {isToday && (
+                <>
+                  <Text style={styles.emptyText}>
+                    Log 3 meals to unlock smart picks from your own food.
+                  </Text>
+                  <View style={styles.emptyActionsRow}>
+                    <TouchableOpacity
+                      style={styles.emptyPrimaryBtn}
+                      onPress={openCameraDirect}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Scan first meal photo"
+                    >
+                      <Text style={styles.emptyPrimaryBtnText}>Scan Photo</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.emptySecondaryBtn}
+                      onPress={handleFabLogMeal}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Type first meal"
+                    >
+                      <Text style={styles.emptySecondaryBtnText}>Type Meal</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
             </View>
           ) : (
             summary?.meals?.map((m) => (
@@ -1206,29 +1443,38 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         animationType="fade"
         onRequestClose={closeQuickLogSheet}
       >
-        <View style={styles.quickSheetOverlay}>
+        <View
+          style={[
+            styles.quickSheetOverlay,
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight },
+          ]}
+        >
           <TouchableOpacity
             style={styles.quickSheetBackdrop}
             activeOpacity={1}
             onPress={closeQuickLogSheet}
             accessibilityLabel="Close quick log sheet"
           />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          <Animated.View
+            {...sheetPanResponder.panHandlers}
+            style={[
+              styles.quickSheetContainer,
+              {
+                paddingBottom:
+                  keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12) + 8,
+                transform: [{ translateY: sheetDragY }],
+              },
+            ]}
           >
-            <Animated.View
-              {...sheetPanResponder.panHandlers}
-              style={[
-                styles.quickSheetContainer,
-                {
-                  paddingBottom: Math.max(insets.bottom, 12) + 8,
-                  transform: [{ translateY: sheetDragY }],
-                },
-              ]}
+            <View style={styles.quickSheetHandleRow}>
+              <View style={styles.quickSheetHandle} />
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              contentContainerStyle={styles.quickSheetScrollContent}
             >
-              <View style={styles.quickSheetHandleRow}>
-                <View style={styles.quickSheetHandle} />
-              </View>
             <MotionQuickLogCard
               inputRef={quickLogInputRef}
               mealType={mealType}
@@ -1243,24 +1489,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 await handleLogMeal();
                 setQuickLogSheetOpen(false);
               }}
-              onScanPhoto={() => {
-                setQuickLogSheetOpen(false);
-                if (!requireAccess('Upgrade to CoreControl Pro to scan meals with AI.')) {
-                  return;
-                }
-                if (!userSettings?.height_cm || !userSettings?.weight_kg) {
-                  Alert.alert(
-                    'Goal Required',
-                    'Please set your fitness and calorie goal before scanning meals.',
-                    [
-                      { text: 'Set Goal', onPress: () => setWizardOpen(true) },
-                      { text: 'Cancel', style: 'cancel' },
-                    ]
-                  );
-                  return;
-                }
-                navigation.navigate('Scan', { mealDate: formatDateStr(selectedDate) });
-              }}
+              onScanPhoto={openCameraDirect}
               frame={motionFrame}
               recentChips={
                 <RecentMealsChips
@@ -1314,8 +1543,97 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 />
               }
             />
-            </Animated.View>
-          </KeyboardAvoidingView>
+              <TouchableOpacity
+                style={styles.quickSheetCancelBtn}
+                onPress={closeQuickLogSheet}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel logging meal"
+              >
+                <Text style={styles.quickSheetCancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
+
+      {/* Direct In-App Camera Modal (One-Tap Capture -> Instant Analyze & Log) */}
+      <Modal
+        visible={cameraOpen}
+        animationType="slide"
+        onRequestClose={() => setCameraOpen(false)}
+      >
+        <View style={styles.cameraContainer}>
+          <CameraView ref={cameraRef} style={styles.cameraPreview} facing="back">
+            <View style={[styles.cameraTopOverlay, { paddingTop: Math.max(insets.top, 16) }]}>
+              <View style={styles.cameraHintPill}>
+                <Text style={styles.cameraHintText}>45° angle · Full plate + spoon</Text>
+              </View>
+            </View>
+
+            <View style={styles.cameraFrameGuide} pointerEvents="none">
+              <Svg width={220} height={220} viewBox="0 0 220 220" fill="none">
+                <Rect
+                  x="8"
+                  y="8"
+                  width="204"
+                  height="204"
+                  rx="24"
+                  stroke="rgba(16, 185, 129, 0.7)"
+                  strokeWidth="2"
+                  strokeDasharray="8 6"
+                />
+                <Circle
+                  cx="110"
+                  cy="110"
+                  r="64"
+                  stroke="rgba(255, 255, 255, 0.45)"
+                  strokeWidth="1.5"
+                  strokeDasharray="5 5"
+                />
+              </Svg>
+            </View>
+
+            <View style={[styles.cameraBottomBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <TouchableOpacity
+                style={styles.cameraSideBtn}
+                onPress={handleGalleryFromCamera}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cameraSideBtnText}>Gallery</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.shutterOuter}
+                onPress={handleCaptureFromCamera}
+                disabled={capturing}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Capture meal photo"
+              >
+                <View style={styles.shutterInner} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.cameraSideBtn}
+                onPress={() => setCameraOpen(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cameraSideBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </CameraView>
+        </View>
+      </Modal>
+
+      {/* Instant Photo Scan Loading Overlay */}
+      <Modal visible={scanningPhoto} transparent animationType="fade">
+        <View style={styles.scanningOverlay}>
+          <View style={styles.scanningCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.scanningTitle}>Analyzing meal...</Text>
+            <Text style={styles.scanningSub}>Estimating calories & macros</Text>
+          </View>
         </View>
       </Modal>
 
@@ -2036,14 +2354,59 @@ const styles = StyleSheet.create({
   quickSheetBackdrop: {
     flex: 1,
   },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    maxWidth: 320,
+    marginTop: 8,
+  },
+  emptyPrimaryBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyPrimaryBtnText: {
+    color: colors.textOnPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptySecondaryBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySecondaryBtnText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   quickSheetContainer: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 14,
     paddingTop: 10,
+    maxHeight: '92%',
     borderTopWidth: 1,
     borderColor: colors.border,
+  },
+  quickSheetScrollContent: {
+    paddingBottom: 4,
   },
   quickSheetHandleRow: {
     alignItems: 'center',
@@ -2055,5 +2418,112 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: colors.borderHover || colors.border,
+  },
+  quickSheetCancelBtn: {
+    marginTop: 10,
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickSheetCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+  cameraContainer: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  cameraPreview: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  cameraTopOverlay: {
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  cameraHintPill: {
+    backgroundColor: 'rgba(11, 15, 23, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  cameraHintText: {
+    color: '#F8FAFC',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cameraFrameGuide: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraBottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
+    paddingTop: 16,
+    backgroundColor: 'rgba(11, 15, 23, 0.68)',
+  },
+  cameraSideBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    minWidth: 74,
+    alignItems: 'center',
+  },
+  cameraSideBtnText: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  shutterOuter: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shutterInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+  },
+  scanningOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(24, 38, 25, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  scanningCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingVertical: 24,
+    paddingHorizontal: 28,
+    alignItems: 'center',
+    gap: 8,
+  },
+  scanningTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginTop: 6,
+  },
+  scanningSub: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
 });
