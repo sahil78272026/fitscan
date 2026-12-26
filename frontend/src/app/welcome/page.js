@@ -147,25 +147,7 @@ function WelcomeOnboardingContent() {
   };
 
   const handleCalculatePlan = () => {
-    if (calculating) return;
-    setCalculating(true);
-    setCalcStage(0);
-    calcTimersRef.current.forEach((id) => clearTimeout(id));
-    calcTimersRef.current = [];
-
-    const t1 = setTimeout(() => {
-      setCalcStage(1);
-      const t2 = setTimeout(() => {
-        setCalcStage(2);
-        const t3 = setTimeout(() => {
-          setCalculating(false);
-          goToStep(4);
-        }, 420);
-        calcTimersRef.current.push(t3);
-      }, 420);
-      calcTimersRef.current.push(t2);
-    }, 380);
-    calcTimersRef.current.push(t1);
+    goToStep(4);
   };
 
   // Weight handlers
@@ -767,75 +749,39 @@ function WelcomeOnboardingContent() {
                     </div>
 
                     {heightUnit === "cm" ? (
-                      <div className={styles.stepperControl}>
-                        <button
-                          type="button"
-                          className={styles.stepperBtn}
-                          onClick={() => stepHeight(-1)}
-                          aria-label="Decrease height"
-                        >
-                          -
-                        </button>
-                        <div className={styles.stepperValWrap}>
-                          <span className={styles.stepperValText}>
-                            {heightCm}
-                          </span>
-                          <span className={styles.stepperUnit}>cm</span>
-                        </div>
-                        <button
-                          type="button"
-                          className={styles.stepperBtn}
-                          onClick={() => stepHeight(1)}
-                          aria-label="Increase height"
-                        >
-                          +
-                        </button>
-                      </div>
+                      <RulerScale
+                        value={heightCm}
+                        min={120}
+                        max={220}
+                        step={1}
+                        majorStep={10}
+                        unit="cm"
+                        onChange={(val) => setHeightCm(Math.round(val))}
+                        accessibilityLabel="Height scale in centimeters"
+                      />
                     ) : (
-                      <div className={styles.ftInRow}>
-                        <div className={styles.ftInCol}>
-                          <button
-                            type="button"
-                            className={styles.miniBtn}
-                            onClick={() => stepFeet(-1)}
-                            aria-label="Decrease feet"
-                          >
-                            -
-                          </button>
-                          <span className={styles.stepperValText}>
-                            {feet} ft
-                          </span>
-                          <button
-                            type="button"
-                            className={styles.miniBtn}
-                            onClick={() => stepFeet(1)}
-                            aria-label="Increase feet"
-                          >
-                            +
-                          </button>
-                        </div>
-                        <div className={styles.ftInCol}>
-                          <button
-                            type="button"
-                            className={styles.miniBtn}
-                            onClick={() => stepInches(-1)}
-                            aria-label="Decrease inches"
-                          >
-                            -
-                          </button>
-                          <span className={styles.stepperValText}>
-                            {inches} in
-                          </span>
-                          <button
-                            type="button"
-                            className={styles.miniBtn}
-                            onClick={() => stepInches(1)}
-                            aria-label="Increase inches"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
+                      <RulerScale
+                        value={Math.max(48, Math.min(88, feet * 12 + inches))}
+                        min={48}
+                        max={88}
+                        step={1}
+                        majorStep={6}
+                        formatValue={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return `${f}'${i}"`;
+                        }}
+                        formatTick={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return i === 0 ? `${f}'` : `${f}'${i}"`;
+                        }}
+                        onChange={(totalIn) => {
+                          const clamped = Math.max(48, Math.min(88, Math.round(totalIn)));
+                          setHeightCm(Math.round(clamped * 2.54));
+                        }}
+                        accessibilityLabel="Height scale in feet and inches"
+                      />
                     )}
                   </div>
 
@@ -901,46 +847,9 @@ function WelcomeOnboardingContent() {
                   type="button"
                   className={styles.primaryBtn}
                   onClick={handleCalculatePlan}
-                  disabled={calculating}
                 >
-                  {calculating ? "Preparing Your Plan..." : "Calculate My Plan"}
+                  Calculate My Plan
                 </button>
-
-                {calculating ? (
-                  <div
-                    className={styles.calcProcessingCard}
-                    aria-live="polite"
-                  >
-                    {[
-                      "Analyzing your body metrics",
-                      "Calibrating daily calorie & macro targets",
-                      "Preparing your custom meal plan",
-                    ].map((label, idx) => {
-                      const done = idx < calcStage;
-                      const active = idx === calcStage;
-                      return (
-                        <div key={label} className={styles.calcStageRow}>
-                          <span
-                            className={`${styles.calcDot} ${
-                              done
-                                ? styles.calcDotDone
-                                : active
-                                  ? styles.calcDotActive
-                                  : ""
-                            }`}
-                          />
-                          <span
-                            className={`${styles.calcStageText} ${
-                              done || active ? styles.calcStageTextActive : ""
-                            }`}
-                          >
-                            {label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
               </div>
             ) : null}
 

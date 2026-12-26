@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { radii, innerRadius, spacing } from '../theme/tokens';
@@ -61,11 +61,6 @@ export function MotionLoadingOverlay({ visible, seed = 0 }: MotionLoadingOverlay
   const [fadeT, setFadeT] = useState(0);
   const loopRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const message = useMemo(
-    () => FITNESS_MESSAGES[Math.abs(seed) % FITNESS_MESSAGES.length],
-    [seed]
-  );
 
   useEffect(() => {
     if (visible) {
@@ -174,8 +169,6 @@ export function MotionLoadingOverlay({ visible, seed = 0 }: MotionLoadingOverlay
         <View style={styles.eyebrowPill}>
           <Text style={styles.eyebrowText}>CORECONTROL</Text>
         </View>
-
-        <Text style={styles.message}>{message}</Text>
       </View>
     </View>
   );

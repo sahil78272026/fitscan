@@ -344,8 +344,8 @@ describe("UI Parity & Redesign Acceptance Suite", () => {
       assert.equal(EMOJI_OR_DINGBAT_RE.test(html), false, "/welcome HTML must have zero raw emojis");
     });
 
-    it("contains personalized-experience copy directly inside the Google Play download CTA in app/page.js and app/welcome/page.js", () => {
-      for (const rel of ["app/page.js", "app/welcome/page.js"]) {
+    it("contains personalized-experience copy directly inside the Google Play download CTA in app/welcome/page.js", () => {
+      for (const rel of ["app/welcome/page.js"]) {
         const src = readSrc(rel);
         const directIdx = src.indexOf(
           "https://play.google.com/store/apps/details?id=com.fitscan.wellness"

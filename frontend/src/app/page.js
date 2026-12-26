@@ -716,11 +716,44 @@ function HomePageContent() {
 
   const cameraInputRef = useRef(null);
   const [scanningPhoto, setScanningPhoto] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState(null);
+  const [pendingPhotoPreview, setPendingPhotoPreview] = useState("");
+  const [pendingPhotoNote, setPendingPhotoNote] = useState("");
 
-  const handleDirectPhotoSelected = async (e) => {
+  useEffect(() => {
+    return () => {
+      if (pendingPhotoPreview) {
+        URL.revokeObjectURL(pendingPhotoPreview);
+      }
+    };
+  }, [pendingPhotoPreview]);
+
+  const clearPendingPhoto = () => {
+    if (pendingPhotoPreview) {
+      URL.revokeObjectURL(pendingPhotoPreview);
+    }
+    setPendingPhotoPreview("");
+    setPendingPhotoFile(null);
+    setPendingPhotoNote("");
+  };
+
+  const handleDirectPhotoSelected = (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (pendingPhotoPreview) {
+      URL.revokeObjectURL(pendingPhotoPreview);
+    }
+    setPendingPhotoFile(file);
+    setPendingPhotoPreview(URL.createObjectURL(file));
+    setPendingPhotoNote(rawInput.trim());
+  };
+
+  const handleConfirmPendingPhoto = async () => {
+    const file = pendingPhotoFile;
+    const note = pendingPhotoNote.trim();
+    if (!file) return;
+    clearPendingPhoto();
     setScanningPhoto(true);
     try {
       const dateParam = selectedDateStr || todayKey || formatLocalDateKey(new Date());
@@ -734,7 +767,7 @@ function HomePageContent() {
       ]);
       const created = await scanMealImage(
         file,
-        rawInput.trim(),
+        note,
         mealType,
         dateParam,
         uploadedImageUrl
@@ -926,8 +959,8 @@ function HomePageContent() {
           onPressFooter={() => router.push(activityHref)}
         />
 
-        {/* Today's Planned Meals Horizontal Carousel */}
-        {isToday && activePlan?.meals?.length > 0 ? (
+        {/* Today's Planned Meals Horizontal Carousel (disabled: replaced by logged-meal suggestions) */}
+        {false && isToday && activePlan?.meals?.length > 0 ? (
           <section className={styles.plannedMealsContainer} aria-label="Today's Planned Meals">
             <div className={styles.plannedHeaderRow}>
               <div className={styles.plannedTitleCol}>
@@ -1166,29 +1199,6 @@ function HomePageContent() {
             ))
           )}
         </section>
-
-        {/* Android App Download Banner */}
-        <a
-          href="https://play.google.com/store/apps/details?id=com.fitscan.wellness"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.androidAppCard}
-          aria-label="Get CoreControl for Android — Download on Google Play for a more personalized experience"
-        >
-          <span className={styles.androidIconWrap}>
-            <AndroidPlayIcon size={20} />
-          </span>
-          <span className={styles.androidTextCol}>
-            <span className={styles.androidTitle}>Get CoreControl for Android</span>
-            <span className={styles.androidSubtitle}>
-              Download on Google Play for a more personalized experience
-            </span>
-          </span>
-          <span className={styles.androidActionPill}>
-            <span>Get App</span>
-            <ChevronRightIcon size={14} color="var(--color-primary)" />
-          </span>
-        </a>
       </div>
 
       {/* Floating Quick Log Button */}
@@ -1320,6 +1330,65 @@ function HomePageContent() {
         onChange={handleDirectPhotoSelected}
         aria-label="Capture meal photo"
       />
+
+      {pendingPhotoFile ? (
+        <div
+          className={styles.quickSheetOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm meal photo and add optional note"
+          onClick={clearPendingPhoto}
+        >
+          <div
+            className={styles.photoConfirmSheet}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className={styles.photoConfirmTitle}>Add note (optional)</h3>
+            {pendingPhotoPreview ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={pendingPhotoPreview}
+                alt="Captured meal preview"
+                className={styles.photoConfirmThumb}
+              />
+            ) : null}
+            <textarea
+              className={styles.photoConfirmInput}
+              placeholder="e.g. 2 ghee rotis, less oil, half bowl dal"
+              value={pendingPhotoNote}
+              onChange={(e) => setPendingPhotoNote(e.target.value)}
+              rows={2}
+              maxLength={200}
+            />
+            <button
+              type="button"
+              className={styles.photoConfirmPrimaryBtn}
+              onClick={handleConfirmPendingPhoto}
+            >
+              Analyze &amp; Log
+            </button>
+            <div className={styles.photoConfirmSecondaryRow}>
+              <button
+                type="button"
+                className={styles.photoConfirmSecondaryBtn}
+                onClick={() => {
+                  clearPendingPhoto();
+                  cameraInputRef.current?.click();
+                }}
+              >
+                Retake
+              </button>
+              <button
+                type="button"
+                className={styles.photoConfirmSecondaryBtn}
+                onClick={clearPendingPhoto}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <MotionLoadingOverlay visible={(loading && !summary) || scanningPhoto} />
 

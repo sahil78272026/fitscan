@@ -278,6 +278,8 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [scanningPhoto, setScanningPhoto] = useState(false);
+  const [pendingPhotoAsset, setPendingPhotoAsset] = useState(null);
+  const [pendingPhotoNote, setPendingPhotoNote] = useState('');
   const cameraRef = useRef(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const sheetDragY = useRef(new Animated.Value(420)).current;
@@ -334,8 +336,12 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
   }, []);
 
   const processAndLogPhoto = useCallback(
-    async (asset) => {
+    async (asset, descriptionOverride) => {
       if (!asset?.uri) return;
+      const finalDescription =
+        typeof descriptionOverride === 'string'
+          ? descriptionOverride.trim()
+          : rawInput.trim();
       setScanningPhoto(true);
       try {
         const processed = await compressMealPhoto(asset);
@@ -358,14 +364,14 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         const createdMeal = processed.base64
           ? await scanMealImageBase64(
               processed.base64,
-              rawInput.trim(),
+              finalDescription,
               mealType,
               mealDate,
               uploadedImageUrl
             )
           : await scanMealImage(
               processed.uri,
-              rawInput.trim(),
+              finalDescription,
               mealType,
               mealDate,
               uploadedImageUrl
@@ -460,14 +466,15 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
       });
       setCameraOpen(false);
       if (photo?.uri) {
-        await processAndLogPhoto(photo);
+        setPendingPhotoNote(rawInput.trim());
+        setPendingPhotoAsset(photo);
       }
     } catch (err) {
       Alert.alert('Error', err?.message || 'Unable to capture photo.');
     } finally {
       setCapturing(false);
     }
-  }, [capturing, processAndLogPhoto]);
+  }, [capturing, rawInput]);
 
   const handleGalleryFromCamera = useCallback(async () => {
     setCameraOpen(false);
@@ -483,12 +490,37 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         base64: false,
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        await processAndLogPhoto(result.assets[0]);
+        setPendingPhotoNote(rawInput.trim());
+        setPendingPhotoAsset(result.assets[0]);
       }
     } catch (err) {
       Alert.alert('Error', err?.message || 'Unable to select image.');
     }
-  }, [processAndLogPhoto]);
+  }, [rawInput]);
+
+  const handleConfirmPendingPhoto = useCallback(async () => {
+    const asset = pendingPhotoAsset;
+    const note = pendingPhotoNote;
+    Keyboard.dismiss();
+    setPendingPhotoAsset(null);
+    setPendingPhotoNote('');
+    if (asset) {
+      await processAndLogPhoto(asset, note);
+    }
+  }, [pendingPhotoAsset, pendingPhotoNote, processAndLogPhoto]);
+
+  const handleCancelPendingPhoto = useCallback(() => {
+    Keyboard.dismiss();
+    setPendingPhotoAsset(null);
+    setPendingPhotoNote('');
+  }, []);
+
+  const handleRetakePendingPhoto = useCallback(() => {
+    Keyboard.dismiss();
+    setPendingPhotoAsset(null);
+    setPendingPhotoNote('');
+    setCameraOpen(true);
+  }, []);
 
   useEffect(() => {
     if (quickLogSheetOpen) {
@@ -1178,8 +1210,8 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           }
         />
 
-        {/* Today's Planned Meals Quick-Access Widget */}
-        {isToday && activePlan?.meals?.length > 0 && (
+        {/* Today's Planned Meals Quick-Access Widget (disabled: replaced by logged-meal suggestions) */}
+        {false && isToday && activePlan?.meals?.length > 0 && (
           <View style={styles.plannedMealsContainer}>
             <View style={styles.plannedHeaderRow}>
               <View style={{ flex: 1, marginRight: 12 }}>
@@ -1623,6 +1655,80 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
               </TouchableOpacity>
             </View>
           </CameraView>
+        </View>
+      </Modal>
+
+      {/* Optional Description Confirm Sheet after Snapping/Picking Photo */}
+      <Modal
+        visible={Boolean(pendingPhotoAsset)}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelPendingPhoto}
+      >
+        <View
+          style={[
+            styles.quickSheetOverlay,
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.quickSheetBackdrop}
+            activeOpacity={1}
+            onPress={handleCancelPendingPhoto}
+            accessibilityLabel="Cancel photo confirmation"
+          />
+          <View
+            style={[
+              styles.photoConfirmSheet,
+              { paddingBottom: keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 12) + 8 },
+            ]}
+          >
+            <Text style={styles.photoConfirmTitle}>Add note (optional)</Text>
+            {pendingPhotoAsset?.uri ? (
+              <Image
+                source={{ uri: pendingPhotoAsset.uri }}
+                style={styles.photoConfirmThumb}
+                resizeMode="cover"
+              />
+            ) : null}
+            <TextInput
+              style={styles.photoConfirmInput}
+              placeholder="e.g. 2 ghee rotis, less oil, half bowl dal"
+              placeholderTextColor={colors.textMuted || colors.textSecondary}
+              value={pendingPhotoNote}
+              onChangeText={setPendingPhotoNote}
+              multiline
+              maxLength={200}
+              returnKeyType="done"
+              blurOnSubmit
+              onSubmitEditing={handleConfirmPendingPhoto}
+            />
+            <TouchableOpacity
+              style={styles.photoConfirmPrimaryBtn}
+              onPress={handleConfirmPendingPhoto}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Analyze and log meal photo"
+            >
+              <Text style={styles.photoConfirmPrimaryBtnText}>Analyze & Log</Text>
+            </TouchableOpacity>
+            <View style={styles.photoConfirmSecondaryRow}>
+              <TouchableOpacity
+                style={styles.photoConfirmSecondaryBtn}
+                onPress={handleRetakePendingPhoto}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.photoConfirmSecondaryBtnText}>Retake</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.photoConfirmSecondaryBtn}
+                onPress={handleCancelPendingPhoto}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.photoConfirmSecondaryBtnText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       </Modal>
 
@@ -2524,6 +2630,70 @@ const styles = StyleSheet.create({
   },
   scanningSub: {
     fontSize: 13,
+    color: colors.textSecondary,
+  },
+  photoConfirmSheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 12,
+  },
+  photoConfirmTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  photoConfirmThumb: {
+    width: '100%',
+    height: 150,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceElevated || colors.surface,
+  },
+  photoConfirmInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: colors.textPrimary,
+    minHeight: 54,
+    textAlignVertical: 'top',
+  },
+  photoConfirmPrimaryBtn: {
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoConfirmPrimaryBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textOnPrimary,
+  },
+  photoConfirmSecondaryRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  photoConfirmSecondaryBtn: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoConfirmSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
     color: colors.textSecondary,
   },
 });

@@ -507,7 +507,6 @@ export default function MealPlanScreen({ navigation }) {
       {/* Normalized Header without Android double status bar padding */}
       <ScreenHeader
         title="Meals"
-        rightAction={selectedPlan ? downloadAction : null}
       />
       <MotionLoadingOverlay visible={loading} seed={0} />
 
@@ -652,7 +651,7 @@ export default function MealPlanScreen({ navigation }) {
             )}
           </View>
 
-          {selectedPlan ? (
+          {selectedPlan && false ? (
           <>
             {/* Redesigned Motion-UI Master Meal Plan Overview */}
             <MotionMasterPlanCard

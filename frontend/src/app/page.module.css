@@ -984,3 +984,73 @@
   background: var(--color-surface-elevated, #F3EEE6);
   border-color: var(--color-border-hover, #D2C9BB);
 }
+
+.photoConfirmSheet {
+  width: 100%;
+  max-width: 560px;
+  background: var(--color-background, #FAF7F2);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-top: 1px solid var(--color-border, #E8E2D8);
+  padding: 16px 16px max(24px, env(safe-area-inset-bottom, 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.photoConfirmTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary, #1A241A);
+}
+
+.photoConfirmThumb {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--color-surface-elevated, #F3EEE6);
+}
+
+.photoConfirmInput {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-surface, #FFFFFF);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--color-text-primary, #1A241A);
+  font-family: inherit;
+  resize: none;
+}
+
+.photoConfirmPrimaryBtn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  border: none;
+  background: var(--color-primary, #2E6B34);
+  color: var(--color-text-on-primary, #FFFFFF);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.photoConfirmSecondaryRow {
+  display: flex;
+  gap: 10px;
+}
+
+.photoConfirmSecondaryBtn {
+  flex: 1;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #E8E2D8);
+  background: var(--color-surface, #FFFFFF);
+  color: var(--color-text-secondary, #667766);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}

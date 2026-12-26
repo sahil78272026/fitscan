@@ -518,7 +518,6 @@ export default function MealPlanPage() {
       <ScreenHeader
         title="Meals"
         subtitle="Smart picks from your own food"
-        rightAction={selectedPlan ? pdfAction : null}
         maxWidth="720px"
       />
 
@@ -686,7 +685,8 @@ export default function MealPlanPage() {
             )}
           </div>
 
-          {selectedPlan ? (
+          {null}
+          {selectedPlan && false ? (
           <>
             {/* Master Meal Plan Overview Card */}
             <MotionMasterPlanCard

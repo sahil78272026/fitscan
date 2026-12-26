@@ -741,63 +741,39 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
                     </View>
 
                     {heightUnit === 'cm' ? (
-                      <View style={styles.stepperControl}>
-                        <TouchableOpacity style={styles.stepperBtn} onPress={() => stepHeight(-1)} activeOpacity={0.6}>
-                          <Text style={styles.stepperBtnText}>–</Text>
-                        </TouchableOpacity>
-                        <View style={styles.stepperValWrapper}>
-                          <TextInput
-                            style={styles.stepperInput}
-                            value={String(heightCm)}
-                            onChangeText={(v) => {
-                              setHeightCm(Math.max(100, Math.min(240, parseInt(v, 10) || 170)));
-                            }}
-                            keyboardType="number-pad"
-                          />
-                          <Text style={styles.stepperUnit}>cm</Text>
-                        </View>
-                        <TouchableOpacity style={styles.stepperBtn} onPress={() => stepHeight(1)} activeOpacity={0.6}>
-                          <Text style={styles.stepperBtnText}>+</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <RulerScale
+                        value={heightCm}
+                        min={120}
+                        max={220}
+                        step={1}
+                        majorStep={10}
+                        unit="cm"
+                        onChange={(val) => setHeightCm(Math.round(val))}
+                        accessibilityLabel="Height scale in centimeters"
+                      />
                     ) : (
-                      <View style={styles.ftInRow}>
-                        <View style={styles.ftInCol}>
-                          <TouchableOpacity style={styles.stepperMiniBtn} onPress={() => stepFeet(-1)} activeOpacity={0.6}>
-                            <Text style={styles.stepperBtnText}>–</Text>
-                          </TouchableOpacity>
-                          <View style={styles.stepperValWrapper}>
-                            <TextInput
-                              style={styles.stepperInput}
-                              value={String(feet)}
-                              onChangeText={(v) => handleHeightFtChange(v, inches)}
-                              keyboardType="number-pad"
-                            />
-                            <Text style={styles.stepperUnit}>ft</Text>
-                          </View>
-                          <TouchableOpacity style={styles.stepperMiniBtn} onPress={() => stepFeet(1)} activeOpacity={0.6}>
-                            <Text style={styles.stepperBtnText}>+</Text>
-                          </TouchableOpacity>
-                        </View>
-
-                        <View style={styles.ftInCol}>
-                          <TouchableOpacity style={styles.stepperMiniBtn} onPress={() => stepInches(-1)} activeOpacity={0.6}>
-                            <Text style={styles.stepperBtnText}>–</Text>
-                          </TouchableOpacity>
-                          <View style={styles.stepperValWrapper}>
-                            <TextInput
-                              style={styles.stepperInput}
-                              value={String(inches)}
-                              onChangeText={(v) => handleHeightFtChange(feet, v)}
-                              keyboardType="number-pad"
-                            />
-                            <Text style={styles.stepperUnit}>in</Text>
-                          </View>
-                          <TouchableOpacity style={styles.stepperMiniBtn} onPress={() => stepInches(1)} activeOpacity={0.6}>
-                            <Text style={styles.stepperBtnText}>+</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
+                      <RulerScale
+                        value={Math.max(48, Math.min(88, feet * 12 + inches))}
+                        min={48}
+                        max={88}
+                        step={1}
+                        majorStep={6}
+                        formatValue={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return `${f}'${i}"`;
+                        }}
+                        formatTick={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return i === 0 ? `${f}'` : `${f}'${i}"`;
+                        }}
+                        onChange={(totalIn) => {
+                          const clamped = Math.max(48, Math.min(88, Math.round(totalIn)));
+                          setHeightCm(Math.round(clamped * 2.54));
+                        }}
+                        accessibilityLabel="Height scale in feet and inches"
+                      />
                     )}
                   </View>
                 </View>

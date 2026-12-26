@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { spring, clamp01, innerRadius } from "@/motion/spring";
 import styles from "./MotionLoader.module.css";
 
@@ -60,11 +60,6 @@ export function MotionLoadingOverlay({ visible, seed = 0 }) {
     }
   }
 
-  const message = useMemo(
-    () => FITNESS_MESSAGES[Math.abs(Number(seed) || 0) % FITNESS_MESSAGES.length],
-    [seed]
-  );
-
   useEffect(() => {
     if (visible) {
       if (fadeRef.current) {
@@ -123,7 +118,7 @@ export function MotionLoadingOverlay({ visible, seed = 0 }) {
       className={styles.overlay}
       role="status"
       aria-live="polite"
-      aria-label={message}
+      aria-label="Loading"
       style={{
         opacity: frame.opacity,
         pointerEvents: fadingOut ? "none" : "auto",
@@ -194,8 +189,6 @@ export function MotionLoadingOverlay({ visible, seed = 0 }) {
         <div className={styles.eyebrowPill}>
           <span className={styles.eyebrowText}>CORECONTROL</span>
         </div>
-
-        <p className={styles.message}>{message}</p>
       </div>
     </div>
   );

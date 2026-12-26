@@ -13,6 +13,8 @@ export default function RulerScale({
   unit = "",
   majorStep = 5,
   onChange,
+  formatValue,
+  formatTick,
   accessibilityLabel = "Scale selector",
 }) {
   const scrollerRef = useRef(null);
@@ -99,7 +101,7 @@ export default function RulerScale({
         <div key={idx} className={styles.tickCol}>
           {isMajor ? (
             <span className={styles.tickLabel}>
-              {step < 1 ? val.toFixed(0) : val}
+              {formatTick ? formatTick(val) : step < 1 ? val.toFixed(0) : val}
             </span>
           ) : null}
           <span
@@ -110,20 +112,26 @@ export default function RulerScale({
         </div>
       );
     });
-  }, [totalSteps, min, step, majorStep]);
+  }, [totalSteps, min, step, majorStep, formatTick]);
 
-  const displayVal =
-    step < 1 ? clampedValue.toFixed(1) : String(Math.round(clampedValue));
+  const displayVal = formatValue
+    ? formatValue(clampedValue)
+    : step < 1
+      ? clampedValue.toFixed(1)
+      : String(Math.round(clampedValue));
 
   return (
     <div className={styles.wrap} aria-label={accessibilityLabel}>
       <div className={styles.valueRow}>
         <span className={styles.valueNum}>{displayVal}</span>
-        {unit ? <span className={styles.valueUnit}>{unit}</span> : null}
+        {unit && !formatValue ? <span className={styles.valueUnit}>{unit}</span> : null}
       </div>
 
       <div className={styles.rulerTrack}>
+        <span aria-hidden="true" className={styles.centerNeedleCap} />
         <span aria-hidden="true" className={styles.centerNeedle} />
+        <span aria-hidden="true" className={styles.edgeFadeLeft} />
+        <span aria-hidden="true" className={styles.edgeFadeRight} />
         <div
           ref={scrollerRef}
           className={styles.scroller}

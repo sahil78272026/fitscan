@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import { Animated, StyleSheet, Text, View, ScrollView } from 'react-native';
 import { colors } from '../theme/colors';
 import { font } from '../theme/tokens';
 
@@ -13,6 +13,8 @@ export default function RulerScale({
   unit = '',
   majorStep = 5,
   onChange,
+  formatValue,
+  formatTick,
   accessibilityLabel = 'Scale selector',
 }) {
   const scrollRef = useRef(null);
@@ -21,10 +23,23 @@ export default function RulerScale({
   const hasMountedScrollRef = useRef(false);
   const lastReportedValueRef = useRef(null);
   const settleTimerRef = useRef(null);
+  const pulseAnim = useRef(new Animated.Value(0)).current;
 
   const totalSteps = Math.max(1, Math.round((max - min) / step));
   const clampedValue = Math.min(max, Math.max(min, Number(value) || min));
   const currentIdx = Math.round((clampedValue - min) / step);
+
+  const triggerPulse = useCallback(() => {
+    pulseAnim.stopAnimation();
+    pulseAnim.setValue(1);
+    Animated.spring(pulseAnim, {
+      toValue: 0,
+      stiffness: 260,
+      damping: 22,
+      mass: 0.8,
+      useNativeDriver: true,
+    }).start();
+  }, [pulseAnim]);
 
   // Sync scroll position ONLY on initial layout or true external value changes
   // (never during or right after user's own scroll/momentum)
@@ -59,10 +74,11 @@ export default function RulerScale({
       const nextVal = Number((min + idx * step).toFixed(2));
       if (lastReportedValueRef.current !== nextVal) {
         lastReportedValueRef.current = nextVal;
+        triggerPulse();
         if (onChange) onChange(nextVal);
       }
     },
-    [totalSteps, min, step, onChange]
+    [totalSteps, min, step, onChange, triggerPulse]
   );
 
   const handleScroll = useCallback(
@@ -122,7 +138,7 @@ export default function RulerScale({
         <View key={idx} style={styles.tickCol}>
           {isMajor && (
             <Text style={[styles.tickLabel, font.tabular]}>
-              {step < 1 ? val.toFixed(0) : val}
+              {formatTick ? formatTick(val) : step < 1 ? val.toFixed(0) : val}
             </Text>
           )}
           <View
@@ -134,10 +150,23 @@ export default function RulerScale({
         </View>
       );
     });
-  }, [totalSteps, min, step, majorStep]);
+  }, [totalSteps, min, step, majorStep, formatTick]);
 
-  const displayVal = step < 1 ? clampedValue.toFixed(1) : String(Math.round(clampedValue));
+  const displayVal = formatValue
+    ? formatValue(clampedValue)
+    : step < 1
+      ? clampedValue.toFixed(1)
+      : String(Math.round(clampedValue));
   const sidePad = containerWidth > 0 ? Math.max(0, containerWidth / 2 - TICK_SPACING / 2) : 120;
+
+  const valueScale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.07],
+  });
+  const needleScaleY = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.08],
+  });
 
   return (
     <View
@@ -146,12 +175,20 @@ export default function RulerScale({
       accessibilityLabel={accessibilityLabel}
     >
       <View style={styles.valueRow}>
-        <Text style={[styles.valueNum, font.tabular]}>{displayVal}</Text>
-        {unit ? <Text style={styles.valueUnit}>{unit}</Text> : null}
+        <Animated.Text style={[styles.valueNum, font.tabular, { transform: [{ scale: valueScale }] }]}>
+          {displayVal}
+        </Animated.Text>
+        {unit && !formatValue ? <Text style={styles.valueUnit}>{unit}</Text> : null}
       </View>
 
       <View style={styles.rulerTrack}>
-        <View pointerEvents="none" style={styles.centerNeedle} />
+        <View pointerEvents="none" style={styles.centerNeedleCap} />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.centerNeedle, { transform: [{ scaleY: needleScaleY }] }]}
+        />
+        <View pointerEvents="none" style={styles.edgeFadeLeft} />
+        <View pointerEvents="none" style={styles.edgeFadeRight} />
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -213,9 +250,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
+  centerNeedleCap: {
+    position: 'absolute',
+    top: 2,
+    left: '50%',
+    marginLeft: -4,
+    width: 8,
+    height: 5,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+    backgroundColor: colors.primary,
+    zIndex: 3,
+  },
   centerNeedle: {
     position: 'absolute',
-    top: 4,
+    top: 5,
     bottom: 0,
     left: '50%',
     marginLeft: -1,
@@ -223,6 +272,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     zIndex: 2,
     borderRadius: 2,
+  },
+  edgeFadeLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 28,
+    backgroundColor: colors.surface,
+    opacity: 0.72,
+    zIndex: 2,
+  },
+  edgeFadeRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 28,
+    backgroundColor: colors.surface,
+    opacity: 0.72,
+    zIndex: 2,
   },
   tickCol: {
     width: TICK_SPACING,

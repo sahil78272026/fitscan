@@ -253,21 +253,8 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   };
 
   const handleCalculatePlan = () => {
-    if (calculating) return;
-    setCalculating(true);
-    setCalcStage(0);
-    if (calcTimer.current) clearTimeout(calcTimer.current);
-    calcTimer.current = setTimeout(() => {
-      setCalcStage(1);
-      calcTimer.current = setTimeout(() => {
-        setCalcStage(2);
-        calcTimer.current = setTimeout(() => {
-          isTransitioning.current = false;
-          setCalculating(false);
-          animateToStep(4);
-        }, 420);
-      }, 420);
-    }, 380);
+    isTransitioning.current = false;
+    animateToStep(4);
   };
 
   const selectAndAdvance = (setter, value, nextStep) => {
@@ -793,75 +780,39 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                     </View>
 
                     {heightUnit === 'cm' ? (
-                      <View style={styles.stepperControl}>
-                        <TouchableOpacity
-                          style={styles.stepperBtn}
-                          onPress={() => stepHeight(-1)}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Decrease height"
-                        >
-                          <Text style={styles.stepperBtnText}>-</Text>
-                        </TouchableOpacity>
-                        <View style={styles.stepperValWrap}>
-                          <Text style={styles.stepperValText}>{heightCm}</Text>
-                          <Text style={styles.stepperUnit}>cm</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.stepperBtn}
-                          onPress={() => stepHeight(1)}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Increase height"
-                        >
-                          <Text style={styles.stepperBtnText}>+</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <RulerScale
+                        value={heightCm}
+                        min={120}
+                        max={220}
+                        step={1}
+                        majorStep={10}
+                        unit="cm"
+                        onChange={(val) => setHeightCm(Math.round(val))}
+                        accessibilityLabel="Height scale in centimeters"
+                      />
                     ) : (
-                      <View style={styles.ftInRow}>
-                        <View style={styles.ftInCol}>
-                          <TouchableOpacity
-                            style={styles.miniBtn}
-                            onPress={() => stepFeet(-1)}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Decrease feet"
-                          >
-                            <Text style={styles.stepperBtnText}>-</Text>
-                          </TouchableOpacity>
-                          <Text style={styles.stepperValText}>{feet} ft</Text>
-                          <TouchableOpacity
-                            style={styles.miniBtn}
-                            onPress={() => stepFeet(1)}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Increase feet"
-                          >
-                            <Text style={styles.stepperBtnText}>+</Text>
-                          </TouchableOpacity>
-                        </View>
-                        <View style={styles.ftInCol}>
-                          <TouchableOpacity
-                            style={styles.miniBtn}
-                            onPress={() => stepInches(-1)}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Decrease inches"
-                          >
-                            <Text style={styles.stepperBtnText}>-</Text>
-                          </TouchableOpacity>
-                          <Text style={styles.stepperValText}>{inches} in</Text>
-                          <TouchableOpacity
-                            style={styles.miniBtn}
-                            onPress={() => stepInches(1)}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            accessibilityRole="button"
-                            accessibilityLabel="Increase inches"
-                          >
-                            <Text style={styles.stepperBtnText}>+</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
+                      <RulerScale
+                        value={Math.max(48, Math.min(88, feet * 12 + inches))}
+                        min={48}
+                        max={88}
+                        step={1}
+                        majorStep={6}
+                        formatValue={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return `${f}'${i}"`;
+                        }}
+                        formatTick={(totalIn) => {
+                          const f = Math.floor(totalIn / 12);
+                          const i = Math.round(totalIn % 12);
+                          return i === 0 ? `${f}'` : `${f}'${i}"`;
+                        }}
+                        onChange={(totalIn) => {
+                          const clamped = Math.max(48, Math.min(88, Math.round(totalIn)));
+                          setHeightCm(Math.round(clamped * 2.54));
+                        }}
+                        accessibilityLabel="Height scale in feet and inches"
+                      />
                     )}
                   </View>
 
@@ -914,47 +865,12 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                 <TouchableOpacity
                   style={styles.primaryBtn}
                   onPress={handleCalculatePlan}
-                  disabled={calculating}
                   activeOpacity={0.88}
                   accessibilityRole="button"
                   accessibilityLabel="Calculate My Plan"
                 >
-                  <Text style={styles.primaryBtnText}>
-                    {calculating ? 'Preparing Your Plan...' : 'Calculate My Plan'}
-                  </Text>
+                  <Text style={styles.primaryBtnText}>Calculate My Plan</Text>
                 </TouchableOpacity>
-
-                {calculating && (
-                  <View style={styles.calcProcessingCard}>
-                    {[
-                      'Analyzing your body metrics',
-                      'Calibrating daily calorie & macro targets',
-                      'Preparing your custom meal plan',
-                    ].map((label, idx) => {
-                      const done = idx < calcStage;
-                      const active = idx === calcStage;
-                      return (
-                        <View key={label} style={styles.calcStageRow}>
-                          <View
-                            style={[
-                              styles.calcDot,
-                              done && styles.calcDotDone,
-                              active && styles.calcDotActive,
-                            ]}
-                          />
-                          <Text
-                            style={[
-                              styles.calcStageText,
-                              (done || active) && styles.calcStageTextActive,
-                            ]}
-                          >
-                            {label}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
               </View>
             )}
 

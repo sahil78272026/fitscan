@@ -2,6 +2,7 @@ import asyncio
 import base64
 import binascii
 import logging
+import re
 from datetime import date, timedelta
 from typing import Optional
 
@@ -10,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.main import limiter
@@ -248,6 +250,7 @@ async def get_logged_meal_suggestions(
 
     result = await db.execute(
         select(Meal)
+        .options(selectinload(Meal.food_items))
         .where(
             Meal.user_id == current_user.id,
             Meal.meal_date >= since,
@@ -265,9 +268,25 @@ async def get_logged_meal_suggestions(
     remaining_calories = max(0, calorie_goal - eaten_cals)
     remaining_protein = max(0.0, protein_goal - eaten_protein)
 
+    _GENERIC_SCAN_RE = re.compile(r"^(scanned\b.*photo|meal\s*photo|photo\s*meal)$", re.IGNORECASE)
+    _LOW_FILL_DRINK_RE = re.compile(r"\b(tea|chai|coffee|latte|espresso|green tea|black tea|juice|nimbu pani|chaas|buttermilk)\b", re.IGNORECASE)
+
+    def _resolve_meal_name(meal: Meal) -> str:
+        raw = (meal.raw_input or "").strip()
+        if raw and not _GENERIC_SCAN_RE.match(raw):
+            return raw
+        item_names = [
+            (fi.name or "").strip()
+            for fi in (meal.food_items or [])
+            if (fi.name or "").strip()
+        ]
+        if item_names:
+            return ", ".join(item_names[:3])
+        return ""
+
     buckets: dict[str, dict] = {}
     for m in recent_meals:
-        name = (m.raw_input or "").strip()
+        name = _resolve_meal_name(m)
         if not name:
             continue
         key = name.lower()
@@ -294,6 +313,7 @@ async def get_logged_meal_suggestions(
 
     scored = []
     need_protein = remaining_protein >= 25.0
+    need_real_meal = remaining_calories >= 400
     for b in buckets.values():
         cnt = b["count"]
         avg_cals = round(b["cals_sum"] / cnt)
@@ -301,13 +321,21 @@ async def get_logged_meal_suggestions(
         avg_c = round(b["carbs_sum"] / cnt, 1)
         avg_f = round(b["fat_sum"] / cnt, 1)
 
-        score = cnt * 2.0
+        # Skip tiny snacks/beverages when the user still needs substantial calories
+        is_low_fill_drink = bool(_LOW_FILL_DRINK_RE.search(b["name"])) and avg_p < 10.0
+        if need_real_meal and (is_low_fill_drink or avg_cals < 200):
+            continue
+
+        score = min(cnt, 5) * 1.0
         reason = f"Logged {cnt}x recently"
+        if remaining_calories > 0 and avg_cals <= remaining_calories:
+            cal_coverage = min(avg_cals / max(remaining_calories, 1), 1.0)
+            score += cal_coverage * 3.0
+            reason = f"Fills ~{round(cal_coverage * 100)}% of remaining kcal"
         if need_protein and avg_p >= 20.0:
-            score += 3.5
+            score += 4.5 + min(avg_p / 40.0, 2.0)
             reason = f"High protein ({int(round(avg_p))}g) for your target"
-        elif remaining_calories > 0 and avg_cals <= remaining_calories:
-            score += 2.0
+        elif remaining_calories > 0 and avg_cals <= remaining_calories and not reason.startswith("Fills"):
             reason = f"Fits your remaining {remaining_calories} kcal"
 
         scored.append({

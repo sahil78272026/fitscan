@@ -35,9 +35,23 @@
   overflow: hidden;
 }
 
+.centerNeedleCap {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 5px;
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: 4px;
+  background: var(--color-primary, #2E6B34);
+  z-index: 3;
+  pointer-events: none;
+}
+
 .centerNeedle {
   position: absolute;
-  top: 4px;
+  top: 5px;
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
@@ -45,6 +59,28 @@
   background: var(--color-primary, #2E6B34);
   z-index: 2;
   border-radius: 2px;
+  pointer-events: none;
+}
+
+.edgeFadeLeft {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 32px;
+  background: linear-gradient(to right, var(--color-surface, #FFFFFF), transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.edgeFadeRight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 32px;
+  background: linear-gradient(to left, var(--color-surface, #FFFFFF), transparent);
+  z-index: 2;
   pointer-events: none;
 }
 

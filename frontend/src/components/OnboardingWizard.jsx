@@ -508,111 +508,39 @@ function OnboardingWizardBody({
                 </div>
 
                 {heightUnit === "cm" ? (
-                  <div className={styles.stepperControl}>
-                    <button
-                      type="button"
-                      className={styles.stepperBtn}
-                      onClick={() => stepHeight(-1)}
-                      aria-label="Decrease height"
-                    >
-                      -
-                    </button>
-                    <div className={styles.stepperValWrapper}>
-                      <input
-                        id="wizard-height-input"
-                        type="number"
-                        className={styles.stepperInput}
-                        value={heightCm}
-                        onChange={(e) =>
-                          setHeightCm(
-                            Math.max(
-                              100,
-                              Math.min(240, parseInt(e.target.value, 10) || 170)
-                            )
-                          )
-                        }
-                        min={100}
-                        max={240}
-                      />
-                      <span className={styles.stepperUnit}>cm</span>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.stepperBtn}
-                      onClick={() => stepHeight(1)}
-                      aria-label="Increase height"
-                    >
-                      +
-                    </button>
-                  </div>
+                  <RulerScale
+                    value={heightCm}
+                    min={120}
+                    max={220}
+                    step={1}
+                    majorStep={10}
+                    unit="cm"
+                    onChange={(val) => setHeightCm(Math.round(val))}
+                    accessibilityLabel="Height scale in centimeters"
+                  />
                 ) : (
-                  <div className={styles.ftInRow}>
-                    <div className={styles.ftInCol}>
-                      <button
-                        type="button"
-                        className={styles.stepperMiniBtn}
-                        onClick={() => stepFeet(-1)}
-                        aria-label="Decrease feet"
-                      >
-                        -
-                      </button>
-                      <div className={styles.stepperValWrapper}>
-                        <input
-                          type="number"
-                          className={styles.ftInput}
-                          value={feet}
-                          onChange={(e) =>
-                            handleHeightFtChange(e.target.value, inches)
-                          }
-                          min={3}
-                          max={7}
-                          aria-label="Height feet"
-                        />
-                        <span className={styles.stepperUnit}>ft</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.stepperMiniBtn}
-                        onClick={() => stepFeet(1)}
-                        aria-label="Increase feet"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <div className={styles.ftInCol}>
-                      <button
-                        type="button"
-                        className={styles.stepperMiniBtn}
-                        onClick={() => stepInches(-1)}
-                        aria-label="Decrease inches"
-                      >
-                        -
-                      </button>
-                      <div className={styles.stepperValWrapper}>
-                        <input
-                          type="number"
-                          className={styles.ftInput}
-                          value={inches}
-                          onChange={(e) =>
-                            handleHeightFtChange(feet, e.target.value)
-                          }
-                          min={0}
-                          max={11}
-                          aria-label="Height inches"
-                        />
-                        <span className={styles.stepperUnit}>in</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.stepperMiniBtn}
-                        onClick={() => stepInches(1)}
-                        aria-label="Increase inches"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
+                  <RulerScale
+                    value={Math.max(48, Math.min(88, feet * 12 + inches))}
+                    min={48}
+                    max={88}
+                    step={1}
+                    majorStep={6}
+                    formatValue={(totalIn) => {
+                      const f = Math.floor(totalIn / 12);
+                      const i = Math.round(totalIn % 12);
+                      return `${f}'${i}"`;
+                    }}
+                    formatTick={(totalIn) => {
+                      const f = Math.floor(totalIn / 12);
+                      const i = Math.round(totalIn % 12);
+                      return i === 0 ? `${f}'` : `${f}'${i}"`;
+                    }}
+                    onChange={(totalIn) => {
+                      const clamped = Math.max(48, Math.min(88, Math.round(totalIn)));
+                      setHeightCm(Math.round(clamped * 2.54));
+                    }}
+                    accessibilityLabel="Height scale in feet and inches"
+                  />
                 )}
               </div>
             </div>
