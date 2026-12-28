@@ -94,7 +94,8 @@
 
 .scrollContentWelcome {
   justify-content: space-between;
-  padding-top: 24px;
+  padding-top: 12px;
+  padding-bottom: 16px;
 }
 
 .stepPanel {
@@ -491,7 +492,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .logoFrame {
@@ -651,7 +652,7 @@
 .welcomeActions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 /* === Question Steps === */

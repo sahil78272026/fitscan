@@ -284,12 +284,32 @@ async def get_logged_meal_suggestions(
             return ", ".join(item_names[:3])
         return ""
 
+    def _normalize_meal_key(name: str) -> str:
+        # Collapse whitespace/punctuation, normalize number+unit spacing (e.g. "200 g" -> "200g"),
+        # and sort comma-separated parts so near-duplicates deduplicate cleanly.
+        cleaned = re.sub(r"[^a-z0-9,\s]+", " ", name.lower())
+        cleaned = re.sub(
+            r"(\d)\s+(g|gm|gms|grams?|ml|kg|oz|cups?|tbsp|tsp)\b",
+            r"\1\2",
+            cleaned,
+        )
+        parts = [
+            re.sub(r"\s+", " ", p).strip()
+            for p in cleaned.split(",")
+            if p.strip()
+        ]
+        if len(parts) > 1:
+            return "|".join(sorted(parts))
+        return re.sub(r"\s+", " ", cleaned).strip()
+
     buckets: dict[str, dict] = {}
     for m in recent_meals:
         name = _resolve_meal_name(m)
         if not name:
             continue
-        key = name.lower()
+        key = _normalize_meal_key(name)
+        if not key:
+            continue
         b = buckets.get(key)
         if b is None:
             buckets[key] = {

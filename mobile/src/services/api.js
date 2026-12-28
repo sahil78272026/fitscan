@@ -41,36 +41,47 @@ export function isNetworkError(err) {
   );
 }
 
-export async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  if (options.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
-  }
+export async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS, _retryCount = 0) {
+  let timeoutId = null;
+  const method = String(options.method || 'GET').toUpperCase();
 
   try {
     if (ENABLE_API_LOGGING) {
-      console.log(`[Mobile API Request] ${options.method || 'GET'} ${url}`);
+      console.log(`[Mobile API Request] ${method} ${url}`);
     }
-    const res = await fetch(url, {
-      ...options,
-      signal: controller.signal,
+    // Use Promise.race timeout instead of attaching an internal AbortController
+    // signal to RN/Expo fetch, which can spuriously cancel keep-alive requests on Android.
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        const timeoutErr = new Error('Request timed out');
+        timeoutErr.name = 'AbortError';
+        reject(timeoutErr);
+      }, timeoutMs);
     });
+    const res = await Promise.race([
+      fetch(url, options),
+      timeoutPromise,
+    ]);
     if (ENABLE_API_LOGGING) {
       console.log(`[Mobile API Response] ${res.status} ${url}`);
     }
     return res;
   } catch (err) {
+    const msg = String(err?.message || '').toLowerCase();
+    const isCanceled = msg.includes('canceled') || msg.includes('cancelled');
+    if (method === 'GET' && isCanceled && _retryCount < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 250 * (_retryCount + 1)));
+      return fetchWithTimeout(url, options, timeoutMs, _retryCount + 1);
+    }
     if (ENABLE_API_LOGGING) {
-      console.error(`[Mobile API Error] ${options.method || 'GET'} ${url}:`, err);
+      console.warn(`[Mobile API Error] ${method} ${url}:`, err);
     }
     if (isNetworkError(err)) {
       throw createNetworkError(err);
     }
     throw err;
   } finally {
-    clearTimeout(timeoutId);
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 
@@ -155,6 +166,7 @@ async function handleNonOkResponse(res, { requireAuth = true, endpoint = '' } = 
         // Ignore auth listener errors
       }
     }
+    _clearApiGetCache();
     const authErr = new Error('Session expired. Please log in again.');
     authErr.status = 401;
     throw authErr;
@@ -195,29 +207,85 @@ async function handleNonOkResponse(res, { requireAuth = true, endpoint = '' } = 
   throw err;
 }
 
-async function request(endpoint, options = {}, requireAuth = true) {
-  const url = `${API_BASE_URL}${endpoint}`;
-  const headers = {
-    'Content-Type': 'application/json',
-    ...options.headers,
-  };
+const _GET_CACHE_TTL_MS = {
+  '/settings': 30000,
+  '/subscription/status': 30000,
+  '/stats/adherence': 30000,
+  '/weight/history': 30000,
+  '/daily-summary': 15000,
+  '/meals/suggestions': 15000,
+};
+const _getCache = new Map();
+const _inFlightGets = new Map();
 
-  if (requireAuth) {
-    const token = await getToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+function _getEndpointTtl(endpoint) {
+  const path = String(endpoint || '').split('?')[0];
+  return _GET_CACHE_TTL_MS[path] || 0;
+}
+
+function _clearApiGetCache() {
+  _getCache.clear();
+  _inFlightGets.clear();
+}
+
+async function request(endpoint, options = {}, requireAuth = true) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const isCacheableGet = method === 'GET' && !options.noCache && _getEndpointTtl(endpoint) > 0;
+  const token = requireAuth ? await getToken() : null;
+  const cacheKey = isCacheableGet ? `${token || 'anon'}::${endpoint}` : null;
+
+  if (isCacheableGet && cacheKey) {
+    const cached = _getCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+    const inFlight = _inFlightGets.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
     }
   }
 
-  const timeoutMs = options.timeoutMs || REQUEST_TIMEOUT_MS;
-  const res = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
+  const execute = async () => {
+    const url = `${API_BASE_URL}${endpoint}`;
+    const headers = {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
 
-  if (!res.ok) {
-    await handleNonOkResponse(res, { requireAuth, endpoint });
+    if (requireAuth && token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const timeoutMs = options.timeoutMs || REQUEST_TIMEOUT_MS;
+    const res = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
+
+    if (!res.ok) {
+      await handleNonOkResponse(res, { requireAuth, endpoint });
+    }
+
+    const data = res.status === 204 ? null : await res.json();
+
+    if (method !== 'GET') {
+      _clearApiGetCache();
+    } else if (isCacheableGet && cacheKey) {
+      _getCache.set(cacheKey, {
+        data,
+        expiresAt: Date.now() + _getEndpointTtl(endpoint),
+      });
+    }
+
+    return data;
+  };
+
+  if (isCacheableGet && cacheKey) {
+    const promise = execute().finally(() => {
+      _inFlightGets.delete(cacheKey);
+    });
+    _inFlightGets.set(cacheKey, promise);
+    return promise;
   }
 
-  if (res.status === 204) return null;
-  return res.json();
+  return execute();
 }
 
 // --- Auth ---
@@ -362,6 +430,7 @@ export async function scanMealImage(imageUri, rawInput = '', mealType = 'lunch',
     });
   }
 
+  _clearApiGetCache();
   return res.json();
 }
 

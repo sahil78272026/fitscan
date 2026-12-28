@@ -302,7 +302,7 @@ export function SubscriptionProvider({ children }) {
       if (!activeUserIdRef.current) return;
       setPaywallReason(
         event?.error?.message ||
-          "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
+          "Your 7-day free trial has ended. Download the CoreControl app to continue or upgrade."
       );
       setShowUpgradeModal(true);
       void refreshSubscription({ force: true });
@@ -364,7 +364,7 @@ export function SubscriptionProvider({ children }) {
       }
       openUpgradeModal(
         reason ||
-          "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
+          "Your 7-day free trial has ended. Download the CoreControl app to continue or upgrade."
       );
       return false;
     },
@@ -377,7 +377,7 @@ export function SubscriptionProvider({ children }) {
         openUpgradeModal(
           reason ||
             err?.message ||
-            "Your 7-day free trial has ended. Download the FitScan app to continue or upgrade."
+            "Your 7-day free trial has ended. Download the CoreControl app to continue or upgrade."
         );
         void refreshSubscription({ force: true });
         return true;
@@ -537,7 +537,7 @@ export function SubscriptionProvider({ children }) {
       {showTrialAppNudge ? (
         <div
           role="region"
-          aria-label="Download the FitScan Android app"
+          aria-label="Download the CoreControl Android app"
           style={{
             background: "var(--color-primary-light, #EDF4E8)",
             borderBottom: "1px solid var(--color-primary-border, rgba(46, 107, 52, 0.22))",
@@ -564,8 +564,8 @@ export function SubscriptionProvider({ children }) {
               }}
             >
               {daysRemaining <= 1
-                ? "Last day of your web trial — get the FitScan app for a more personalized experience."
-                : `${daysRemaining}d left in trial — get the FitScan app for a more personalized experience.`}
+                ? "Last day of your web trial — get the CoreControl app for a more personalized experience."
+                : `${daysRemaining}d left in trial — get the CoreControl app for a more personalized experience.`}
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
               <a

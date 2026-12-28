@@ -331,13 +331,13 @@ export default function ProUpgradeModal({
     ? "Your membership gives you full AI intelligence and unlimited operations."
     : hardWall
       ? effectiveReason ||
-        "Your 7-day web trial has ended. Download the FitScan app on Google Play to continue or upgrade."
+        "Your 7-day web trial has ended. Download the CoreControl app on Google Play to continue or upgrade."
       : daysRemaining > 0
-        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining. Download the FitScan app for a more personalized experience.`
+        ? `Free trial active: ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining. Download the CoreControl app for a more personalized experience.`
         : hoursRemaining > 0
-          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Download the FitScan app for a more personalized experience.`
+          ? `Free trial active: ${hoursRemaining} hour${hoursRemaining === 1 ? "" : "s"} remaining. Download the CoreControl app for a more personalized experience.`
           : effectiveReason ||
-            "Download the FitScan app on Google Play to continue or upgrade for a more personalized experience.";
+            "Download the CoreControl app on Google Play to continue or upgrade for a more personalized experience.";
 
   const handleBackdropClick = (e) => {
     if (hardWall || loading || deletingAccount) return;

@@ -85,7 +85,7 @@ export default function StreakPage() {
               className={styles.upgradeCardBtn}
               onClick={() =>
                 openUpgradeModal(
-                  "Download the FitScan app on Google Play to log meals and keep your daily streak active."
+                  "Download the CoreControl app on Google Play to log meals and keep your daily streak active."
                 )
               }
             >

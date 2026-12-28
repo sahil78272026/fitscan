@@ -630,9 +630,6 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {step === 1 && (
               <View style={styles.questionWrap}>
                 <Text style={styles.questionTitle}>Your primary goal?</Text>
-                <Text style={styles.questionSubtitle}>
-                  Calibrates your daily calories and protein.
-                </Text>
 
                 <View style={styles.optionsList}>
                   {GOALS.map((g) => {
@@ -670,9 +667,6 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {step === 2 && (
               <View style={styles.questionWrap}>
                 <Text style={styles.questionTitle}>Weekly activity?</Text>
-                <Text style={styles.questionSubtitle}>
-                  Sets your daily energy burn.
-                </Text>
 
                 <View style={styles.optionsList}>
                   {ACTIVITIES.map((a) => {
@@ -712,9 +706,6 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             {step === 3 && (
               <View style={styles.questionWrap}>
                 <Text style={styles.questionTitle}>Body profile</Text>
-                <Text style={styles.questionSubtitle}>
-                  Slide the scales to set your targets.
-                </Text>
 
                 <View style={styles.metricsCard}>
                   {/* Gender */}
@@ -886,7 +877,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                   </View>
                   <Text style={styles.revealTitle}>Your Custom Daily Plan</Text>
                   <Text style={styles.revealSubtitle}>
-                    Calibrated for your body metrics, {DIETS.find((d) => d.id === dietType)?.label?.toLowerCase() || 'balanced'} diet, and daily routine.
+                    Based on your body stats and weekly activity.
                   </Text>
                 </View>
 
@@ -956,7 +947,9 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                 >
                   <Text style={styles.secondaryLinkText}>
                     Already have an account?{' '}
-                    <Text style={styles.secondaryLinkHighlight}>Sign in</Text>
+                    <Text style={styles.secondaryLinkHighlight}>
+                      Sign in (updates your saved goals)
+                    </Text>
                   </Text>
                 </TouchableOpacity>
               </View>

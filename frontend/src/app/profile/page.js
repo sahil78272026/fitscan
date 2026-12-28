@@ -650,7 +650,7 @@ export default function ProfilePage() {
           trialLabel={shortTrialBadgeText}
           onPressUpgrade={() =>
             openPaywall(
-              "Download the FitScan app on Google Play for a more personalized experience."
+              "Download the CoreControl app on Google Play for a more personalized experience."
             )
           }
           frame={motionFrame}
@@ -1018,11 +1018,11 @@ export default function ProfilePage() {
                   onClick={() => {
                     setSubscriptionModalOpen(false);
                     openPaywall(
-                      "Download the FitScan app on Google Play to continue or upgrade."
+                      "Download the CoreControl app on Google Play to continue or upgrade."
                     );
                   }}
                 >
-                  Download FitScan App
+                  Download CoreControl App
                 </Button>
               ) : null}
 

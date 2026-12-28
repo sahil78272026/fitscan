@@ -329,10 +329,6 @@ function OnboardingWizardBody({
             <h2 className={styles.screenTitle}>
               What is your primary fitness goal?
             </h2>
-            <p className={styles.screenSubtitle}>
-              Your daily calorie and macronutrient targets will align with this
-              objective.
-            </p>
             <div className={styles.cardList}>
               {GOALS.map((g) => {
                 const isSelected = goalType === g.id;
@@ -374,10 +370,11 @@ function OnboardingWizardBody({
         {step === 2 ? (
           <div className={styles.stepSlide}>
             <h2 className={styles.screenTitle}>Your Body Profile &amp; Activity</h2>
-            <p className={styles.screenSubtitle}>
-              Used to compute your daily energy expenditure and precision macro
-              targets.
-            </p>
+            {effectiveInitial?.weight_kg ? (
+              <div className={styles.overrideNotice} role="note">
+                Saving these changes will replace your previous calorie and macro goals.
+              </div>
+            ) : null}
 
             {/* Biological Sex & Age */}
             <div className={styles.metricCard}>

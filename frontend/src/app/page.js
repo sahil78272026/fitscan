@@ -915,15 +915,6 @@ function HomePageContent() {
           streakHref="/streak"
         />
 
-        {/* Contextual Milestones */}
-        <ContextualMilestoneCard
-          adherenceStats={adherenceStats}
-          weightData={weightData}
-          summary={summary}
-          userSettings={userSettings}
-          achievementsHref="/streak"
-        />
-
         {/* Compact Streak Banner */}
         <MotionStreakBanner
           streakDays={adherenceStats?.current_streak ?? 0}
@@ -1158,12 +1149,22 @@ function HomePageContent() {
             <div className={styles.emptyBox}>
               <PlateUtensilsIcon size={36} color="var(--color-primary)" />
               <p className={styles.emptyTitle}>
-                {isToday ? "Log your first meal" : "No meals logged for this date"}
+                {!isToday
+                  ? "No meals logged for this date"
+                  : (summary?.recent_items?.length || 0) > 0 ||
+                      (adherenceStats?.current_streak || 0) > 0 ||
+                      (adherenceStats?.total_logged_days || 0) > 0
+                    ? "No meals logged yet today"
+                    : "Log your first meal"}
               </p>
               {isToday ? (
                 <>
                   <p className={styles.emptyText}>
-                    Log 3 meals to unlock smart picks from your own food.
+                    {(summary?.recent_items?.length || 0) > 0 ||
+                    (adherenceStats?.current_streak || 0) > 0 ||
+                    (adherenceStats?.total_logged_days || 0) > 0
+                      ? "Snap a photo or log your next meal."
+                      : "Log 3 meals to unlock smart picks from your own food."}
                   </p>
                   <div className={styles.emptyActionsRow}>
                     <button
@@ -1325,10 +1326,9 @@ function HomePageContent() {
         ref={cameraInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         hidden
         onChange={handleDirectPhotoSelected}
-        aria-label="Capture meal photo"
+        aria-label="Capture or select meal photo"
       />
 
       {pendingPhotoFile ? (

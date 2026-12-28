@@ -821,7 +821,7 @@ export function MotionFloatingLogButton({
     ? spring(tapT, 'settle', 1, 0.93)
     : spring(tapT, 'settle', 0.93, 1);
 
-  const safeBottom = Math.max(bottomInset, 12) + 82;
+  const safeBottom = Math.max(bottomInset, 12) + 70;
 
   return (
     <View

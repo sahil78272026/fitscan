@@ -172,41 +172,99 @@ async function handleNonOkResponse(res, { requireAuth = true, endpoint = "" } = 
   throw err;
 }
 
+const _GET_CACHE_TTL_MS = {
+  "/settings": 30000,
+  "/subscription/status": 30000,
+  "/stats/adherence": 30000,
+  "/weight/history": 30000,
+  "/daily-summary": 15000,
+  "/meals/suggestions": 15000,
+};
+const _getCache = new Map();
+const _inFlightGets = new Map();
+
+function _getEndpointTtl(endpoint) {
+  const path = String(endpoint || "").split("?")[0];
+  return _GET_CACHE_TTL_MS[path] || 0;
+}
+
+function _clearApiGetCache() {
+  _getCache.clear();
+  _inFlightGets.clear();
+}
+
 async function request(endpoint, options = {}, requireAuth = true) {
-  const url = `${API_BASE}${endpoint}`;
   const {
     timeoutMs: customTimeoutMs,
     idempotencyKey,
     headers: customHeaders,
+    noCache,
     ...fetchOptions
   } = options;
 
-  const headers = {
-    "Content-Type": "application/json",
-    ...customHeaders,
-  };
+  const method = String(fetchOptions.method || "GET").toUpperCase();
+  const isCacheableGet = method === "GET" && !noCache && _getEndpointTtl(endpoint) > 0;
+  const token = requireAuth ? getToken() : null;
+  const cacheKey = isCacheableGet ? `${token || "anon"}::${endpoint}` : null;
 
-  const resolvedIdempotencyKey = resolveIdempotencyKey(idempotencyKey);
-  if (resolvedIdempotencyKey && !headers["Idempotency-Key"] && !headers["idempotency-key"]) {
-    headers["Idempotency-Key"] = resolvedIdempotencyKey;
-  }
-
-  if (requireAuth) {
-    const token = getToken();
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
+  if (isCacheableGet && cacheKey) {
+    const cached = _getCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+    const inFlight = _inFlightGets.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
     }
   }
 
-  const timeoutMs = customTimeoutMs || REQUEST_TIMEOUT_MS;
-  const res = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeoutMs);
+  const execute = async () => {
+    const url = `${API_BASE}${endpoint}`;
+    const headers = {
+      "Content-Type": "application/json",
+      ...customHeaders,
+    };
 
-  if (!res.ok) {
-    await handleNonOkResponse(res, { requireAuth, endpoint });
+    const resolvedIdempotencyKey = resolveIdempotencyKey(idempotencyKey);
+    if (resolvedIdempotencyKey && !headers["Idempotency-Key"] && !headers["idempotency-key"]) {
+      headers["Idempotency-Key"] = resolvedIdempotencyKey;
+    }
+
+    if (requireAuth && token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const timeoutMs = customTimeoutMs || REQUEST_TIMEOUT_MS;
+    const res = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeoutMs);
+
+    if (!res.ok) {
+      if (res.status === 401) _clearApiGetCache();
+      await handleNonOkResponse(res, { requireAuth, endpoint });
+    }
+
+    const data = res.status === 204 ? null : await res.json();
+
+    if (method !== "GET") {
+      _clearApiGetCache();
+    } else if (isCacheableGet && cacheKey) {
+      _getCache.set(cacheKey, {
+        data,
+        expiresAt: Date.now() + _getEndpointTtl(endpoint),
+      });
+    }
+
+    return data;
+  };
+
+  if (isCacheableGet && cacheKey) {
+    const promise = execute().finally(() => {
+      _inFlightGets.delete(cacheKey);
+    });
+    _inFlightGets.set(cacheKey, promise);
+    return promise;
   }
 
-  if (res.status === 204) return null;
-  return res.json();
+  return execute();
 }
 
 async function requestForm(endpoint, formData, timeoutMs = REQUEST_TIMEOUT_MS) {
@@ -231,6 +289,7 @@ async function requestForm(endpoint, formData, timeoutMs = REQUEST_TIMEOUT_MS) {
     await handleNonOkResponse(res, { requireAuth: true, endpoint });
   }
 
+  _clearApiGetCache();
   return res.json();
 }
 

@@ -591,7 +591,6 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
             {step === 1 && (
               <View style={styles.stepContainer}>
                 <Text style={styles.screenTitle}>What is your primary fitness goal?</Text>
-                <Text style={styles.screenSubtitle}>Your daily calorie and macronutrient targets will align with this objective.</Text>
 
                 <View style={styles.cardList}>
                   {GOALS.map((g) => {
@@ -620,6 +619,13 @@ export default function OnboardingModal({ visible, initialSettings, onClose, onC
             {/* STEP 2: BODY PROFILE & ACTIVITY */}
             {step === 2 && (
               <View style={styles.stepContainer}>
+                {Boolean(initialSettings?.weight_kg) && (
+                  <View style={styles.overrideNotice}>
+                    <Text style={styles.overrideNoticeText}>
+                      Saving will replace your previous calorie and macro goals.
+                    </Text>
+                  </View>
+                )}
                 {/* Section 1: Biological Sex & Age */}
                 <View style={styles.metricCard}>
                   <Text style={styles.cardSectionTitle}>Biological Sex & Age</Text>
@@ -1397,5 +1403,20 @@ const styles = StyleSheet.create({
     color: colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  overrideNotice: {
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(196, 132, 29, 0.35)',
+    backgroundColor: 'rgba(196, 132, 29, 0.08)',
+  },
+  overrideNoticeText: {
+    color: '#8A5A0A',
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
 });

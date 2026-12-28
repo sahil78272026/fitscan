@@ -776,3 +776,15 @@
     width: 100%;
   }
 }
+
+.overrideNotice {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(196, 132, 29, 0.35);
+  background: rgba(196, 132, 29, 0.08);
+  color: #8A5A0A;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}

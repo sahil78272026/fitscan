@@ -1414,12 +1414,22 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
             <View style={styles.emptyBox}>
               <PlateUtensilsIcon size={36} color={colors.primary} />
               <Text style={styles.emptyTitle}>
-                {isToday ? 'Log your first meal' : 'No meals logged for this date'}
+                {!isToday
+                  ? 'No meals logged for this date'
+                  : (summary?.recent_items?.length || 0) > 0 ||
+                      (adherenceStats?.current_streak || 0) > 0 ||
+                      (adherenceStats?.total_logged_days || 0) > 0
+                    ? 'No meals logged yet today'
+                    : 'Log your first meal'}
               </Text>
               {isToday && (
                 <>
                   <Text style={styles.emptyText}>
-                    Log 3 meals to unlock smart picks from your own food.
+                    {(summary?.recent_items?.length || 0) > 0 ||
+                    (adherenceStats?.current_streak || 0) > 0 ||
+                    (adherenceStats?.total_logged_days || 0) > 0
+                      ? 'Snap a photo or log your next meal.'
+                      : 'Log 3 meals to unlock smart picks from your own food.'}
                   </Text>
                   <View style={styles.emptyActionsRow}>
                     <TouchableOpacity
@@ -1478,7 +1488,7 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
         <View
           style={[
             styles.quickSheetOverlay,
-            keyboardHeight > 0 && { paddingBottom: keyboardHeight },
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + 16 },
           ]}
         >
           <TouchableOpacity
@@ -1500,6 +1510,18 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
           >
             <View style={styles.quickSheetHandleRow}>
               <View style={styles.quickSheetHandle} />
+              {keyboardHeight > 0 ? (
+                <TouchableOpacity
+                  style={styles.quickSheetHeaderCancelBtn}
+                  onPress={closeQuickLogSheet}
+                  activeOpacity={0.75}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel logging meal"
+                >
+                  <Text style={styles.quickSheetHeaderCancelText}>Cancel</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             <ScrollView
               keyboardShouldPersistTaps="handled"
@@ -1575,15 +1597,17 @@ export default function HomeScreen({ navigation, route, user, onLogout }) {
                 />
               }
             />
-              <TouchableOpacity
-                style={styles.quickSheetCancelBtn}
-                onPress={closeQuickLogSheet}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel logging meal"
-              >
-                <Text style={styles.quickSheetCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
+              {keyboardHeight === 0 ? (
+                <TouchableOpacity
+                  style={styles.quickSheetCancelBtn}
+                  onPress={closeQuickLogSheet}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel logging meal"
+                >
+                  <Text style={styles.quickSheetCancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+              ) : null}
             </ScrollView>
           </Animated.View>
         </View>
@@ -2515,9 +2539,28 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   quickSheetHandleRow: {
+    position: 'relative',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 30,
     paddingTop: 4,
-    paddingBottom: 14,
+    paddingBottom: 10,
+  },
+  quickSheetHeaderCancelBtn: {
+    position: 'absolute',
+    right: 2,
+    top: 0,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  quickSheetHeaderCancelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textSecondary,
   },
   quickSheetHandle: {
     width: 44,

@@ -575,10 +575,6 @@ function WelcomeOnboardingContent() {
                 <h1 className={styles.questionTitle}>
                   What is your primary goal?
                 </h1>
-                <p className={styles.questionSubtitle}>
-                  We will calibrate your daily calories and protein around this
-                  target.
-                </p>
 
                 <div className={styles.optionsList}>
                   {GOALS.map((g) => {
@@ -628,9 +624,6 @@ function WelcomeOnboardingContent() {
                 <h1 className={styles.questionTitle}>
                   How active is your typical week?
                 </h1>
-                <p className={styles.questionSubtitle}>
-                  This helps estimate your daily energy burn accurately.
-                </p>
 
                 <div className={styles.optionsList}>
                   {ACTIVITIES.map((a) => {
@@ -682,10 +675,6 @@ function WelcomeOnboardingContent() {
             {step === 3 ? (
               <div className={styles.questionWrap}>
                 <h1 className={styles.questionTitle}>Tell us about yourself</h1>
-                <p className={styles.questionSubtitle}>
-                  Used solely to compute your personalized calorie &amp; macro
-                  targets.
-                </p>
 
                 <div className={styles.metricsCard}>
                   {/* Biological Sex */}
@@ -865,8 +854,7 @@ function WelcomeOnboardingContent() {
                   </div>
                   <h1 className={styles.revealTitle}>Your Custom Daily Plan</h1>
                   <p className={styles.revealSubtitle}>
-                    Calibrated for your body metrics, {selectedDietLabel} diet,
-                    and daily routine.
+                    Based on your body stats and weekly activity.
                   </p>
                 </div>
 
@@ -972,7 +960,9 @@ function WelcomeOnboardingContent() {
                   disabled={saving}
                 >
                   <span>Already have an account?</span>
-                  <span className={styles.secondaryLinkHighlight}>Sign in</span>
+                  <span className={styles.secondaryLinkHighlight}>
+                    Sign in (updates your saved goals)
+                  </span>
                 </button>
               </div>
             ) : null}

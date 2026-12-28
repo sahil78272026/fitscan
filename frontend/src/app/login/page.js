@@ -771,11 +771,11 @@ function LoginFormContent({ initialSignUpParam, fromWelcome }) {
               </span>
             </button>
 
-            <p className={styles.devHint}>
-              {firebaseActive
-                ? "Secured with Firebase Auth"
-                : "Dev mode active: instant local sign in"}
-            </p>
+            {!firebaseActive ? (
+              <p className={styles.devHint}>
+                Dev mode active: instant local sign in
+              </p>
+            ) : null}
           </div>
         </div>
       </div>

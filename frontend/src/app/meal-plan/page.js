@@ -102,7 +102,13 @@ export default function MealPlanPage() {
   const [isSwapping, setIsSwapping] = useState(false);
   const [loggedSuggestionsData, setLoggedSuggestionsData] = useState(null);
   const [loggingSuggestionName, setLoggingSuggestionName] = useState(null);
-  const [slotFilter, setSlotFilter] = useState("all");
+  const [slotFilter, setSlotFilter] = useState(() => {
+    const h = new Date().getHours();
+    if (h < 11) return "breakfast";
+    if (h < 16) return "lunch";
+    if (h < 19) return "snack";
+    return "dinner";
+  });
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
@@ -433,7 +439,7 @@ export default function MealPlanPage() {
   };
 
   const handleDownloadMealPlan = () => {
-    if (!requireAccess("Get the FitScan app on Google Play to export meal plans as PDF.")) {
+    if (!requireAccess("Get the CoreControl app on Google Play to export meal plans as PDF.")) {
       return;
     }
     if (!selectedPlan) {
@@ -527,7 +533,7 @@ export default function MealPlanPage() {
             <div className={styles.upgradeBannerText}>
               <p className={styles.upgradeBannerTitle}>CoreControl Pro Required</p>
               <p className={styles.upgradeBannerSub}>
-                Subscribe in the FitScan app to customize meal slots, log planned meals, and export PDF plans.
+                Subscribe in the CoreControl app to customize meal slots, log planned meals, and export PDF plans.
               </p>
             </div>
             <button
@@ -535,7 +541,7 @@ export default function MealPlanPage() {
               className={styles.upgradeBannerBtn}
               onClick={() =>
                 openUpgradeModal(
-                  "Download the FitScan app on Google Play to customize meal slots, log meals, or upgrade."
+                  "Download the CoreControl app on Google Play to customize meal slots, log meals, or upgrade."
                 )
               }
             >

@@ -93,7 +93,13 @@ export default function MealPlanScreen({ navigation }) {
   const [isSwapping, setIsSwapping] = useState(false);
   const [loggedSuggestionsData, setLoggedSuggestionsData] = useState(null);
   const [loggingSuggestionName, setLoggingSuggestionName] = useState(null);
-  const [slotFilter, setSlotFilter] = useState('all');
+  const [slotFilter, setSlotFilter] = useState(() => {
+    const h = new Date().getHours();
+    if (h < 11) return 'breakfast';
+    if (h < 16) return 'lunch';
+    if (h < 19) return 'snack';
+    return 'dinner';
+  });
   const [planSelectorOpen, setPlanSelectorOpen] = useState(false);
 
   // Gesture drag-and-drop state
@@ -159,11 +165,7 @@ export default function MealPlanScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       refreshSubscription();
-      const isFresh =
-        hasLoadedOnceRef.current && Date.now() - lastFetchedAtRef.current < 15000;
-      if (!isFresh) {
-        loadData({ silent: hasLoadedOnceRef.current });
-      }
+      loadData({ silent: hasLoadedOnceRef.current });
     }, [loadData, refreshSubscription])
   );
 
